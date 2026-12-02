@@ -1,0 +1,23 @@
+import { defineConfig } from 'wxt';
+
+// See PROJECT.md §12.1 for the permission model and §14.1 for the dev setup.
+export default defineConfig({
+  modules: ['@wxt-dev/module-react'],
+  manifest: {
+    name: 'Sabiobra',
+    description: 'Local-first AI assistant for job applications.',
+    permissions: ['activeTab', 'scripting', 'storage', 'sidePanel'],
+    action: {},
+  },
+  // Chrome runs on the host and loads the unpacked build; never launch a browser here.
+  webExt: { disabled: true },
+  dev: {
+    server: {
+      // Inside the container; docker-compose publishes it on host loopback only.
+      host: '0.0.0.0',
+      port: 3000,
+      // The published port is fixed, so falling back to another port would break HMR.
+      strictPort: true,
+    },
+  },
+});
