@@ -1,0 +1,107 @@
+# =============================================================================
+# Secrets and local configuration
+# The product has no server secrets; never commit keys, tokens or local env.
+# =============================================================================
+
+# Environment files (keep only the documented template)
+.env
+.env.*
+*.env
+!.env.example
+
+# Keys, certificates and keystores. The extension's private signing key
+# stays local; only the public manifest key is committed (PROJECT.md §14.1).
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.csr
+*.crx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+*.gpg
+*.asc
+
+# Credential and token files. pnpm settings live in pnpm-workspace.yaml,
+# so .npmrc (which may hold registry tokens) is never committed.
+credentials*.json
+service-account*.json
+*secret*.json
+*secrets*.yaml
+*secrets*.yml
+secrets/
+.secrets/
+*.token
+.netrc
+.npmrc
+
+# Gitleaks reports contain the secrets they found
+gitleaks-report.*
+gitleaks*.json
+gitleaks*.sarif
+
+# Agent tools: personal settings may hold tokens or local permissions
+# (.claude/settings.json with the RTK hook stays tracked)
+.claude/settings.local.json
+.claude/*.local.*
+CLAUDE.local.md
+
+# =============================================================================
+# Personal data: real CVs, profiles, exports and eval inputs never enter the
+# repository (PROJECT.md §14.4). Synthetic fixtures live in tests/fixtures/.
+# =============================================================================
+private/
+tests/fixtures/private/
+*.private.*
+
+# =============================================================================
+# Node.js, pnpm, WXT
+# =============================================================================
+node_modules/
+.pnpm-store/
+.output/
+.wxt/
+web-ext.config.ts
+dist/
+build/
+*.tsbuildinfo
+.eslintcache
+
+# =============================================================================
+# Tests and coverage
+# =============================================================================
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.vitest/
+
+# =============================================================================
+# Runtime artifacts
+# Logs and eval raw output may include prompts, CV text and model responses.
+# =============================================================================
+*.log
+logs/
+tests/evals/results/
+.tmp/
+tmp/
+
+# =============================================================================
+# IDE and OS
+# =============================================================================
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Mounted from the host by the dev container (.devcontainer/devcontainer.json)
+/AGENTS.md

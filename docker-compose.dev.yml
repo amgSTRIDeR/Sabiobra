@@ -1,0 +1,31 @@
+services:
+  app-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+
+    working_dir: /app
+
+    command: sleep infinity
+
+    init: true
+
+    # Chromium for Playwright E2E needs more than the default 64 MB /dev/shm.
+    shm_size: "1gb"
+
+    # WXT dev server, published on host loopback only. Ollama is not reachable
+    # from this container by design: the extension talks to it from host
+    # Chrome on 127.0.0.1, and LLM evals run on the host (PROJECT.md §14.1).
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    volumes:
+      - .:/app
+      - pnpm_store:/root/.local/share/pnpm/store
+      - playwright_browsers:/root/.cache/ms-playwright
+      - claude_config:/root/.claude
+
+volumes:
+  pnpm_store:
+  playwright_browsers:
+  claude_config:
