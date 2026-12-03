@@ -7,6 +7,7 @@ const valid = {
   language: 'en',
   blocks: [{ id: 'b1', kind: 'heading', text: 'Backend Engineer' }],
   truncated: false,
+  selectedBlockIds: [],
 };
 
 describe('pageCaptureSchema', () => {
@@ -18,6 +19,10 @@ describe('pageCaptureSchema', () => {
     expect(pageCaptureSchema.parse({ ...valid, language: null }).language).toBeNull();
   });
 
+  it('accepts selected block ids that refer to captured blocks', () => {
+    expect(pageCaptureSchema.parse({ ...valid, selectedBlockIds: ['b1'] }).selectedBlockIds).toEqual(['b1']);
+  });
+
   it.each([
     ['a non-object', 'capture'],
     ['undefined (script produced no result)', undefined],
@@ -26,6 +31,8 @@ describe('pageCaptureSchema', () => {
     ['an empty block text', { ...valid, blocks: [{ id: 'b1', kind: 'text', text: '' }] }],
     ['a malformed block id', { ...valid, blocks: [{ id: 'x1', kind: 'text', text: 'x' }] }],
     ['an extra field', { ...valid, html: '<p>raw</p>' }],
+    ['missing selected block ids', { ...valid, selectedBlockIds: undefined }],
+    ['a selected id without a captured block', { ...valid, selectedBlockIds: ['b2'] }],
   ])('rejects %s', (_case, input) => {
     expect(pageCaptureSchema.safeParse(input).success).toBe(false);
   });

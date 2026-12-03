@@ -13,6 +13,7 @@ const capture: PageCapture = {
     { id: 'b3', kind: 'list-item', text: 'Kubernetes is a plus' },
   ],
   truncated: false,
+  selectedBlockIds: [],
 };
 
 const extraction: JobExtraction = {

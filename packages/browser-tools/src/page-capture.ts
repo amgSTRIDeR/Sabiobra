@@ -28,6 +28,8 @@ const HEADING_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 interface RawBlock {
   kind: TextBlockKind;
   parts: string[];
+  /** The block's own text nodes, to tell whether the user's selection covers its text. */
+  nodes: Text[];
 }
 
 export function capturePage(document: Document, limits: CaptureLimits): PageCapture {
@@ -36,20 +38,21 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
 
   const rawBlocks = new Map<Element, RawBlock>();
 
-  const append = (blockElement: Element, text: string): void => {
+  const append = (blockElement: Element, text: string, node?: Text): void => {
     const existing = rawBlocks.get(blockElement);
     if (existing) {
       existing.parts.push(text);
+      if (node) existing.nodes.push(node);
     } else if (text.trim() !== '') {
       // A block takes its position from its first non-whitespace text.
-      rawBlocks.set(blockElement, { kind: kindOf(blockElement), parts: [text] });
+      rawBlocks.set(blockElement, { kind: kindOf(blockElement), parts: [text], nodes: node ? [node] : [] });
     }
   };
 
   const walk = (element: Element, blockElement: Element): void => {
     for (const child of element.childNodes) {
       if (child.nodeType === child.TEXT_NODE) {
-        append(blockElement, child.nodeValue ?? '');
+        append(blockElement, child.nodeValue ?? '', child as Text);
       } else if (child.nodeType === child.ELEMENT_NODE) {
         const childElement = child as Element;
         const tag = childElement.localName;
@@ -68,7 +71,9 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
 
   if (document.body) walk(document.body, document.body);
 
+  const ranges = selectionRanges(document);
   const blocks: TextBlock[] = [];
+  const selectedBlockIds: string[] = [];
   let totalChars = 0;
   let truncated = false;
 
@@ -88,7 +93,9 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
       break;
     }
     totalChars += text.length;
-    blocks.push({ id: `b${blocks.length + 1}`, kind: raw.kind, text });
+    const id = `b${blocks.length + 1}`;
+    blocks.push({ id, kind: raw.kind, text });
+    if (raw.nodes.some((node) => isSelected(node, ranges))) selectedBlockIds.push(id);
   }
 
   return {
@@ -97,7 +104,31 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
     language: document.documentElement.lang.trim() || null,
     blocks,
     truncated,
+    selectedBlockIds,
   };
+}
+
+/** Narrows a capture to the blocks the user selected, keeping their ids so citations still match. */
+export function selectionOnly(capture: PageCapture): PageCapture {
+  const selected = new Set(capture.selectedBlockIds);
+  return { ...capture, blocks: capture.blocks.filter((block) => selected.has(block.id)) };
+}
+
+function selectionRanges(document: Document): Range[] {
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed) return [];
+  return Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index));
+}
+
+function isSelected(node: Text, ranges: Range[]): boolean {
+  if (node.data.trim() === '') return false;
+  return ranges.some((range) => {
+    if (!range.intersectsNode(node)) return false;
+    // A range that merely touches the node, as after a triple click on the previous block.
+    if (node === range.endContainer && range.endOffset === 0) return false;
+    if (node === range.startContainer && range.startOffset >= node.length) return false;
+    return true;
+  });
 }
 
 function kindOf(element: Element): TextBlockKind {

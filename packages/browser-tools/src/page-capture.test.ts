@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { capturePage, type CaptureLimits } from './page-capture';
+import { capturePage, selectionOnly, type CaptureLimits } from './page-capture';
 
 const roomyLimits: CaptureLimits = { maxBlocks: 100, maxBlockChars: 1000, maxTotalChars: 10_000 };
 
@@ -135,5 +135,102 @@ describe('capturePage', () => {
 
     expect(capture.blocks).toHaveLength(2);
     expect(capture.truncated).toBe(false);
+  });
+});
+
+describe('capturePage selection', () => {
+  function select(range: (r: Range) => void): void {
+    const selection = document.getSelection();
+    selection?.removeAllRanges();
+    const r = document.createRange();
+    range(r);
+    selection?.addRange(r);
+  }
+
+  const text = (selector: string) => document.querySelector(selector)?.firstChild as Text;
+
+  beforeEach(() => {
+    document.getSelection()?.removeAllRanges();
+  });
+
+  it('reports no selected blocks without a selection', () => {
+    setPage('<p id="a">Alpha</p>');
+
+    expect(capturePage(document, roomyLimits).selectedBlockIds).toEqual([]);
+  });
+
+  it('ignores a collapsed selection (a caret)', () => {
+    setPage('<p id="a">Alpha</p>');
+    select((r) => {
+      r.setStart(text('#a'), 2);
+      r.collapse(true);
+    });
+
+    expect(capturePage(document, roomyLimits).selectedBlockIds).toEqual([]);
+  });
+
+  it('reports the block that contains a partial selection', () => {
+    setPage('<h1>Title</h1><p id="a">Alpha beta</p><p>Gamma</p>');
+    select((r) => {
+      r.setStart(text('#a'), 0);
+      r.setEnd(text('#a'), 5);
+    });
+
+    expect(capturePage(document, roomyLimits).selectedBlockIds).toEqual(['b2']);
+  });
+
+  it('reports every block a selection spans, in document order', () => {
+    setPage('<p id="a">Alpha</p><ul><li>Beta</li><li id="c">Gamma</li></ul><p>Delta</p>');
+    select((r) => {
+      r.setStart(text('#a'), 2);
+      r.setEnd(text('#c'), 3);
+    });
+
+    expect(capturePage(document, roomyLimits).selectedBlockIds).toEqual(['b1', 'b2', 'b3']);
+  });
+
+  it('excludes a block where the selection only touches its start, as after a triple click', () => {
+    setPage('<p id="a">Alpha</p><p id="b">Beta</p>');
+    select((r) => {
+      r.setStart(text('#a'), 0);
+      r.setEnd(text('#b'), 0);
+    });
+
+    expect(capturePage(document, roomyLimits).selectedBlockIds).toEqual(['b1']);
+  });
+
+  it('excludes a parent block whose own text lies outside the selection', () => {
+    setPage('<div>Intro text <p id="a">Alpha</p> outro text</div>');
+    select((r) => r.selectNodeContents(document.querySelector('#a') as Element));
+
+    const capture = capturePage(document, roomyLimits);
+
+    expect(capture.blocks.map((block) => block.text)).toEqual(['Intro text outro text', 'Alpha']);
+    expect(capture.selectedBlockIds).toEqual(['b2']);
+  });
+
+  it('never reports a block dropped by the limits', () => {
+    setPage('<p id="a">aaaa</p><p id="b">bbbb</p>');
+    select((r) => {
+      r.setStart(text('#a'), 0);
+      r.setEnd(text('#b'), 4);
+    });
+
+    expect(capturePage(document, { ...roomyLimits, maxBlocks: 1 }).selectedBlockIds).toEqual(['b1']);
+  });
+});
+
+describe('selectionOnly', () => {
+  it('keeps only the selected blocks with their original ids', () => {
+    setPage('<p>Alpha</p><p>Beta</p><p>Gamma</p>');
+    const capture = { ...capturePage(document, roomyLimits), selectedBlockIds: ['b2', 'b3'] };
+
+    expect(selectionOnly(capture)).toEqual({
+      ...capture,
+      blocks: [
+        { id: 'b2', kind: 'text', text: 'Beta' },
+        { id: 'b3', kind: 'text', text: 'Gamma' },
+      ],
+    });
   });
 });
