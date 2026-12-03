@@ -34,3 +34,22 @@ Today one model is stored (`settings.model`) and used for every call of Job Anal
 - The Claude API's server-side `fallbacks` are not used: they would switch to another model without the user choosing it (decision 3).
 - Adding `@anthropic-ai/sdk` is a dependency change. It requires approval, an audit and a check that the SDK runs in an MV3 extension page under its CSP (no `eval`).
 - Cloud calls cost money, so the plan adds cost work: prompt caching, cleaner page text, low effort and local pre-filtering (`docs/implementation-plan.md`, "Cloud inference").
+
+## Update: first cloud eval (C1)
+
+`pnpm eval` in the `eval` container, prompt `job-analyzer.extract` 0.5.0, `anthropic` · `claude-haiku-5-5` · effort `low`, five fixtures. The Claude API accepted the extraction JSON Schema as structured output; every answer was valid on the first attempt.
+
+| Fixture | Title | Requirements | Importance | Not requirements | Unexpected | Eligibility | Tokens in / out | Time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| backend-engineer | correct | 6 / 6 | 6 / 6 | 0 | 0 | — | 5,101 / 572 | 5.6 s |
+| data-analyst | correct | 6 / 6 | 6 / 6 | 0 | 0 | — | 4,977 / 453 | 2.5 s |
+| full-stack-engineer | correct | 9 / 9 | 9 / 9 | 0 | 0 | 3 / 3 | 5,749 / 904 | 3.4 s |
+| linkedin-style | correct | 10 / 10 | 10 / 10 | 2 | 0 | 1 / 1 | 5,515 / 853 | 3.2 s |
+| product-designer | correct | 5 / 5 | 5 / 5 | 0 | 0 | — | 4,810 / 358 | 2.0 s |
+
+Total: 26,152 input and 3,140 output tokens, about 5.2k input tokens per posting. At the list price of $0.10 / $0.50 per million tokens (as of November 2026) this is about $0.004 for the five postings.
+
+- All requirements and their importance are correct, including the stack items without a stated importance that `qwen3:8b` got wrong in ADR 0001. The two runs used different prompt versions (0.3.0 and 0.5.0), so this is not yet a like-for-like comparison: `qwen3:8b` is to be measured again with 0.5.0.
+- On `linkedin-style` two labelled non-requirements (duties, practices or traits) were extracted as requirements. The eval now prints their labelled texts, so the next run shows which ones.
+- Five fixtures and one run per page give a smoke result, not an evaluation against `PROJECT.md` §15.2.
+- Input dominates the cost, about 8 : 1 against output, so the C2 work on input (page cleanup, prompt caching) matters more than lower effort.

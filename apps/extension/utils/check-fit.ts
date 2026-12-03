@@ -33,6 +33,8 @@ export interface FitInput {
   context: UserContext;
   /** Sent to matching and the criteria check only; extraction stays neutral. */
   runInstruction: string;
+  /** Names a step's model in the progress, so the user sees which steps go to the cloud. */
+  describeModel?: (choice: ModelChoice) => string;
 }
 
 export interface FitReport {
@@ -73,15 +75,21 @@ export async function checkFit(
   const criteria = models['job-analyzer.criteria'];
   const options = { runInstruction: input.runInstruction };
   const facts = aboutMeFacts(context.aboutMe);
-  const steps = ['reading the job'];
-  if (facts.length > 0) steps.push('matching your About me');
-  if (context.criteria.length > 0) steps.push('checking your criteria');
+  const steps = [{ name: 'reading the job', model: extract }];
+  if (facts.length > 0) steps.push({ name: 'matching your About me', model: match });
+  if (context.criteria.length > 0) steps.push({ name: 'checking your criteria', model: criteria });
   let step = 0;
+  const report = (index: number, detail: string) => {
+    const current = steps[index];
+    if (current === undefined) return;
+    const model = input.describeModel ? ` · ${input.describeModel(current.model)}` : '';
+    setProgress(`Step ${index + 1}/${steps.length}: ${current.name}${detail}${model}`);
+  };
   const next = () => {
-    setProgress(`Step ${step + 1}/${steps.length}: ${steps[step]}`);
+    report(step, '');
     step += 1;
   };
-  const stepDetail = (detail: string) => setProgress(`Step ${step}/${steps.length}: ${steps[step - 1]} (${detail})`);
+  const stepDetail = (detail: string) => report(step - 1, ` (${detail})`);
 
   next();
   const { value: extraction } = await stages.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(extract)), () =>

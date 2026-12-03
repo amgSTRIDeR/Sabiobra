@@ -73,9 +73,9 @@ Runs alongside S1–S2: Job Analyzer is the first Skill to use it. Later Skills 
 - [x] `llm`: `OpenAICompatibleProvider` on `fetch`: `/v1/chat/completions`, `response_format` `json_schema`, optional `reasoning_effort`, `finish_reason: 'length'`, the same error mapping. Tests on mocked HTTP.
 - [x] Result cache keys include the provider (`extractionKey`, `matchKey`, `criteriaKey`, `fitKey`).
 - [x] Models: providers with key, base URL and runtime origin grant (`chrome.permissions.request` for the exact origin), revoke; a model picker per action with local and cloud models. In the Side Panel until the Options page exists.
-- [ ] Side Panel: each step shows its model; cloud steps are marked with the provider host. Done in the Models section; the progress line does not name the model yet.
-- [ ] Network test: local scenarios contact no external host; cloud scenarios contact only the chosen origin.
-- [ ] Evals record provider, model and effort; the extraction eval runs against a chosen cloud model as well.
+- [x] Side Panel: each step shows its model; cloud steps are marked with the provider host (Models section and the progress line).
+- [x] Network test: local scenarios contact no external host; cloud scenarios contact only the chosen origin (`apps/extension/utils/network.test.ts`, real providers over a recording fetch; the browser-level test stays in S6).
+- [x] Evals record provider, model and effort; the extraction eval runs against a chosen cloud model as well. The eval takes `SABIOBRA_EVAL_PROVIDER`, `SABIOBRA_EVAL_EFFORT` and the provider key and reports tokens; first cloud run recorded in ADR 0002.
 
 Exit: on the fixtures, each Job Analyzer action runs on its own chosen model, local or cloud, with schema-valid answers; no request goes to a provider the user did not choose.
 

@@ -92,6 +92,27 @@ describe('checkFit', () => {
     expect(generate).toHaveBeenCalledTimes(4);
   });
 
+  it('names the model of each step in the progress when asked to', async () => {
+    const generate = fakeOllama();
+    const cloud: ModelChoice = { provider: 'anthropic', model: 'claude-sonnet-5-5' };
+    const progress: string[] = [];
+
+    await checkFit(
+      () => generate,
+      stages(),
+      { ...input, models: { ...models, 'job-analyzer.match': cloud }, describeModel: (choice) => `on ${choice.model}` },
+      new AbortController().signal,
+      (text) => progress.push(text),
+    );
+
+    expect(progress).toEqual([
+      'Step 1/3: reading the job · on qwen3:8b',
+      'Step 2/3: matching your About me · on claude-sonnet-5-5',
+      'Step 3/3: checking your criteria (1/2) · on qwen3:8b',
+      'Step 3/3: checking your criteria (2/2) · on qwen3:8b',
+    ]);
+  });
+
   it('sends the run instruction to matching and criteria but not to extraction', async () => {
     const generate = fakeOllama();
 

@@ -55,3 +55,9 @@ export async function checkCloudAccess(
     }
   }
 }
+
+/** A short label for progress and status lines; cloud models name the host their data goes to. */
+export function modelLabel(choice: ModelChoice, settings: ProviderSettings): string {
+  const pattern = cloudOriginPattern(choice, settings);
+  return pattern === null ? `${choice.model}, local` : `${choice.model} via ${new URL(pattern.slice(0, -2)).host}`;
+}

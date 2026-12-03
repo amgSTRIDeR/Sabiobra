@@ -41,6 +41,13 @@ services:
     init: true
     environment:
       SABIOBRA_EVAL_MODEL: ${SABIOBRA_EVAL_MODEL:-qwen3:8b}
+      # Cloud runs (ADR 0002): provider `anthropic` or `openai-compatible`, optional effort.
+      # Keys are read from the host environment of this run only and never printed.
+      SABIOBRA_EVAL_PROVIDER: ${SABIOBRA_EVAL_PROVIDER:-ollama}
+      SABIOBRA_EVAL_EFFORT: ${SABIOBRA_EVAL_EFFORT:-}
+      SABIOBRA_EVAL_BASE_URL: ${SABIOBRA_EVAL_BASE_URL:-}
+      SABIOBRA_EVAL_API_KEY: ${SABIOBRA_EVAL_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     command: ["pnpm", "eval"]
     volumes:
       - .:/app

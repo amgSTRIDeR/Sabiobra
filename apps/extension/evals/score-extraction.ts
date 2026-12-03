@@ -27,6 +27,8 @@ export interface ExtractionScore {
   requirements: { expected: number; found: number; importanceCorrect: number };
   /** Duties, team practices, benefits and similar text extracted as requirements. */
   notRequirementsExtracted: number;
+  /** Labelled texts of the non-requirements that were extracted. */
+  extractedNotRequirements: string[];
   /** Extracted requirements that match no expected one, such as over-split or invented items. */
   unexpectedRequirements: number;
   eligibility: { expected: number; found: number };
@@ -70,10 +72,15 @@ export function scoreExtraction(
   }
 
   let notRequirementsExtracted = 0;
+  const extractedNotRequirements = new Set<string>();
   let unexpectedRequirements = 0;
   extraction.requirements.forEach((item, index) => {
     if (matched.has(index)) return;
-    if (expected.notRequirements.some((text) => cites(item.sourceBlockIds, text))) notRequirementsExtracted += 1;
+    const label = expected.notRequirements.find((text) => cites(item.sourceBlockIds, text));
+    if (label !== undefined) {
+      notRequirementsExtracted += 1;
+      extractedNotRequirements.add(label);
+    }
     else unexpectedRequirements += 1;
   });
 
@@ -85,6 +92,7 @@ export function scoreExtraction(
     titleCorrect: extraction.title !== null && normalize(extraction.title.text) === normalize(expected.title),
     requirements: { expected: expected.requirements.length, found, importanceCorrect },
     notRequirementsExtracted,
+    extractedNotRequirements: [...extractedNotRequirements],
     unexpectedRequirements,
     eligibility: { expected: expected.eligibility.length, found: eligibilityFound },
     missed,

@@ -7,7 +7,7 @@ import { analysisRunner, fitStages, type AnalysisMeta, type PanelResult } from '
 import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
 import { generateFor } from '@sabiobra/llm';
-import { buildProviders, checkCloudAccess } from '@/utils/providers';
+import { buildProviders, checkCloudAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from './ModelsPanel';
 import { ExtractionView } from './ExtractionView';
 import { FitReportView } from './FitReportView';
@@ -124,7 +124,13 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
     }
     const meta: AnalysisMeta = { tabId, kind, scope, blockCount: capture.blocks.length, startedAt };
     if (kind === 'fit' && userContext !== null) {
-      const input = { capture, models, context: userContext, runInstruction };
+      const input = {
+        capture,
+        models,
+        context: userContext,
+        runInstruction,
+        describeModel: (choice: ModelChoice) => modelLabel(choice, providers),
+      };
       await follow(
         analysisRunner.run(
           fitKey(input),
@@ -145,7 +151,8 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
       await follow(
         analysisRunner.run(
           key,
-          async (signal) => {
+          async (signal, setProgress) => {
+            setProgress(`reading the job · ${modelLabel(extract, providers)}`);
             await checkCloudAccess([extract], providers, hasPermission);
             const { value } = await fitStages.extraction.getOrCompute(key, () =>
               extractJob(generator(extract), capture, extract.model, signal),

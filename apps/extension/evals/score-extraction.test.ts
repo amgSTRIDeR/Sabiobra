@@ -76,6 +76,7 @@ describe('scoreExtraction', () => {
 
   it('counts extracted requirements that cite text the fixture marks as not a requirement', () => {
     expect(score.notRequirementsExtracted).toBe(1);
+    expect(score.extractedNotRequirements).toEqual(['Ship features daily behind flags.']);
   });
 
   it('counts other extracted requirements that match no expected one', () => {

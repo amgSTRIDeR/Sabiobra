@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ModelChoice } from '@sabiobra/contracts';
-import { buildProviders, checkCloudAccess } from './providers';
+import { buildProviders, checkCloudAccess, modelLabel } from './providers';
 
 const local: ModelChoice = { provider: 'ollama', model: 'qwen3:8b' };
 const claude: ModelChoice = { provider: 'anthropic', model: 'claude-sonnet-5-5' };
@@ -41,6 +41,14 @@ describe('checkCloudAccess', () => {
       code: 'PROVIDER_AUTH_FAILED',
       provider: 'anthropic',
     });
+  });
+});
+
+describe('modelLabel', () => {
+  it('marks local models as local and cloud models with their provider host', () => {
+    expect(modelLabel(local, settings)).toBe('qwen3:8b, local');
+    expect(modelLabel(claude, settings)).toBe('claude-sonnet-5-5 via api.anthropic.com');
+    expect(modelLabel(compat, settings)).toBe('gpt-5-mini via openrouter.ai');
   });
 });
 
