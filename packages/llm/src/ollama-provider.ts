@@ -8,6 +8,8 @@ const HEALTH_TIMEOUT_MS = 5_000;
 // Overall limit from PROJECT.md §8.1. The 120 s first-token limit needs streaming and is not applied here.
 const GENERATE_TIMEOUT_MS = 300_000;
 
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
 export interface FetchInit {
   method: 'GET' | 'POST';
   signal: AbortSignal;
@@ -56,13 +58,16 @@ export interface GenerateResult {
 
 export class LlmError extends Error {
   override readonly name = 'LlmError';
+  /** Set when Ollama answered with an error status; 403 means it rejects the extension origin. */
+  readonly httpStatus: number | null;
 
   constructor(
     readonly code: ErrorCode,
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { httpStatus?: number },
   ) {
     super(message, options);
+    this.httpStatus = options?.httpStatus ?? null;
   }
 }
 
@@ -96,12 +101,6 @@ const chatSchema = z.object({
   eval_count: z.number().nonnegative().optional(),
 });
 
-class HttpStatusError extends LlmError {
-  constructor(readonly status: number) {
-    super('RUNTIME_UNAVAILABLE', `Ollama responded with HTTP ${status}`);
-  }
-}
-
 export class OllamaProvider {
   readonly id = 'ollama';
 
@@ -110,9 +109,20 @@ export class OllamaProvider {
   async health(signal?: AbortSignal): Promise<ProviderHealth> {
     try {
       const { version } = versionSchema.parse(await this.getJson('/api/version', signal));
+      // Chrome omits Origin on an extension's GET but sends it on POST, so only a POST shows
+      // whether Ollama accepts this extension. An empty model name is refused cheaply when it does.
+      const probeStatus = await this.send(
+        '/api/show',
+        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ model: '' }) },
+        HEALTH_TIMEOUT_MS,
+        'RUNTIME_UNAVAILABLE',
+        signal,
+        async (response) => response.status,
+      );
+      if (probeStatus === 403) return { status: 'origin-rejected' };
       return { status: 'available', version };
     } catch (error) {
-      if (error instanceof HttpStatusError && error.status === 403) return { status: 'origin-rejected' };
+      if (error instanceof LlmError && error.httpStatus === 403) return { status: 'origin-rejected' };
       if (error instanceof LlmError && error.code === 'CANCELLED') throw error;
       if (error instanceof LlmError || error instanceof z.ZodError) return { status: 'unavailable' };
       throw error;
@@ -157,13 +167,13 @@ export class OllamaProvider {
     try {
       json = await this.requestJson(
         '/api/chat',
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) },
         GENERATE_TIMEOUT_MS,
         'MODEL_TIMEOUT',
         signal,
       );
     } catch (error) {
-      if (error instanceof HttpStatusError && error.status === 404) {
+      if (error instanceof LlmError && error.httpStatus === 404) {
         throw new LlmError('MODEL_NOT_FOUND', 'The chosen model is not installed in Ollama', { cause: error });
       }
       throw error;
@@ -191,20 +201,37 @@ export class OllamaProvider {
     return this.requestJson(path, { method: 'GET' }, HEALTH_TIMEOUT_MS, 'RUNTIME_UNAVAILABLE', signal);
   }
 
-  private async requestJson(
+  private requestJson(
     path: string,
     init: Omit<FetchInit, 'signal'>,
     timeoutMs: number,
     timeoutCode: ErrorCode,
     callerSignal?: AbortSignal,
   ): Promise<unknown> {
+    return this.send(path, init, timeoutMs, timeoutCode, callerSignal, async (response) => {
+      if (!response.ok) {
+        throw new LlmError('RUNTIME_UNAVAILABLE', `Ollama responded with HTTP ${response.status}`, {
+          httpStatus: response.status,
+        });
+      }
+      return response.json() as Promise<unknown>;
+    });
+  }
+
+  /** Runs one request with a timeout; `read` consumes the response inside the same error mapping. */
+  private async send<T>(
+    path: string,
+    init: Omit<FetchInit, 'signal'>,
+    timeoutMs: number,
+    timeoutCode: ErrorCode,
+    callerSignal: AbortSignal | undefined,
+    read: (response: Response) => Promise<T>,
+  ): Promise<T> {
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
     const signal = callerSignal ? AbortSignal.any([callerSignal, timeout.signal]) : timeout.signal;
     try {
-      const response = await this.fetchFn(`${OLLAMA_ENDPOINT}${path}`, { ...init, signal });
-      if (!response.ok) throw new HttpStatusError(response.status);
-      return await response.json();
+      return await read(await this.fetchFn(`${OLLAMA_ENDPOINT}${path}`, { ...init, signal }));
     } catch (error) {
       if (error instanceof LlmError) throw error;
       if (callerSignal?.aborted) throw new LlmError('CANCELLED', 'The request was cancelled', { cause: error });

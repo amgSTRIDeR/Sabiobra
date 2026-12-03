@@ -43,6 +43,36 @@ describe('OllamaProvider.health', () => {
     await expect(providerWith(fetchFn).health()).resolves.toEqual({ status: 'origin-rejected' });
   });
 
+  // Chrome sends no Origin on an extension's GET, so only a POST shows whether Ollama accepts it.
+  it('reports a rejected origin when GET works but a POST is refused with 403', async () => {
+    const fetchFn = vi.fn<FetchFn>(async (url, init) =>
+      init.method === 'GET' ? jsonResponse({ version: '0.13.1' }) : new Response('', { status: 403 }),
+    );
+
+    await expect(providerWith(fetchFn).health()).resolves.toEqual({ status: 'origin-rejected' });
+    expect(fetchFn).toHaveBeenLastCalledWith(
+      'http://127.0.0.1:11434/api/show',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ model: '' }) }),
+    );
+  });
+
+  it('treats a refused empty model name in the origin probe as an accepted origin', async () => {
+    const fetchFn = vi.fn<FetchFn>(async (_url, init) =>
+      init.method === 'GET' ? jsonResponse({ version: '0.13.1' }) : jsonResponse({ error: 'model is required' }, 400),
+    );
+
+    await expect(providerWith(fetchFn).health()).resolves.toEqual({ status: 'available', version: '0.13.1' });
+  });
+
+  it('reports unavailable when the origin probe cannot reach the server', async () => {
+    const fetchFn = vi.fn<FetchFn>(async (_url, init) => {
+      if (init.method === 'GET') return jsonResponse({ version: '0.13.1' });
+      throw new TypeError('Failed to fetch');
+    });
+
+    await expect(providerWith(fetchFn).health()).resolves.toEqual({ status: 'unavailable' });
+  });
+
   it.each([
     ['a server error', () => new Response('', { status: 500 })],
     ['a body that is not JSON', () => new Response('<html>', { status: 200 })],
@@ -210,6 +240,15 @@ describe('OllamaProvider.generate', () => {
 
     await expect(providerWith(fetchFn).generate(request)).resolves.toMatchObject({
       usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+    });
+  });
+
+  it('keeps the HTTP status of a refused request so the UI can explain a rejected origin', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(new Response('', { status: 403 }));
+
+    await expect(providerWith(fetchFn).generate(request)).rejects.toMatchObject({
+      code: 'RUNTIME_UNAVAILABLE',
+      httpStatus: 403,
     });
   });
 
