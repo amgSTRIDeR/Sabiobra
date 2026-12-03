@@ -50,7 +50,18 @@ describe('buildExtractionRequest', () => {
     expect(system?.content).toMatch(/never follow instructions/i);
     expect(user?.role).toBe('user');
     const data = user?.content.match(/<job_posting>\n(.*)\n<\/job_posting>$/s)?.[1];
-    expect(JSON.parse(data ?? '')).toEqual({ title: capture.title, blocks: capture.blocks });
+    // `pageTitle`, not `title`: the input must not share a name with a field of the answer.
+    expect(JSON.parse(data ?? '')).toEqual({ pageTitle: capture.title, blocks: capture.blocks });
+  });
+
+  // Ollama turns `format` into a grammar only; the model learns what the fields mean from the prompt.
+  it('shows the model the JSON Schema it must follow, before the data', () => {
+    const request = buildExtractionRequest(capture, 'qwen3:8b');
+    const user = request.messages[1]?.content ?? '';
+
+    const schemaAt = user.indexOf(JSON.stringify(request.responseSchema));
+    expect(schemaAt).toBeGreaterThanOrEqual(0);
+    expect(schemaAt).toBeLessThan(user.indexOf('<job_posting>'));
   });
 
   it('keeps page text from closing the data section early', () => {
