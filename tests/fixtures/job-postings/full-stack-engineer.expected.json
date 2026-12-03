@@ -6,9 +6,9 @@
     { "text": "Experience shipping full-stack features to production", "importance": "required", "evidence": "Experience shipping full-stack features to production" },
     { "text": "A degree in Computer Science or equivalent practical experience", "importance": "required", "evidence": "A degree in Computer Science or equivalent practical experience" },
     { "text": "Clear written communication", "importance": "required", "evidence": "Clear written communication and the habit of raising trade-offs early" },
-    { "text": "TypeScript and Node.js", "importance": "unclear", "evidence": "TypeScript and Node.js" },
-    { "text": "React or a similar frontend framework", "importance": "unclear", "evidence": "React or a similar frontend framework" },
-    { "text": "PostgreSQL, including schema migrations", "importance": "unclear", "evidence": "PostgreSQL, including schema migrations" },
+    { "text": "TypeScript and Node.js", "importance": "required", "evidence": "TypeScript and Node.js" },
+    { "text": "React or a similar frontend framework", "importance": "required", "evidence": "React or a similar frontend framework" },
+    { "text": "PostgreSQL, including schema migrations", "importance": "required", "evidence": "PostgreSQL, including schema migrations" },
     { "text": "Event-driven systems such as Kafka", "importance": "preferred", "evidence": "Event-driven systems such as Kafka are a plus" },
     { "text": "Experience with healthcare software", "importance": "preferred", "evidence": "Experience with healthcare software" }
   ],

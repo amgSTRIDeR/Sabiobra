@@ -65,3 +65,23 @@ The S0 exit criterion is met on three fixtures. Later prompt or model changes ar
 - The run instruction is no longer sent to extraction; it belongs to the matching stage.
 - Limits rise to `num_predict: 3072` and `num_ctx: 12288`: a long posting with about 30 requirements and the new fields needs about 3k output tokens. On the 12 GB GPU above this is no concern; GPUs with 8 GB or less may need a smaller model or limits, to be measured in S1 evals.
 - The fourth fixture `full-stack-engineer` covers duties and practices mixed with qualifications and hiring limited to two countries. With 0.3.0 it gave: title correct; all six facts correct and cited; eligibility 3 / 3; requirements 9 / 9 with no duty, practice or benefit among them; 15.6 s. The three stack items without a stated importance came back as `required` instead of the labelled `unclear`, and "are a plus" stayed in one requirement text. The other three fixtures are not yet measured with 0.3.0.
+
+## Update: first automated eval (S1)
+
+`pnpm eval` in the one-off `eval` container, prompt `job-analyzer.extract` 0.3.0, `qwen3:8b`, five fixtures:
+
+| Fixture | Title | Requirements | Importance | Not requirements | Unexpected | Eligibility | Time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| backend-engineer | correct | 4 / 6 | 4 / 4 | 0 | 0 | — | 10.4 s |
+| data-analyst | correct | 6 / 6 | 6 / 6 | 0 | 0 | — | 6.3 s |
+| full-stack-engineer | correct | 9 / 9 | 6 / 9 | 0 | 0 | 3 / 3 | 14.1 s |
+| linkedin-style | correct | 10 / 10 | 5 / 10 | 0 | 0 | 1 / 1 | 12.5 s |
+| product-designer | correct | 5 / 5 | 4 / 5 | 0 | 1 | — | 8.4 s |
+
+No duty, team practice or trait was extracted as a requirement, including the job-board layout that failed on a real posting before the capture fix. Open: two requirements lost on `backend-engineer` (6 / 6 with 0.2.0), and importance of stack items without a stated importance. The importance column of this run credited only the first item citing a block; the scorer now credits any item citing it.
+
+## Update: prompt 0.4.0 and 0.5.0
+
+- 0.4.0 treats requirements listed without a qualifier, such as a tech stack, as `required` (an `unclear` requirement weighs nothing in the score, so the core stack would not count), and splits a sentence with a required and a preferred part. The fixtures were relabelled to match. Eval: importance 33 / 34; `backend-engineer` lost both nice-to-have items in two of three runs; `linkedin-style` kept "SaaS product experience preferred" inside a required item.
+- 0.5.0 makes nice-to-have items explicit and leaves out only what the posting says a candidate does not need; the old wording "anything the posting says is not required" let the model drop the whole nice-to-have list. Not yet measured.
+- Runs vary slightly even at temperature 0; judge a prompt change on repeated runs.
