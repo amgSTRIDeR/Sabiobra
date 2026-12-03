@@ -56,9 +56,31 @@ describe('capturePage', () => {
 
   it('keeps text placed directly in container elements', () => {
     expect(texts('<div>Intro text<br>second line<p>Nested paragraph</p>tail</div>')).toEqual([
-      'Intro text second line tail',
+      'Intro text second line',
       'Nested paragraph',
+      'tail',
     ]);
+  });
+
+  // LinkedIn job descriptions put section headings as inline text between lists in one container.
+  it('keeps text between nested blocks in place, as separate blocks', () => {
+    const html = `<div><strong>What you'll do</strong><ul><li>Own features</li></ul>
+      <strong>What you bring</strong><br><ul><li>3+ years of TypeScript</li></ul>Apply today</div>`;
+
+    expect(texts(html)).toEqual(['What you\'ll do', 'Own features', 'What you bring', '3+ years of TypeScript', 'Apply today']);
+  });
+
+  it('reports a selection inside the text between nested blocks for that part only', () => {
+    setPage('<div>Intro<ul><li>Item</li></ul><span id="outro">Outro</span></div>');
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById('outro')!);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(range);
+
+    const capture = capturePage(document, roomyLimits);
+
+    expect(capture.blocks.filter((block) => capture.selectedBlockIds.includes(block.id)).map((block) => block.text)).toEqual(['Outro']);
+    document.getSelection()?.removeAllRanges();
   });
 
   it('normalises whitespace and drops empty blocks', () => {
@@ -205,7 +227,7 @@ describe('capturePage selection', () => {
 
     const capture = capturePage(document, roomyLimits);
 
-    expect(capture.blocks.map((block) => block.text)).toEqual(['Intro text outro text', 'Alpha']);
+    expect(capture.blocks.map((block) => block.text)).toEqual(['Intro text', 'Alpha', 'outro text']);
     expect(capture.selectedBlockIds).toEqual(['b2']);
   });
 

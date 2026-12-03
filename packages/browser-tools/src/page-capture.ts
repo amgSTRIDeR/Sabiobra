@@ -36,16 +36,22 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
   const view = document.defaultView;
   if (!view) throw new Error('capturePage needs a document attached to a window');
 
-  const rawBlocks = new Map<Element, RawBlock>();
+  const rawBlocks: RawBlock[] = [];
+  // The block each element is still adding text to. A nested block ends it, so text before and
+  // after a nested block forms separate blocks in document order, such as inline section
+  // headings between lists in one container.
+  const openBlocks = new Map<Element, RawBlock>();
 
   const append = (blockElement: Element, text: string, node?: Text): void => {
-    const existing = rawBlocks.get(blockElement);
+    const existing = openBlocks.get(blockElement);
     if (existing) {
       existing.parts.push(text);
       if (node) existing.nodes.push(node);
     } else if (text.trim() !== '') {
       // A block takes its position from its first non-whitespace text.
-      rawBlocks.set(blockElement, { kind: kindOf(blockElement), parts: [text], nodes: node ? [node] : [] });
+      const raw = { kind: kindOf(blockElement), parts: [text], nodes: node ? [node] : [] };
+      openBlocks.set(blockElement, raw);
+      rawBlocks.push(raw);
     }
   };
 
@@ -60,10 +66,9 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
           append(blockElement, ' ');
         } else if (!SKIPPED_TAGS.has(tag) && !isHidden(childElement, view)) {
           const isBlock = BLOCK_TAGS.has(tag);
-          // A nested block separates the surrounding text of its parent block.
-          if (isBlock) append(blockElement, ' ');
+          if (isBlock) openBlocks.delete(blockElement);
           walk(childElement, isBlock ? childElement : blockElement);
-          if (isBlock) append(blockElement, ' ');
+          if (isBlock) openBlocks.delete(blockElement);
         }
       }
     }
@@ -77,7 +82,7 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
   let totalChars = 0;
   let truncated = false;
 
-  for (const raw of rawBlocks.values()) {
+  for (const raw of rawBlocks) {
     let text = normalizeWhitespace(raw.parts.join(''));
     if (text === '') continue;
     if (blocks.length === limits.maxBlocks) {
