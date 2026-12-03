@@ -11,6 +11,8 @@ import fullStackExpected from '../../../tests/fixtures/job-postings/full-stack-e
 import fullStackHtml from '../../../tests/fixtures/job-postings/full-stack-engineer.html?raw';
 import linkedinExpected from '../../../tests/fixtures/job-postings/linkedin-style.expected.json?raw';
 import linkedinHtml from '../../../tests/fixtures/job-postings/linkedin-style.html?raw';
+import noiseExpected from '../../../tests/fixtures/job-postings/job-board-noise.expected.json?raw';
+import noiseHtml from '../../../tests/fixtures/job-postings/job-board-noise.html?raw';
 import { capturePage, DEFAULT_CAPTURE_LIMITS } from './page-capture';
 
 // Labels for synthetic postings; `evidence` is the exact text that states the item on the page.
@@ -56,6 +58,7 @@ const FIXTURES = [
   { name: 'product-designer', html: designerHtml, expected: designerExpected },
   { name: 'full-stack-engineer', html: fullStackHtml, expected: fullStackExpected },
   { name: 'linkedin-style', html: linkedinHtml, expected: linkedinExpected },
+  { name: 'job-board-noise', html: noiseHtml, expected: noiseExpected },
 ];
 
 /** Replaces the test window's document with the fixture, keeping the window for getComputedStyle. */

@@ -117,6 +117,68 @@ describe('capturePage', () => {
     ).toEqual(['Shown']);
   });
 
+  it('skips navigation and search landmarks anywhere', () => {
+    expect(
+      texts(`
+        <nav><a href="/">Home</a> · <a href="/jobs">Jobs</a></nav>
+        <div role="navigation">Breadcrumbs</div>
+        <form role="search"><label>Search jobs</label></form>
+        <main><nav>Section links</nav><p>Posting</p></main>
+      `),
+    ).toEqual(['Posting']);
+  });
+
+  it('skips the page footer but keeps a footer inside the posting', () => {
+    expect(
+      texts(`
+        <main><article><p>Posting</p><footer>Apply by 1 May</footer></article></main>
+        <footer>© Example · Privacy · Terms</footer>
+        <div role="contentinfo">Site info</div>
+      `),
+    ).toEqual(['Posting', 'Apply by 1 May']);
+  });
+
+  it('skips a sidebar outside the marked posting, such as similar jobs', () => {
+    expect(
+      texts(`
+        <main><p>Posting</p><aside>Salary: 50k</aside></main>
+        <aside><h2>Similar jobs</h2><p>Other role</p></aside>
+        <div role="complementary">People also viewed</div>
+      `),
+    ).toEqual(['Posting', 'Salary: 50k']);
+  });
+
+  it('keeps sidebars on a page without main or article, where they may hold job details', () => {
+    expect(texts('<div><p>Posting</p></div><aside>Location: Remote, EU only</aside>')).toEqual([
+      'Posting',
+      'Location: Remote, EU only',
+    ]);
+  });
+
+  it('skips cookie banners and ads marked by class, id or label', () => {
+    expect(
+      texts(`
+        <div class="cookie-banner">We use cookies</div>
+        <div id="onetrust-consent-sdk">Consent</div>
+        <div class="ad-slot">Buy now</div>
+        <div class="job-card sponsored">Promoted job</div>
+        <section aria-label="Advertisement">Ad text</section>
+        <p class="address">Example Street 1</p>
+        <p class="header-badge">Posting</p>
+      `),
+    ).toEqual(['Example Street 1', 'Posting']);
+  });
+
+  it('skips links to social networks but keeps the text around them', () => {
+    expect(
+      texts(`
+        <p>Follow us: <a href="https://www.linkedin.com/company/example">LinkedIn</a>
+          <a href="https://x.com/example">X</a></p>
+        <p>Apply at <a href="https://jobs.example.com/apply">our site</a></p>
+      `),
+    ).toEqual(['Follow us:', 'Apply at our site']);
+  });
+
   it('is deterministic for the same document', () => {
     setPage('<h2>Title</h2><p>One</p><p>Two</p>');
 

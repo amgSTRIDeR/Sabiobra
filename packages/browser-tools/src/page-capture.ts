@@ -55,7 +55,8 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
     }
   };
 
-  const walk = (element: Element, blockElement: Element): void => {
+  const noise = noiseContext(document);
+  const walk = (element: Element, blockElement: Element, inPosting: boolean): void => {
     for (const child of element.childNodes) {
       if (child.nodeType === child.TEXT_NODE) {
         append(blockElement, child.nodeValue ?? '', child as Text);
@@ -64,17 +65,17 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
         const tag = childElement.localName;
         if (tag === 'br') {
           append(blockElement, ' ');
-        } else if (!SKIPPED_TAGS.has(tag) && !isHidden(childElement, view)) {
+        } else if (!SKIPPED_TAGS.has(tag) && !isHidden(childElement, view) && !isNoise(childElement, inPosting, noise)) {
           const isBlock = BLOCK_TAGS.has(tag);
           if (isBlock) openBlocks.delete(blockElement);
-          walk(childElement, isBlock ? childElement : blockElement);
+          walk(childElement, isBlock ? childElement : blockElement, inPosting || isPosting(childElement));
           if (isBlock) openBlocks.delete(blockElement);
         }
       }
     }
   };
 
-  if (document.body) walk(document.body, document.body);
+  if (document.body) walk(document.body, document.body, false);
 
   const ranges = selectionRanges(document);
   const blocks: TextBlock[] = [];
@@ -150,4 +151,68 @@ function isHidden(element: Element, view: Window): boolean {
 
 function normalizeWhitespace(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
+}
+
+// Page chrome around a posting (docs/implementation-plan.md, C2 "Page text cleanup"). The rules are
+// deliberately narrow: dropping a block that holds a requirement costs more than keeping noise.
+
+/** Class and id tokens of cookie banners and ads; matched as whole tokens, so `address` or `header` stay. */
+const NOISE_TOKENS = new Set([
+  'cookie', 'cookies', 'consent', 'gdpr', 'onetrust',
+  'ad', 'ads', 'advert', 'adverts', 'advertisement', 'sponsored', 'promoted',
+]);
+
+/** Whole accessible names of ad and consent regions. */
+const NOISE_LABELS = new Set(['ad', 'ads', 'advertisement', 'advertisements', 'sponsored', 'promoted', 'cookie consent', 'cookie banner']);
+
+const SOCIAL_NETWORKS = [
+  'linkedin.com', 'x.com', 'twitter.com', 'facebook.com', 'instagram.com', 'youtube.com', 'tiktok.com', 'threads.net',
+];
+
+interface NoiseContext {
+  /** Whether the page marks its main content; only then is a sidebar outside it complementary. */
+  hasPosting: boolean;
+  /** The social network the page itself is on, whose links are content there. */
+  ownNetwork: string | null;
+  baseUrl: string;
+}
+
+function noiseContext(document: Document): NoiseContext {
+  const host = URL.canParse(document.URL) ? new URL(document.URL).hostname : '';
+  return {
+    hasPosting: document.querySelector('main, article, [role="main"], [role="article"]') !== null,
+    ownNetwork: socialNetworkOf(host),
+    baseUrl: document.baseURI,
+  };
+}
+
+function isPosting(element: Element): boolean {
+  const role = element.getAttribute('role');
+  return element.localName === 'main' || element.localName === 'article' || role === 'main' || role === 'article';
+}
+
+function isNoise(element: Element, inPosting: boolean, context: NoiseContext): boolean {
+  const tag = element.localName;
+  const role = element.getAttribute('role');
+  if (tag === 'nav' || role === 'navigation' || role === 'search') return true;
+  if (!inPosting && (tag === 'footer' || role === 'contentinfo')) return true;
+  if (!inPosting && context.hasPosting && !isPosting(element) && (tag === 'aside' || role === 'complementary')) {
+    return true;
+  }
+  const tokens = `${element.getAttribute('class') ?? ''} ${element.id}`.toLowerCase().split(/[^a-z0-9]+/);
+  if (tokens.some((token) => NOISE_TOKENS.has(token))) return true;
+  const label = element.getAttribute('aria-label')?.trim().toLowerCase();
+  if (label !== undefined && NOISE_LABELS.has(label)) return true;
+  if (tag === 'a') {
+    const href = element.getAttribute('href');
+    if (href !== null && URL.canParse(href, context.baseUrl)) {
+      const network = socialNetworkOf(new URL(href, context.baseUrl).hostname);
+      if (network !== null && network !== context.ownNetwork) return true;
+    }
+  }
+  return false;
+}
+
+function socialNetworkOf(host: string): string | null {
+  return SOCIAL_NETWORKS.find((domain) => host === domain || host.endsWith(`.${domain}`)) ?? null;
 }

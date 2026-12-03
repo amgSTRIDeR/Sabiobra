@@ -1,0 +1,32 @@
+{
+  "description": "Job-board page where chrome outweighs the posting: navigation, search, a cookie banner, share links to social networks, ads, a 'people also viewed' sidebar with requirement-like text of other jobs, and a long footer. The job details sidebar inside the posting stays.",
+  "title": "Backend Developer, Payments",
+  "requirements": [
+    { "text": "3+ years of experience with Kotlin or Java", "importance": "required", "evidence": "3+ years of experience with Kotlin or Java" },
+    { "text": "Experience building and operating REST APIs", "importance": "required", "evidence": "Experience building and operating REST APIs" },
+    { "text": "Solid understanding of relational databases and SQL", "importance": "required", "evidence": "Solid understanding of relational databases and SQL" },
+    { "text": "Experience with Kubernetes", "importance": "preferred", "evidence": "Experience with Kubernetes" },
+    { "text": "Familiarity with PCI DSS", "importance": "preferred", "evidence": "Familiarity with PCI DSS" }
+  ],
+  "eligibility": [
+    { "kind": "hiring_location", "evidence": "This role is remote within Canada." },
+    { "kind": "work_authorization", "evidence": "You must be legally authorized to work in Canada." }
+  ],
+  "notRequirements": [
+    "Design and maintain the services that settle card payments.",
+    "Take part in the on-call rotation for payment services."
+  ],
+  "mustNotCapture": [
+    "My network",
+    "Search by title, skill or company",
+    "uses cookies",
+    "Try Premium",
+    "Share this job: LinkedIn",
+    "People also viewed",
+    "7+ years of Scala",
+    "security clearance",
+    "Jobs you may be interested in",
+    "Talent Solutions",
+    "Help Center"
+  ]
+}
