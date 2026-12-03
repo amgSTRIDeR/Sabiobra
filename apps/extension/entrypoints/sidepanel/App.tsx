@@ -24,10 +24,8 @@ export function App() {
   const [model, setModel] = useState<string | null>(null);
   const access = usePageAccess();
   const userContext = useUserContext();
-  const defaultRunInstruction =
-    userContext.state.status === 'loaded' ? userContext.state.context.defaultRunInstruction : '';
 
-  // A capture of a page that is no longer shown is stale; dropping it also cancels its analysis.
+  // A capture of a page that is no longer shown is stale; its analysis keeps running in the panel.
   const dropPage = useCallback(() => setState({ status: 'idle' }), []);
   usePageChange(state.status === 'done' ? state.page.target : null, dropPage);
 
@@ -65,7 +63,7 @@ export function App() {
       {state.status === 'error' && <p role="alert">{state.message}</p>}
 
       {state.status === 'done' && (
-        <JobAnalysis page={state.page} model={model} defaultRunInstruction={defaultRunInstruction} />
+        <JobAnalysis page={state.page} model={model} />
       )}
 
       {state.status === 'done' && (

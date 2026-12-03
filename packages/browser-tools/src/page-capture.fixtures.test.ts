@@ -7,6 +7,8 @@ import analystExpected from '../../../tests/fixtures/job-postings/data-analyst.e
 import analystHtml from '../../../tests/fixtures/job-postings/data-analyst.html?raw';
 import designerExpected from '../../../tests/fixtures/job-postings/product-designer.expected.json?raw';
 import designerHtml from '../../../tests/fixtures/job-postings/product-designer.html?raw';
+import fullStackExpected from '../../../tests/fixtures/job-postings/full-stack-engineer.expected.json?raw';
+import fullStackHtml from '../../../tests/fixtures/job-postings/full-stack-engineer.html?raw';
 import { capturePage, DEFAULT_CAPTURE_LIMITS } from './page-capture';
 
 // Labels for synthetic postings; `evidence` is the exact text that states the item on the page.
@@ -22,6 +24,27 @@ const expectedSchema = z.strictObject({
       }),
     )
     .min(1),
+  /** Legal and geographic conditions on who can be hired. */
+  eligibility: z
+    .array(
+      z.strictObject({
+        kind: z.enum([
+          'hiring_location',
+          'relocation',
+          'work_authorization',
+          'visa_sponsorship',
+          'citizenship',
+          'residency',
+          'security_clearance',
+          'export_control',
+          'other',
+        ]),
+        evidence: z.string().min(1),
+      }),
+    )
+    .default([]),
+  /** Duties, team practices and similar text on the page that must not be extracted as requirements. */
+  notRequirements: z.array(z.string().min(1)).default([]),
   mustNotCapture: z.array(z.string().min(1)),
 });
 
@@ -29,6 +52,7 @@ const FIXTURES = [
   { name: 'backend-engineer', html: backendHtml, expected: backendExpected },
   { name: 'data-analyst', html: analystHtml, expected: analystExpected },
   { name: 'product-designer', html: designerHtml, expected: designerExpected },
+  { name: 'full-stack-engineer', html: fullStackHtml, expected: fullStackExpected },
 ];
 
 /** Replaces the test window's document with the fixture, keeping the window for getComputedStyle. */
@@ -52,7 +76,8 @@ describe.each(FIXTURES)('job posting fixture $name', ({ html, expected: expected
     expect(blockTexts.some((text) => text.includes(expected.title))).toBe(true);
   });
 
-  it.each(expected.requirements.map((requirement) => [requirement.evidence]))(
+  const evidence = [...expected.requirements, ...expected.eligibility].map((item) => item.evidence);
+  it.each([...evidence, ...expected.notRequirements].map((text) => [text]))(
     'has the evidence "%s" in exactly one block',
     (evidence) => {
       expect(blockTexts.filter((text) => text.includes(evidence))).toHaveLength(1);

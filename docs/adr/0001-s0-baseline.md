@@ -58,3 +58,10 @@ Three fixtures and single runs give no statistically meaningful precision or rec
 ## Consequences
 
 The S0 exit criterion is met on three fixtures. Later prompt or model changes are compared with the table above on the same fixtures before the larger S1 set exists.
+
+## Update: prompt 0.3.0 (S1)
+
+- `job-analyzer.extract` 0.3.0 also extracts company, work mode, location, employment type, schedule, salary and eligibility conditions, and gives each requirement a category. Duties and team practices are excluded explicitly: on a long real posting, 0.2.0 listed 12 of them as requirements.
+- The run instruction is no longer sent to extraction; it belongs to the matching stage.
+- Limits rise to `num_predict: 3072` and `num_ctx: 12288`: a long posting with about 30 requirements and the new fields needs about 3k output tokens. On the 12 GB GPU above this is no concern; GPUs with 8 GB or less may need a smaller model or limits, to be measured in S1 evals.
+- The fourth fixture `full-stack-engineer` covers duties and practices mixed with qualifications and hiring limited to two countries. With 0.3.0 it gave: title correct; all six facts correct and cited; eligibility 3 / 3; requirements 9 / 9 with no duty, practice or benefit among them; 15.6 s. The three stack items without a stated importance came back as `required` instead of the labelled `unclear`, and "are a plus" stayed in one requirement text. The other three fixtures are not yet measured with 0.3.0.

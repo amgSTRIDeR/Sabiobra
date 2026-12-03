@@ -1,0 +1,30 @@
+{
+  "description": "Long posting modelled on real ones: duties and team practices outnumber the qualifications, the tech stack is a plain list without 'required', hiring is limited to two countries without visa sponsorship.",
+  "title": "Full-Stack Engineer",
+  "requirements": [
+    { "text": "3+ years of experience as a software engineer", "importance": "required", "evidence": "3+ years of experience as a software engineer" },
+    { "text": "Experience shipping full-stack features to production", "importance": "required", "evidence": "Experience shipping full-stack features to production" },
+    { "text": "A degree in Computer Science or equivalent practical experience", "importance": "required", "evidence": "A degree in Computer Science or equivalent practical experience" },
+    { "text": "Clear written communication", "importance": "required", "evidence": "Clear written communication and the habit of raising trade-offs early" },
+    { "text": "TypeScript and Node.js", "importance": "unclear", "evidence": "TypeScript and Node.js" },
+    { "text": "React or a similar frontend framework", "importance": "unclear", "evidence": "React or a similar frontend framework" },
+    { "text": "PostgreSQL, including schema migrations", "importance": "unclear", "evidence": "PostgreSQL, including schema migrations" },
+    { "text": "Event-driven systems such as Kafka", "importance": "preferred", "evidence": "Event-driven systems such as Kafka are a plus" },
+    { "text": "Experience with healthcare software", "importance": "preferred", "evidence": "Experience with healthcare software" }
+  ],
+  "eligibility": [
+    { "kind": "hiring_location", "evidence": "We hire only in the United States and Canada." },
+    { "kind": "work_authorization", "evidence": "You must be legally authorized to work in your country of residence." },
+    { "kind": "visa_sponsorship", "evidence": "We do not sponsor visas." }
+  ],
+  "notRequirements": [
+    "Take small product features from an early prototype to a production release.",
+    "Write unit, integration and end-to-end tests for your own changes.",
+    "Release small changes daily behind feature flags.",
+    "We release to production several times a day.",
+    "Short daily standups, a planning session every two weeks and no meetings on Wednesdays.",
+    "Coding agents are part of everyday work, and every change still gets a human review.",
+    "Health insurance and a yearly learning budget"
+  ],
+  "mustNotCapture": []
+}

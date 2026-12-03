@@ -2,26 +2,56 @@ import { SchemaInvalidError, type GenerateRequest, type GenerateResult, type Pag
 import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 
-export const EXTRACT_PROMPT_VERSION = '0.2.0';
+export const EXTRACT_PROMPT_VERSION = '0.3.0';
 
 // Block ID format and blank text are checked in code, not in the schema sent to Ollama:
 // regex patterns are poorly supported by grammar-constrained decoding.
 const sourceBlockIdsSchema = z.array(z.string()).min(1);
 
 export const requirementImportanceSchema = z.enum(['required', 'preferred', 'unclear']);
+export const requirementCategorySchema = z.enum(['skill', 'experience', 'language', 'education', 'other']);
+export const workModeSchema = z.enum(['remote', 'hybrid', 'onsite']);
+export const eligibilityKindSchema = z.enum([
+  'hiring_location',
+  'relocation',
+  'work_authorization',
+  'visa_sponsorship',
+  'citizenship',
+  'residency',
+  'security_clearance',
+  'export_control',
+  'other',
+]);
 
+/** A fact stated once in the posting, such as its salary; null when the posting does not state it. */
+const factSchema = z.strictObject({ text: z.string().min(1), sourceBlockIds: sourceBlockIdsSchema }).nullable();
+
+// Field order is the order the model writes them in: short facts first, the long list last.
 export const jobExtractionSchema = z.strictObject({
-  title: z.strictObject({ text: z.string().min(1), sourceBlockIds: sourceBlockIdsSchema }).nullable(),
+  title: factSchema,
+  company: factSchema,
+  workMode: z.strictObject({ modes: z.array(workModeSchema).min(1), sourceBlockIds: sourceBlockIdsSchema }).nullable(),
+  location: factSchema,
+  employmentType: factSchema,
+  schedule: factSchema,
+  salary: factSchema,
+  eligibility: z.array(
+    z.strictObject({ kind: eligibilityKindSchema, text: z.string().min(1), sourceBlockIds: sourceBlockIdsSchema }),
+  ),
   requirements: z.array(
     z.strictObject({
       text: z.string().min(1),
       importance: requirementImportanceSchema,
+      category: requirementCategorySchema,
       sourceBlockIds: sourceBlockIdsSchema,
     }),
   ),
 });
 
 export type RequirementImportance = z.infer<typeof requirementImportanceSchema>;
+export type RequirementCategory = z.infer<typeof requirementCategorySchema>;
+export type WorkMode = z.infer<typeof workModeSchema>;
+export type EligibilityKind = z.infer<typeof eligibilityKindSchema>;
 export type JobExtraction = z.infer<typeof jobExtractionSchema>;
 
 const responseJsonSchema = z.toJSONSchema(jobExtractionSchema);
@@ -33,11 +63,19 @@ Use only information stated in the posting; never invent requirements.
 Each block of the posting has an ID such as "b12". Every extracted item lists in sourceBlockIds the IDs of the blocks that state it.`;
 
 const INSTRUCTIONS = `- title: the job title of the posting, usually its main heading near the top, without the company name or location. Use null only if no block states a job title.
-- requirements: every skill, experience, education, certificate, language or other condition a candidate must or should meet, including those listed as nice to have, preferred or bonus.
+- company: the name of the hiring company. Use null if the posting does not name it.
+- workMode: every work arrangement the posting offers: "remote", "hybrid" or "onsite". Use null if the posting does not say.
+- location: where the job is based or which places remote work is allowed from, in the posting's words, such as "Remote (US only)" or "Berlin office". Use null if the posting does not say.
+- employmentType: the contract type, such as full-time, part-time, contractor or B2B. Use null if the posting does not say.
+- schedule: working hours, time zone overlap and travel. Use null if the posting does not say.
+- salary: the pay range with its currency and period, exactly as stated. Use null if the posting does not state pay.
+- eligibility: each legal or geographic condition on who can be hired: countries the company hires in (hiring_location), mandatory relocation (relocation), the right to work in a country (work_authorization), whether visas are sponsored (visa_sponsorship), citizenship (citizenship), permanent residency or residence (residency), security clearance or eligibility for it (security_clearance), export control rules such as ITAR (export_control). Use other for any further legal condition. Use an empty list if the posting states none.
+- requirements: every qualification a candidate must or should have: skills, tools, years of experience, languages, degrees, certificates. Include those listed as nice to have, preferred or bonus.
+- Requirements describe the candidate, not the job. Leave out the duties of the role (what the person will do), how the team works (processes, meetings, deployment practices), company values, benefits and anything the posting says is not required. Do not repeat eligibility conditions as requirements.
 - One requirement per item: split a sentence that combines several requirements.
 - text: a short, self-contained phrase in the posting's words, without lead-ins such as "You have" or "Bonus points if".
 - importance: "required" when the posting presents it as mandatory, "preferred" for nice-to-have, bonus or plus items, "unclear" when the posting does not say.
-- Leave out duties of the role, benefits, company descriptions and anything the posting says is not required.`;
+- category: "skill" for technologies, tools and abilities, "experience" for years or kinds of past work, "language" for spoken or written languages, "education" for degrees and certificates, "other" for anything else.`;
 
 // Ollama turns `format` into a decoding grammar only, so the model sees the field structure here.
 const CONTRACT_REMINDER = `Reply with JSON only, matching this JSON Schema:
@@ -53,37 +91,22 @@ export const EXTRACT_PROMPT: PromptDefinition = {
   maxInstructionsLength: 4_000,
 };
 
-const GENERATION = { temperature: 0, maxOutputTokens: 2048, contextLimit: 8192 } as const;
-
-export interface ExtractionOptions {
-  /** Extra guidance for this run only, from the Side Panel. */
-  runInstruction?: string;
-}
+// Long postings with many requirements need about 3k output tokens; see docs/adr/0001-s0-baseline.md.
+const GENERATION = { temperature: 0, maxOutputTokens: 3072, contextLimit: 12288 } as const;
 
 /**
  * Fingerprint of everything that determines the extraction, for reusing a result in memory.
  * The URL is left out: the same text gives the same answer.
  */
-export function extractionKey(capture: PageCapture, model: string, options: ExtractionOptions = {}): string {
-  return JSON.stringify([
-    EXTRACT_PROMPT.id,
-    EXTRACT_PROMPT_VERSION,
-    model,
-    options.runInstruction?.trim() ?? '',
-    capture.title,
-    capture.blocks,
-  ]);
+export function extractionKey(capture: PageCapture, model: string): string {
+  return JSON.stringify([EXTRACT_PROMPT.id, EXTRACT_PROMPT_VERSION, model, capture.title, capture.blocks]);
 }
 
-export function buildExtractionRequest(
-  capture: PageCapture,
-  model: string,
-  options: ExtractionOptions = {},
-): GenerateRequest {
+/** The user's instruction is not sent here: it is for matching, and it would distort the extraction. */
+export function buildExtractionRequest(capture: PageCapture, model: string): GenerateRequest {
   return {
     model,
     messages: assemblePrompt(EXTRACT_PROMPT, {
-      runInstruction: options.runInstruction,
       data: { tag: 'job_posting', value: { pageTitle: capture.title, blocks: capture.blocks } },
     }),
     responseSchema: responseJsonSchema,
@@ -112,7 +135,13 @@ export function parseExtraction(result: GenerateResult, capture: PageCapture): J
   }
 
   const blockIds = new Set(capture.blocks.map((block) => block.id));
-  const items = [...(parsed.data.title ? [parsed.data.title] : []), ...parsed.data.requirements];
+  const { title, company, workMode, location, employmentType, schedule, salary, eligibility, requirements } =
+    parsed.data;
+  const facts = [title, company, location, employmentType, schedule, salary].filter((fact) => fact !== null);
+  const items = [...facts, ...eligibility, ...requirements];
+  if (workMode !== null && !workMode.sourceBlockIds.every((id) => blockIds.has(id))) {
+    throw new SchemaInvalidError('The model answer cites a block that does not exist');
+  }
   for (const item of items) {
     if (item.text.trim() === '') {
       throw new SchemaInvalidError('The model answer contains an empty item');
@@ -123,7 +152,6 @@ export function parseExtraction(result: GenerateResult, capture: PageCapture): J
   }
 
   // A title is copied from the page, so its citation is checkable; requirements may be reworded.
-  const { title } = parsed.data;
   const blockTexts = new Map(capture.blocks.map((block) => [block.id, normalizeForMatch(block.text)]));
   const titleIsCited =
     title !== null &&
@@ -140,10 +168,9 @@ export async function extractJob(
   capture: PageCapture,
   model: string,
   signal: AbortSignal,
-  options: ExtractionOptions = {},
 ): Promise<JobExtraction> {
   const call = {
-    request: buildExtractionRequest(capture, model, options),
+    request: buildExtractionRequest(capture, model),
     parse: (result: GenerateResult) => parseExtraction(result, capture),
   };
   return generateStructured(generate, call, signal);

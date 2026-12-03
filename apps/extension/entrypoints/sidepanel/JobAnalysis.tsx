@@ -1,8 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import { selectionOnly } from '@sabiobra/browser-tools';
 import type { PageCapture } from '@sabiobra/contracts';
 import { TaskBusyError } from '@sabiobra/core';
-import { extractionKey, extractJob, MAX_RUN_INSTRUCTION_LENGTH, type JobExtraction } from '@sabiobra/job-analyzer';
+import { extractionKey, extractJob, type EligibilityKind, type JobExtraction } from '@sabiobra/job-analyzer';
 import { extractionRunner, type AnalysisMeta } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { ollama } from '@/utils/ollama';
@@ -32,12 +32,9 @@ const getRunning = () => extractionRunner.current;
  * Shows the analysis of one captured page. The analysis itself runs in the panel-wide runner, so
  * leaving this tab does not stop it; coming back joins it or shows its result.
  */
-export function JobAnalysis(props: { page: ActivePage; model: string | null; defaultRunInstruction: string }) {
-  const { page, model, defaultRunInstruction } = props;
+export function JobAnalysis(props: { page: ActivePage; model: string | null }) {
+  const { page, model } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
-  // Prefilled with the saved default; an edit here applies to this page only.
-  const [runInstruction, setRunInstruction] = useState(defaultRunInstruction);
-  useEffect(() => setRunInstruction(defaultRunInstruction), [defaultRunInstruction]);
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const tabId = page.target.tabId;
@@ -79,12 +76,12 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; def
       return;
     }
     if (model === null) return;
-    const extraction = extractionRunner.peek(extractionKey(page.capture, model, { runInstruction }));
+    const extraction = extractionRunner.peek(extractionKey(page.capture, model));
     if (extraction) {
       setState({ status: 'done', extraction, durationMs: null, scope: 'page', blockCount: page.capture.blocks.length });
     }
     // `follow` is left out on purpose: it only sets state, and listing it would rerun this on every render.
-  }, [ownRunning, model, page, runInstruction, state.status]);
+  }, [ownRunning, model, page, state.status]);
 
   const analyze = async (chosenModel: string, scope: Scope) => {
     setState({ status: 'analyzing', scope });
@@ -105,13 +102,12 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; def
         return;
       }
     }
-    const options = { runInstruction };
     const meta: AnalysisMeta = { tabId, scope, blockCount: capture.blocks.length, startedAt };
     const generate = ollama.generate.bind(ollama);
     await follow(
       extractionRunner.run(
-        extractionKey(capture, chosenModel, options),
-        (signal) => extractJob(generate, capture, chosenModel, signal, options),
+        extractionKey(capture, chosenModel),
+        (signal) => extractJob(generate, capture, chosenModel, signal),
         meta,
       ),
       meta,
@@ -138,20 +134,6 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; def
         </>
       ) : (
         <>
-          <details>
-            <summary>Instruction for this run{runInstruction.trim() !== '' && ' · set'}</summary>
-            <textarea
-              value={runInstruction}
-              onChange={(event) => setRunInstruction(event.target.value)}
-              maxLength={MAX_RUN_INSTRUCTION_LENGTH}
-              rows={3}
-              placeholder="e.g. Ignore soft skills"
-              aria-label="Instruction for this run"
-            />
-            <small>
-              {runInstruction.length}/{MAX_RUN_INSTRUCTION_LENGTH}
-            </small>
-          </details>
           <button type="button" onClick={() => start('page')} disabled={cannotStart}>
             Analyze job
           </button>{' '}
@@ -192,8 +174,28 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; def
   );
 }
 
+const ELIGIBILITY_LABELS: Record<EligibilityKind, string> = {
+  hiring_location: 'Hiring location',
+  relocation: 'Relocation',
+  work_authorization: 'Work authorization',
+  visa_sponsorship: 'Visa sponsorship',
+  citizenship: 'Citizenship',
+  residency: 'Residency',
+  security_clearance: 'Security clearance',
+  export_control: 'Export control',
+  other: 'Other condition',
+};
+
 function ExtractionView(props: { extraction: JobExtraction; durationMs: number | null; scopeText: string }) {
-  const { title, requirements } = props.extraction;
+  const { title, company, workMode, location, employmentType, schedule, salary, eligibility, requirements } =
+    props.extraction;
+  const facts = [
+    ['Company', company],
+    ['Location', location],
+    ['Employment', employmentType],
+    ['Schedule', schedule],
+    ['Salary', salary],
+  ] as const;
   return (
     <div>
       <h2>{title ? title.text : 'Job title not stated'}</h2>
@@ -204,11 +206,52 @@ function ExtractionView(props: { extraction: JobExtraction; durationMs: number |
           ? 'from earlier in this session'
           : `analyzed in ${(props.durationMs / 1000).toFixed(1)} s`}
       </p>
+      <dl>
+        <dt>Work mode</dt>
+        <dd>
+          {workMode ? (
+            <>
+              {workMode.modes.join(', ')} <Sources ids={workMode.sourceBlockIds} />
+            </>
+          ) : (
+            'Not stated'
+          )}
+        </dd>
+        {facts.map(([label, fact]) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {fact ? (
+                <>
+                  {fact.text} <Sources ids={fact.sourceBlockIds} />
+                </>
+              ) : (
+                'Not stated'
+              )}
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+      <h3>Eligibility</h3>
+      {eligibility.length === 0 ? (
+        <p>No legal or geographic conditions stated.</p>
+      ) : (
+        <ul>
+          {eligibility.map((condition, index) => (
+            // The model's lists have no stable IDs; the order never changes after rendering.
+            <li key={index}>
+              <strong>{ELIGIBILITY_LABELS[condition.kind]}</strong> {condition.text}{' '}
+              <Sources ids={condition.sourceBlockIds} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3>Requirements</h3>
       <ul>
         {requirements.map((requirement, index) => (
-          // The model's list has no stable IDs; the order never changes after rendering.
           <li key={index}>
-            <strong>{requirement.importance}</strong> {requirement.text} <Sources ids={requirement.sourceBlockIds} />
+            <strong>{requirement.importance}</strong> <small>{requirement.category}</small> {requirement.text}{' '}
+            <Sources ids={requirement.sourceBlockIds} />
           </li>
         ))}
       </ul>
