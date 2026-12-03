@@ -138,3 +138,125 @@ describe('OllamaProvider.listModels', () => {
     expect(error).toMatchObject({ code: 'RUNTIME_UNAVAILABLE' });
   });
 });
+
+describe('OllamaProvider.generate', () => {
+  const schema = { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] };
+  const request = {
+    model: 'qwen3:8b',
+    messages: [
+      { role: 'system' as const, content: 'Extract the job title.' },
+      { role: 'user' as const, content: 'Backend Engineer at Example' },
+    ],
+    responseSchema: schema,
+    maxOutputTokens: 512,
+    temperature: 0,
+    contextLimit: 8192,
+  };
+  const chatResponse = {
+    model: 'qwen3:8b',
+    message: { role: 'assistant', content: '{"title":"Backend Engineer"}' },
+    done: true,
+    done_reason: 'stop',
+    total_duration: 2_500_000_000,
+    prompt_eval_count: 40,
+    eval_count: 12,
+  };
+
+  it('posts a non-streaming chat request with the schema to the fixed endpoint', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(jsonResponse(chatResponse));
+
+    await providerWith(fetchFn).generate(request);
+
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe('http://127.0.0.1:11434/api/chat');
+    expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    expect(JSON.parse(init?.body ?? '')).toEqual({
+      model: 'qwen3:8b',
+      messages: request.messages,
+      format: schema,
+      stream: false,
+      think: false,
+      options: { temperature: 0, num_predict: 512, num_ctx: 8192 },
+    });
+  });
+
+  it('omits format when no schema is given', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(jsonResponse(chatResponse));
+
+    await providerWith(fetchFn).generate({ ...request, responseSchema: undefined });
+
+    expect(JSON.parse(fetchFn.mock.calls[0]?.[1].body ?? '')).not.toHaveProperty('format');
+  });
+
+  it('returns the content, finish reason and usage', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(jsonResponse(chatResponse));
+
+    await expect(providerWith(fetchFn).generate(request)).resolves.toEqual({
+      content: '{"title":"Backend Engineer"}',
+      finishReason: 'stop',
+      usage: { promptTokens: 40, outputTokens: 12, totalDurationMs: 2_500 },
+    });
+  });
+
+  it('reports a cut-off answer as finish reason "length"', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(jsonResponse({ ...chatResponse, done_reason: 'length' }));
+
+    await expect(providerWith(fetchFn).generate(request)).resolves.toMatchObject({ finishReason: 'length' });
+  });
+
+  it('leaves usage fields null when Ollama omits them', async () => {
+    const { total_duration: _d, prompt_eval_count: _p, eval_count: _e, ...bare } = chatResponse;
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(jsonResponse(bare));
+
+    await expect(providerWith(fetchFn).generate(request)).resolves.toMatchObject({
+      usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+    });
+  });
+
+  it('throws MODEL_NOT_FOUND on HTTP 404', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(jsonResponse({ error: "model 'qwen3:8b' not found" }, 404));
+
+    await expect(providerWith(fetchFn).generate(request)).rejects.toMatchObject({
+      name: 'LlmError',
+      code: 'MODEL_NOT_FOUND',
+    });
+  });
+
+  it.each([
+    ['an unreachable server', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a server error', () => Promise.resolve(new Response('', { status: 500 }))],
+    ['a rejected origin', () => Promise.resolve(new Response('', { status: 403 }))],
+    ['a body that is not JSON', () => Promise.resolve(new Response('<html>', { status: 200 }))],
+    ['an unfinished response', () => Promise.resolve(jsonResponse({ ...chatResponse, done: false }))],
+    ['a response without a message', () => Promise.resolve(jsonResponse({ done: true }))],
+  ])('throws RUNTIME_UNAVAILABLE on %s', async (_case, respond) => {
+    const fetchFn = vi.fn<FetchFn>(respond);
+
+    await expect(providerWith(fetchFn).generate(request)).rejects.toMatchObject({
+      name: 'LlmError',
+      code: 'RUNTIME_UNAVAILABLE',
+    });
+  });
+
+  it('gives up after 300 seconds with MODEL_TIMEOUT and aborts the request', async () => {
+    vi.useFakeTimers();
+    const fetchFn = vi.fn<FetchFn>(hangingFetch);
+
+    const result = providerWith(fetchFn).generate(request).catch((caught: unknown) => caught);
+    await vi.advanceTimersByTimeAsync(299_999);
+    expect(fetchFn.mock.calls[0]?.[1].signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(result).resolves.toMatchObject({ name: 'LlmError', code: 'MODEL_TIMEOUT' });
+    expect(fetchFn.mock.calls[0]?.[1].signal.aborted).toBe(true);
+  });
+
+  it('throws CANCELLED when the caller aborts', async () => {
+    const controller = new AbortController();
+    const result = providerWith(hangingFetch).generate(request, controller.signal);
+
+    controller.abort();
+
+    await expect(result).rejects.toMatchObject({ name: 'LlmError', code: 'CANCELLED' });
+  });
+});

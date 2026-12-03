@@ -4,9 +4,18 @@ import { z } from '@sabiobra/contracts/zod';
 /** The only endpoint accepted (PROJECT.md §8.1); deliberately not configurable. */
 export const OLLAMA_ENDPOINT = 'http://127.0.0.1:11434';
 
-const REQUEST_TIMEOUT_MS = 5_000;
+const HEALTH_TIMEOUT_MS = 5_000;
+// Overall limit from PROJECT.md §8.1. The 120 s first-token limit needs streaming and is not applied here.
+const GENERATE_TIMEOUT_MS = 300_000;
 
-export type FetchFn = (url: string, init: { method: 'GET'; signal: AbortSignal }) => Promise<Response>;
+export interface FetchInit {
+  method: 'GET' | 'POST';
+  signal: AbortSignal;
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+export type FetchFn = (url: string, init: FetchInit) => Promise<Response>;
 
 export type ProviderHealth =
   | { status: 'available'; version: string }
@@ -20,6 +29,29 @@ export interface ModelInfo {
   sizeBytes: number;
   parameterSize: string | null;
   quantization: string | null;
+}
+
+export interface Message {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export type JsonSchema = Record<string, unknown>;
+
+export interface GenerateRequest {
+  model: string;
+  messages: Message[];
+  responseSchema?: JsonSchema;
+  maxOutputTokens: number;
+  temperature: number;
+  contextLimit: number;
+}
+
+export interface GenerateResult {
+  content: string;
+  /** `length` means the output limit cut the answer off, so structured output is incomplete. */
+  finishReason: string | null;
+  usage: { promptTokens: number | null; outputTokens: number | null; totalDurationMs: number | null };
 }
 
 export class LlmError extends Error {
@@ -53,6 +85,15 @@ const tagsSchema = z.object({
         .optional(),
     }),
   ),
+});
+
+const chatSchema = z.object({
+  message: z.object({ content: z.string() }),
+  done: z.literal(true),
+  done_reason: z.string().optional(),
+  total_duration: z.number().nonnegative().optional(),
+  prompt_eval_count: z.number().nonnegative().optional(),
+  eval_count: z.number().nonnegative().optional(),
 });
 
 class HttpStatusError extends LlmError {
@@ -97,17 +138,77 @@ export class OllamaProvider {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  private async getJson(path: string, callerSignal?: AbortSignal): Promise<unknown> {
+  async generate(request: GenerateRequest, signal?: AbortSignal): Promise<GenerateResult> {
+    const body = {
+      model: request.model,
+      messages: request.messages,
+      ...(request.responseSchema === undefined ? {} : { format: request.responseSchema }),
+      // Structured output is validated as a whole, so partial JSON from a stream is never used.
+      stream: false,
+      think: false,
+      options: {
+        temperature: request.temperature,
+        num_predict: request.maxOutputTokens,
+        num_ctx: request.contextLimit,
+      },
+    };
+
+    let json: unknown;
+    try {
+      json = await this.requestJson(
+        '/api/chat',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+        GENERATE_TIMEOUT_MS,
+        'MODEL_TIMEOUT',
+        signal,
+      );
+    } catch (error) {
+      if (error instanceof HttpStatusError && error.status === 404) {
+        throw new LlmError('MODEL_NOT_FOUND', 'The chosen model is not installed in Ollama', { cause: error });
+      }
+      throw error;
+    }
+
+    const parsed = chatSchema.safeParse(json);
+    if (!parsed.success) {
+      throw new LlmError('RUNTIME_UNAVAILABLE', 'Ollama returned an unexpected chat response', {
+        cause: parsed.error,
+      });
+    }
+    const chat = parsed.data;
+    return {
+      content: chat.message.content,
+      finishReason: chat.done_reason ?? null,
+      usage: {
+        promptTokens: chat.prompt_eval_count ?? null,
+        outputTokens: chat.eval_count ?? null,
+        totalDurationMs: chat.total_duration === undefined ? null : Math.round(chat.total_duration / 1e6),
+      },
+    };
+  }
+
+  private getJson(path: string, signal?: AbortSignal): Promise<unknown> {
+    return this.requestJson(path, { method: 'GET' }, HEALTH_TIMEOUT_MS, 'RUNTIME_UNAVAILABLE', signal);
+  }
+
+  private async requestJson(
+    path: string,
+    init: Omit<FetchInit, 'signal'>,
+    timeoutMs: number,
+    timeoutCode: ErrorCode,
+    callerSignal?: AbortSignal,
+  ): Promise<unknown> {
     const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => timeout.abort(), timeoutMs);
     const signal = callerSignal ? AbortSignal.any([callerSignal, timeout.signal]) : timeout.signal;
     try {
-      const response = await this.fetchFn(`${OLLAMA_ENDPOINT}${path}`, { method: 'GET', signal });
+      const response = await this.fetchFn(`${OLLAMA_ENDPOINT}${path}`, { ...init, signal });
       if (!response.ok) throw new HttpStatusError(response.status);
       return await response.json();
     } catch (error) {
       if (error instanceof LlmError) throw error;
       if (callerSignal?.aborted) throw new LlmError('CANCELLED', 'The request was cancelled', { cause: error });
+      if (timeout.signal.aborted) throw new LlmError(timeoutCode, 'Ollama did not answer in time', { cause: error });
       throw new LlmError('RUNTIME_UNAVAILABLE', 'Ollama is not reachable', { cause: error });
     } finally {
       clearTimeout(timer);
