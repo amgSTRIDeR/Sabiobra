@@ -203,6 +203,9 @@ importers:
       '@sabiobra/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@sabiobra/job-analyzer':
+        specifier: workspace:*
+        version: link:../../packages/skills/job-analyzer
       '@sabiobra/llm':
         specifier: workspace:*
         version: link:../../packages/llm

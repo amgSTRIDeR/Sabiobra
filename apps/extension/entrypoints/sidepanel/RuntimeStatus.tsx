@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LlmError, OllamaProvider, type ModelInfo, type ProviderHealth } from '@sabiobra/llm';
+import { LlmError, type ModelInfo, type ProviderHealth } from '@sabiobra/llm';
+import { originRejectedMessage } from '@/utils/analysis-failure';
 import { loadSelectedModel, saveSelectedModel } from '@/utils/model-setting';
-
-const provider = new OllamaProvider((url, init) => fetch(url, init));
+import { ollama as provider } from '@/utils/ollama';
 
 type RuntimeState =
   | { status: 'checking' }
@@ -12,9 +12,16 @@ type RuntimeState =
 // The recommended model for the 16 GB reference machine (PROJECT.md §8.2).
 const RECOMMENDED_PULL = 'ollama pull qwen3:8b';
 
-export function RuntimeStatus() {
+/** `onModelReady` receives the chosen model while Ollama is reachable and the model installed, otherwise null. */
+export function RuntimeStatus({ onModelReady }: { onModelReady: (model: string | null) => void }) {
   const [runtime, setRuntime] = useState<RuntimeState>({ status: 'checking' });
   const [selected, setSelected] = useState<string | null>(null);
+
+  const readyModel =
+    runtime.status === 'ready' && selected !== null && runtime.models.some((model) => model.name === selected)
+      ? selected
+      : null;
+  useEffect(() => onModelReady(readyModel), [readyModel, onModelReady]);
 
   const check = useCallback(async (signal: AbortSignal) => {
     setRuntime({ status: 'checking' });
@@ -66,11 +73,7 @@ export function RuntimeStatus() {
 
       {runtime.status === 'origin-rejected' && (
         <div role="alert">
-          <p>Ollama is running but refuses requests from this extension.</p>
-          <p>
-            Set this environment variable for Ollama and restart it:{' '}
-            <code>OLLAMA_ORIGINS=chrome-extension://{browser.runtime.id}</code>
-          </p>
+          <p>{originRejectedMessage(browser.runtime.id)}</p>
           <button type="button" onClick={retry}>Retry</button>
         </div>
       )}

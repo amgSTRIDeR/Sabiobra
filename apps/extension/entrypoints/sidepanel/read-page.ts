@@ -1,11 +1,19 @@
 import { pageCaptureSchema, type PageCapture } from '@sabiobra/contracts';
 
+import type { PageTarget } from './use-page-change';
+
 export class PageReadError extends Error {}
 
+export interface ActivePage {
+  target: PageTarget;
+  capture: PageCapture;
+}
+
 /** Captures the active tab. Access comes from activeTab, granted by clicking the extension action. */
-export async function readActivePage(): Promise<PageCapture> {
+export async function readActivePage(): Promise<ActivePage> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) throw new PageReadError('No active tab to read.');
+  const target = { tabId: tab.id, windowId: tab.windowId };
 
   let result: unknown;
   try {
@@ -25,5 +33,5 @@ export async function readActivePage(): Promise<PageCapture> {
 
   const parsed = pageCaptureSchema.safeParse(result);
   if (!parsed.success) throw new PageReadError('The page returned unexpected data.');
-  return parsed.data;
+  return { target, capture: parsed.data };
 }
