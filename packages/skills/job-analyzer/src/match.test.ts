@@ -1,3 +1,4 @@
+import { joinContinued } from '@sabiobra/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { SchemaInvalidError, type GenerateResult } from '@sabiobra/contracts';
 import type { JobExtraction } from './extraction';
@@ -70,7 +71,7 @@ describe('requirementRefs', () => {
 describe('buildMatchRequest', () => {
   it('sends the requirements and the facts as data, with the schema before them', () => {
     const request = buildMatchRequest(extraction, facts, 'qwen3:8b');
-    const user = request.messages[1]?.content ?? '';
+    const user = joinContinued(request.messages)[1]?.content ?? '';
 
     expect(request).toMatchObject({ model: 'qwen3:8b', temperature: 0 });
     const data = user.match(/<match_input>\n(.*)\n<\/match_input>$/s)?.[1];
@@ -81,14 +82,14 @@ describe('buildMatchRequest', () => {
   it('adds the run instruction', () => {
     const request = buildMatchRequest(extraction, facts, 'qwen3:8b', { runInstruction: 'Skip soft skills.' });
 
-    expect(request.messages[1]?.content).toContain('Skip soft skills.');
+    expect(joinContinued(request.messages)[1]?.content).toContain('Skip soft skills.');
   });
 
   // A failing snapshot means the default prompt changed: bump MATCH_PROMPT_VERSION (PROJECT.md §14.4).
   it('keeps the default prompt text stable for its version', () => {
     const { messages } = buildMatchRequest(extraction, facts, 'qwen3:8b');
 
-    expect({ version: MATCH_PROMPT_VERSION, messages }).toMatchSnapshot();
+    expect({ version: MATCH_PROMPT_VERSION, messages: joinContinued(messages) }).toMatchSnapshot();
   });
 });
 
@@ -157,5 +158,28 @@ describe('matchRequirements', () => {
       matchRequirements(generate, { ...extraction, requirements: [] }, facts, 'qwen3:8b', new AbortController().signal),
     ).resolves.toEqual([]);
     expect(generate).not.toHaveBeenCalled();
+  });
+});
+
+describe('buildMatchRequest caching', () => {
+  const stableParts = (job: JobExtraction) =>
+    buildMatchRequest(job, facts, 'qwen3:8b')
+      .messages.filter((message) => message.cacheBreakpoint)
+      .map((message) => message.content);
+
+  it('sends About me before the requirements, with a cache breakpoint between them', () => {
+    const parts = stableParts(extraction);
+
+    expect(parts.at(-1)).toContain(JSON.stringify(facts));
+    expect(parts.join('')).not.toContain(extraction.requirements[0]?.text);
+  });
+
+  it('keeps the stable part byte-identical for another job with the same About me', () => {
+    const other: JobExtraction = {
+      ...extraction,
+      requirements: [{ text: 'Go', importance: 'required', category: 'skill', sourceBlockIds: ['b1'] }],
+    };
+
+    expect(stableParts(other)).toEqual(stableParts(extraction));
   });
 });

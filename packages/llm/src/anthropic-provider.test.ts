@@ -171,3 +171,47 @@ describe('AnthropicProvider.generate', () => {
     await expect(result).resolves.toMatchObject({ code: 'MODEL_TIMEOUT' });
   });
 });
+
+describe('AnthropicProvider prompt caching', () => {
+  const split = {
+    ...request,
+    messages: [
+      { role: 'system' as const, content: 'Rules.' },
+      { role: 'user' as const, content: 'Reminder.\n\n', cacheBreakpoint: true },
+      { role: 'user' as const, content: '<x>\n{"facts":[],', cacheBreakpoint: true },
+      { role: 'user' as const, content: '"job":{}}\n</x>' },
+      { role: 'user' as const, content: 'A repair request' },
+    ],
+  };
+
+  it('sends continued messages as text blocks of one turn with a cache breakpoint after each stable part', async () => {
+    const fetchFn = vi.fn<Fetch>().mockResolvedValue(jsonResponse(message));
+
+    await providerWith(fetchFn).generate(split);
+
+    expect(sentBody(fetchFn).messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Reminder.\n\n', cache_control: { type: 'ephemeral' } },
+          { type: 'text', text: '<x>\n{"facts":[],', cache_control: { type: 'ephemeral' } },
+          { type: 'text', text: '"job":{}}\n</x>' },
+        ],
+      },
+      { role: 'user', content: 'A repair request' },
+    ]);
+  });
+
+  it('counts cached input tokens in the prompt tokens and reports reads and writes', async () => {
+    const fetchFn = vi.fn<Fetch>().mockResolvedValue(
+      jsonResponse({
+        ...message,
+        usage: { input_tokens: 300, output_tokens: 12, cache_read_input_tokens: 4000, cache_creation_input_tokens: 700 },
+      }),
+    );
+
+    await expect(providerWith(fetchFn).generate(split)).resolves.toMatchObject({
+      usage: { promptTokens: 5000, outputTokens: 12, cacheReadTokens: 4000, cacheWriteTokens: 700 },
+    });
+  });
+});

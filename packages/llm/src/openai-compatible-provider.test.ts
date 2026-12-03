@@ -147,3 +147,23 @@ describe('OpenAICompatibleProvider.generate', () => {
     await expect(result).rejects.toMatchObject({ code: 'CANCELLED' });
   });
 });
+
+describe('OpenAICompatibleProvider with cache breakpoints', () => {
+  it('sends continued messages joined into one text, since caching there is automatic by prefix', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(jsonResponse(completion));
+
+    await providerWith(fetchFn).generate({
+      ...request,
+      messages: [
+        { role: 'system', content: 'Rules.' },
+        { role: 'user', content: 'Reminder.\n\n', cacheBreakpoint: true },
+        { role: 'user', content: '<x>{}</x>' },
+      ],
+    });
+
+    expect(JSON.parse(fetchFn.mock.calls[0]?.[1].body ?? '').messages).toEqual([
+      { role: 'system', content: 'Rules.' },
+      { role: 'user', content: 'Reminder.\n\n<x>{}</x>' },
+    ]);
+  });
+});

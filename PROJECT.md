@@ -259,7 +259,7 @@ Every LLM call of a Skill uses a registered prompt. The user can adjust each pro
 2. **Instructions** — the shipped default or the user's saved version: what to focus on, tone, length, style, wording preferences.
 3. **Run instruction** — optional extra text for one run, entered in the Side Panel (e.g. "emphasise backend experience", "keep the letter under 200 words").
 4. **Output contract reminder** — a short restatement of the schema and fact rules, so user text cannot override them by position.
-5. **Data** — job blocks, profile items, form fields, each in a delimited untrusted section.
+5. **Data** — job blocks, profile items, form fields, each in a delimited untrusted section. Data that stays the same across runs, such as profile items, comes before data of the current job, and cache breakpoints separate them; joined, the parts give the same text, so providers without explicit caching see one message (ADR 0002, C2).
 
 **Editing.**
 

@@ -36,9 +36,7 @@ export class AnthropicProvider implements Pick<LLMProvider, 'id' | 'generate'> {
       .filter((message) => message.role === 'system')
       .map((message) => message.content)
       .join('\n\n');
-    const messages = request.messages.flatMap((message) =>
-      message.role === 'system' ? [] : [{ role: message.role, content: message.content }],
-    );
+    const messages = toAnthropicMessages(request.messages);
     const outputConfig = {
       ...(request.effort === undefined ? {} : { effort: request.effort }),
       ...(request.responseSchema === undefined
@@ -65,13 +63,19 @@ export class AnthropicProvider implements Pick<LLMProvider, 'id' | 'generate'> {
         throw new LlmError('PROVIDER_REFUSED', 'The model declined the request', { provider: 'anthropic' });
       }
       const cutOff = response.stop_reason === 'max_tokens' || response.stop_reason === 'model_context_window_exceeded';
+      const { input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens } = response.usage;
+      const cacheRead = cache_read_input_tokens ?? null;
+      const cacheWrite = cache_creation_input_tokens ?? null;
       return {
         content: response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join(''),
         finishReason: cutOff ? 'length' : response.stop_reason,
         usage: {
-          promptTokens: response.usage.input_tokens,
-          outputTokens: response.usage.output_tokens,
+          // `input_tokens` counts only the uncached part of the prompt.
+          promptTokens: input_tokens + (cacheRead ?? 0) + (cacheWrite ?? 0),
+          outputTokens: output_tokens,
           totalDurationMs: null,
+          ...(cacheRead === null ? {} : { cacheReadTokens: cacheRead }),
+          ...(cacheWrite === null ? {} : { cacheWriteTokens: cacheWrite }),
         },
       };
     } catch (error) {
@@ -105,4 +109,37 @@ function providerError(code: ErrorCode, message: string, cause: unknown): LlmErr
     provider: 'anthropic',
     ...(httpStatus === undefined ? {} : { httpStatus }),
   });
+}
+
+// The API accepts at most four breakpoints per request; the prompts use up to three.
+const MAX_CACHE_BREAKPOINTS = 4;
+
+type TextBlock = { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } };
+type AnthropicMessage = { role: 'user' | 'assistant'; content: string | TextBlock[] };
+
+/**
+ * Non-system messages for the API. Messages split at cache breakpoints become text blocks of one
+ * turn, each stable part marked for caching (ADR 0002, C2); other messages stay plain text.
+ */
+function toAnthropicMessages(messages: GenerateRequest['messages']): AnthropicMessage[] {
+  const result: AnthropicMessage[] = [];
+  let blocks: TextBlock[] | null = null;
+  let breakpoints = 0;
+  for (const message of messages) {
+    if (message.role === 'system') continue;
+    if (blocks === null && !message.cacheBreakpoint) {
+      result.push({ role: message.role, content: message.content });
+      continue;
+    }
+    blocks ??= [];
+    const marked = message.cacheBreakpoint === true && breakpoints < MAX_CACHE_BREAKPOINTS;
+    if (marked) breakpoints += 1;
+    blocks.push(marked ? { type: 'text', text: message.content, cache_control: { type: 'ephemeral' } } : { type: 'text', text: message.content });
+    if (!message.cacheBreakpoint) {
+      result.push({ role: message.role, content: blocks });
+      blocks = null;
+    }
+  }
+  if (blocks !== null) throw new RangeError('A prompt ends with a message that continues');
+  return result;
 }

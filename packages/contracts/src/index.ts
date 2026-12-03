@@ -11,6 +11,7 @@ export type {
   ModelInfo,
   ProviderHealth,
 } from './llm';
+export { joinContinued } from './llm';
 export {
   criterionImportanceSchema,
   EMPTY_USER_CONTEXT,

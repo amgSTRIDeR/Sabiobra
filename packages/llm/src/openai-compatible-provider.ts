@@ -1,4 +1,4 @@
-import type { ErrorCode, GenerateRequest, GenerateResult, LLMProvider } from '@sabiobra/contracts';
+import { joinContinued, type ErrorCode, type GenerateRequest, type GenerateResult, type LLMProvider } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { LlmError, type FetchFn } from './ollama-provider';
 
@@ -38,7 +38,7 @@ export class OpenAICompatibleProvider implements Pick<LLMProvider, 'id' | 'gener
     // `max_completion_tokens` replaces the deprecated `max_tokens` in the OpenAI API.
     const body = {
       model: request.model,
-      messages: request.messages,
+      messages: joinContinued(request.messages),
       max_completion_tokens: request.maxOutputTokens,
       ...(request.effort === undefined ? {} : { reasoning_effort: request.effort }),
       ...(request.responseSchema === undefined

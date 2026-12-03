@@ -6,7 +6,7 @@ import type { CriterionResult } from './fit';
 import { requirementRefs, type CandidateFact, type FitOptions } from './match';
 import { parseJson } from './parse-json';
 
-export const CRITERIA_PROMPT_VERSION = '0.3.0';
+export const CRITERIA_PROMPT_VERSION = '0.3.1';
 
 type Criteria = UserContext['criteria'];
 
@@ -117,7 +117,7 @@ export function criteriaKey(
   ]);
 }
 
-/** One criterion per request: the criterion comes last, so Ollama reuses the evaluated rest. */
+/** One criterion per request: the criterion comes last, so Ollama and the prompt cache reuse the rest. */
 export function buildCriterionRequest(
   extraction: JobExtraction,
   criterion: Criteria[number],
@@ -132,11 +132,13 @@ export function buildCriterionRequest(
       data: {
         tag: 'criteria_input',
         value: {
-          job: jobRefs(extraction),
           candidateFacts: facts,
+          job: jobRefs(extraction),
           criterion: { text: criterion.text, importance: criterion.importance },
         },
       },
+      // Same for every job, then for every criterion of this job: both stay in the prompt cache.
+      cacheAfter: ['candidateFacts', 'job'],
     }),
     responseSchema: responseJsonSchema,
     ...GENERATION,

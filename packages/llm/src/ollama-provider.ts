@@ -1,11 +1,12 @@
-import type {
-  ErrorCode,
-  GenerateRequest,
-  GenerateResult,
-  LLMProvider,
-  ModelInfo,
-  ProviderHealth,
-  ProviderId,
+import {
+  joinContinued,
+  type ErrorCode,
+  type GenerateRequest,
+  type GenerateResult,
+  type LLMProvider,
+  type ModelInfo,
+  type ProviderHealth,
+  type ProviderId,
 } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 
@@ -125,7 +126,7 @@ export class OllamaProvider implements LLMProvider {
   async generate(request: GenerateRequest, signal?: AbortSignal): Promise<GenerateResult> {
     const body = {
       model: request.model,
-      messages: request.messages,
+      messages: joinContinued(request.messages),
       ...(request.responseSchema === undefined ? {} : { format: request.responseSchema }),
       // Structured output is validated as a whole, so partial JSON from a stream is never used.
       stream: false,

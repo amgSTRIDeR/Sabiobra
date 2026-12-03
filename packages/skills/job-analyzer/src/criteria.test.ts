@@ -1,3 +1,4 @@
+import { joinContinued } from '@sabiobra/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { SchemaInvalidError, type GenerateResult, type UserContext } from '@sabiobra/contracts';
 import {
@@ -67,7 +68,7 @@ describe('sourceBlockIdsOf', () => {
 
 describe('buildCriterionRequest', () => {
   const request = buildCriterionRequest(extraction, criteria[1]!, facts, 'qwen3:8b', { runInstruction: 'Answer in Russian.' });
-  const user = request.messages[1]?.content ?? '';
+  const user = joinContinued(request.messages)[1]?.content ?? '';
 
   it('sends the job, the facts and one criterion as data, with the schema before them', () => {
     const data = JSON.parse(user.match(/<criteria_input>\n(.*)\n<\/criteria_input>$/s)?.[1] ?? '');
@@ -83,7 +84,7 @@ describe('buildCriterionRequest', () => {
   // Ollama reuses the evaluated prompt prefix, so only the criterion differs between requests.
   it('puts the criterion last, after everything that is the same for every criterion', () => {
     const other = buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b', { runInstruction: 'Answer in Russian.' });
-    const otherUser = other.messages[1]?.content ?? '';
+    const otherUser = joinContinued(other.messages)[1]?.content ?? '';
 
     expect(other.messages[0]).toEqual(request.messages[0]);
     expect(user.slice(0, user.indexOf('"criterion"'))).toBe(otherUser.slice(0, otherUser.indexOf('"criterion"')));
@@ -93,7 +94,7 @@ describe('buildCriterionRequest', () => {
   it('keeps the default prompt text stable for its version', () => {
     const { messages } = buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b');
 
-    expect({ version: CRITERIA_PROMPT_VERSION, messages }).toMatchSnapshot();
+    expect({ version: CRITERIA_PROMPT_VERSION, messages: joinContinued(messages) }).toMatchSnapshot();
   });
 });
 
@@ -190,5 +191,27 @@ describe('checkCriteria', () => {
 
     await expect(checkCriteria(generate, extraction, [], facts, 'qwen3:8b', new AbortController().signal)).resolves.toEqual([]);
     expect(generate).not.toHaveBeenCalled();
+  });
+});
+
+describe('buildCriterionRequest caching', () => {
+  const stableParts = (job: JobExtraction, criterion: (typeof criteria)[number]) =>
+    buildCriterionRequest(job, criterion, facts, 'qwen3:8b')
+      .messages.filter((message) => message.cacheBreakpoint)
+      .map((message) => message.content);
+
+  it('keeps everything but the criterion cached across the criteria of one job', () => {
+    const parts = stableParts(extraction, criteria[0]!);
+
+    expect(parts).toHaveLength(3);
+    expect(stableParts(extraction, criteria[1]!)).toEqual(parts);
+    expect(parts.join('')).not.toContain(criteria[0]!.text);
+  });
+
+  it('keeps the About me part cached across jobs', () => {
+    const other: JobExtraction = { ...extraction, title: { text: 'Other role', sourceBlockIds: ['b1'] } };
+
+    expect(stableParts(other, criteria[0]!).slice(0, 2)).toEqual(stableParts(extraction, criteria[0]!).slice(0, 2));
+    expect(stableParts(other, criteria[0]!)[2]).not.toEqual(stableParts(extraction, criteria[0]!)[2]);
   });
 });

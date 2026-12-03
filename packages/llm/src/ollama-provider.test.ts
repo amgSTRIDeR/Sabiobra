@@ -299,3 +299,28 @@ describe('OllamaProvider.generate', () => {
     await expect(result).rejects.toMatchObject({ name: 'LlmError', code: 'CANCELLED' });
   });
 });
+
+describe('OllamaProvider with cache breakpoints', () => {
+  it('sends continued messages joined into the same text as before, so the local prompt is unchanged', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(
+      jsonResponse({ message: { content: '{}' }, done: true }),
+    );
+
+    await providerWith(fetchFn).generate({
+      model: 'qwen3:8b',
+      messages: [
+        { role: 'system', content: 'Rules.' },
+        { role: 'user', content: 'Reminder.\n\n', cacheBreakpoint: true },
+        { role: 'user', content: '<x>{}</x>' },
+      ],
+      maxOutputTokens: 10,
+      temperature: 0,
+      contextLimit: 100,
+    });
+
+    expect(JSON.parse(fetchFn.mock.calls[0]?.[1].body ?? '').messages).toEqual([
+      { role: 'system', content: 'Rules.' },
+      { role: 'user', content: 'Reminder.\n\n<x>{}</x>' },
+    ]);
+  });
+});

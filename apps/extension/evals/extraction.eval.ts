@@ -56,7 +56,14 @@ const generate = generateFor(CHOICE, {
   }),
 });
 
-type Row = ExtractionScore & { fixture: string; seconds: number; inputTokens: number | null; outputTokens: number | null };
+type Row = ExtractionScore & {
+  fixture: string;
+  seconds: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  /** Input tokens read from the provider's prompt cache; null where it does not report them. */
+  cachedTokens: number | null;
+};
 const rows: Row[] = [];
 
 /** Replaces the test window's document with the fixture, keeping the window for getComputedStyle. */
@@ -88,12 +95,14 @@ afterAll(() => {
       eligibility: `${row.eligibility.found}/${row.eligibility.expected}`,
       'tokens in': row.inputTokens ?? '?',
       'tokens out': row.outputTokens ?? '?',
+      'cached in': row.cachedTokens ?? '—',
       seconds: row.seconds.toFixed(1),
     })),
   );
   const inputTokens = sum(rows.map((row) => row.inputTokens));
   const outputTokens = sum(rows.map((row) => row.outputTokens));
-  console.log(`Total tokens: ${inputTokens ?? '?'} in, ${outputTokens ?? '?'} out`);
+  const cachedTokens = sum(rows.map((row) => row.cachedTokens));
+  console.log(`Total tokens: ${inputTokens ?? '?'} in (${cachedTokens ?? 'none reported'} of them from the cache), ${outputTokens ?? '?'} out`);
   // Labelled texts of the synthetic fixtures only.
   for (const row of rows) {
     if (row.missed.length > 0) console.log(`${row.fixture} · missed: ${row.missed.join(' | ')}`);
@@ -110,13 +119,18 @@ describe(`extraction with ${MODEL_TEXT}`, () => {
     const capture = capturePage(document, DEFAULT_CAPTURE_LIMITS);
     const started = performance.now();
     // A repair attempt counts too: it is part of what the extraction costs.
-    const usage: { input: (number | null)[]; output: (number | null)[] } = { input: [], output: [] };
+    const usage: { input: (number | null)[]; output: (number | null)[]; cached: (number | null)[] } = {
+      input: [],
+      output: [],
+      cached: [],
+    };
 
     const extraction = await extractJob(
       async (request: GenerateRequest, signal: AbortSignal) => {
         const result = await generate(request, signal);
         usage.input.push(result.usage.promptTokens);
         usage.output.push(result.usage.outputTokens);
+        usage.cached.push(result.usage.cacheReadTokens ?? null);
         return result;
       },
       capture,
@@ -129,6 +143,7 @@ describe(`extraction with ${MODEL_TEXT}`, () => {
       seconds: (performance.now() - started) / 1000,
       inputTokens: sum(usage.input),
       outputTokens: sum(usage.output),
+      cachedTokens: sum(usage.cached),
       ...scoreExtraction(capture, extraction, expected),
     });
     expect(extraction).toBeDefined();

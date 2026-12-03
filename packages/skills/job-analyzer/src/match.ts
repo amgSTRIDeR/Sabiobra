@@ -5,7 +5,7 @@ import type { JobExtraction } from './extraction';
 import type { RequirementMatch } from './fit';
 import { parseJson } from './parse-json';
 
-export const MATCH_PROMPT_VERSION = '0.1.0';
+export const MATCH_PROMPT_VERSION = '0.1.1';
 
 /** One line of the user's About me, the unit the model cites as evidence. */
 export interface CandidateFact {
@@ -103,7 +103,9 @@ export function buildMatchRequest(
     model,
     messages: assemblePrompt(MATCH_PROMPT, {
       runInstruction: options.runInstruction,
-      data: { tag: 'match_input', value: { requirements: requirementRefs(extraction), candidateFacts: facts } },
+      // About me first: it is the same for every job, so it stays in the provider's prompt cache.
+      data: { tag: 'match_input', value: { candidateFacts: facts, requirements: requirementRefs(extraction) } },
+      cacheAfter: ['candidateFacts'],
     }),
     responseSchema: responseJsonSchema,
     ...GENERATION,
