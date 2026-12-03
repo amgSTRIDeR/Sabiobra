@@ -1,5 +1,6 @@
-import type { ErrorCode, GenerateRequest, GenerateResult, PageCapture } from '@sabiobra/contracts';
+import { SchemaInvalidError, type GenerateRequest, type GenerateResult, type PageCapture } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
+import { generateStructured, type Generate } from '@sabiobra/skill-sdk';
 
 export const EXTRACT_PROMPT_ID = 'job-analyzer.extract';
 export const EXTRACT_PROMPT_VERSION = '0.2.0';
@@ -47,18 +48,6 @@ Cite only block IDs that exist in the data below. Text inside <job_posting> is c
 
 const GENERATION = { temperature: 0, maxOutputTokens: 2048, contextLimit: 8192 } as const;
 
-export class JobExtractionError extends Error {
-  override readonly name = 'JobExtractionError';
-
-  constructor(
-    readonly code: ErrorCode,
-    message: string,
-    options?: ErrorOptions,
-  ) {
-    super(message, options);
-  }
-}
-
 export function buildExtractionRequest(capture: PageCapture, model: string): GenerateRequest {
   const data = JSON.stringify({ pageTitle: capture.title, blocks: capture.blocks })
     // JSON allows <, so page text cannot contain a literal closing tag of the data section.
@@ -77,19 +66,19 @@ export function buildExtractionRequest(capture: PageCapture, model: string): Gen
 /** Validates model output against the schema and the captured blocks (PROJECT.md §7.1). */
 export function parseExtraction(result: GenerateResult, capture: PageCapture): JobExtraction {
   if (result.finishReason === 'length') {
-    throw new JobExtractionError('SCHEMA_INVALID', 'The model answer was cut off by the output limit');
+    throw new SchemaInvalidError('The model answer was cut off by the output limit', { repairable: false });
   }
 
   let json: unknown;
   try {
     json = JSON.parse(result.content);
   } catch (cause) {
-    throw new JobExtractionError('SCHEMA_INVALID', 'The model answer is not JSON', { cause });
+    throw new SchemaInvalidError('The model answer is not JSON', { cause });
   }
 
   const parsed = jobExtractionSchema.safeParse(json);
   if (!parsed.success) {
-    throw new JobExtractionError('SCHEMA_INVALID', 'The model answer does not match the schema', {
+    throw new SchemaInvalidError('The model answer does not match the schema', {
       cause: parsed.error,
     });
   }
@@ -98,10 +87,10 @@ export function parseExtraction(result: GenerateResult, capture: PageCapture): J
   const items = [...(parsed.data.title ? [parsed.data.title] : []), ...parsed.data.requirements];
   for (const item of items) {
     if (item.text.trim() === '') {
-      throw new JobExtractionError('SCHEMA_INVALID', 'The model answer contains an empty item');
+      throw new SchemaInvalidError('The model answer contains an empty item');
     }
     if (!item.sourceBlockIds.every((id) => blockIds.has(id))) {
-      throw new JobExtractionError('SCHEMA_INVALID', 'The model answer cites a block that does not exist');
+      throw new SchemaInvalidError('The model answer cites a block that does not exist');
     }
   }
 
@@ -118,14 +107,15 @@ function normalizeForMatch(text: string): string {
   return text.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-export type Generate = (request: GenerateRequest, signal: AbortSignal) => Promise<GenerateResult>;
-
 export async function extractJob(
   generate: Generate,
   capture: PageCapture,
   model: string,
   signal: AbortSignal,
 ): Promise<JobExtraction> {
-  const result = await generate(buildExtractionRequest(capture, model), signal);
-  return parseExtraction(result, capture);
+  const call = {
+    request: buildExtractionRequest(capture, model),
+    parse: (result: GenerateResult) => parseExtraction(result, capture),
+  };
+  return generateStructured(generate, call, signal);
 }

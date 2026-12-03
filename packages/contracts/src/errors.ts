@@ -18,3 +18,18 @@ export const ERROR_CODES = [
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
+
+/**
+ * Model output that failed schema or evidence checks. `repairable` is false when asking again
+ * cannot help, for example when the output limit cut the answer off.
+ */
+export class SchemaInvalidError extends Error {
+  override readonly name = 'SchemaInvalidError';
+  readonly code = 'SCHEMA_INVALID' satisfies ErrorCode;
+  readonly repairable: boolean;
+
+  constructor(message: string, options?: ErrorOptions & { repairable?: boolean }) {
+    super(message, options);
+    this.repairable = options?.repairable ?? true;
+  }
+}

@@ -1,5 +1,4 @@
-import type { ErrorCode } from '@sabiobra/contracts';
-import { JobExtractionError } from '@sabiobra/job-analyzer';
+import { SchemaInvalidError, type ErrorCode } from '@sabiobra/contracts';
 import { LlmError } from '@sabiobra/llm';
 
 /** `diagnostic` holds only the error code and HTTP status, so it is safe for the local console. */
@@ -18,7 +17,7 @@ export function originRejectedMessage(extensionId: string): string {
 }
 
 export function analysisFailure(error: unknown, extensionId: string): AnalysisFailure {
-  if (error instanceof LlmError || error instanceof JobExtractionError) {
+  if (error instanceof LlmError || error instanceof SchemaInvalidError) {
     if (error.code === 'CANCELLED') return { kind: 'cancelled' };
     const httpStatus = error instanceof LlmError ? error.httpStatus : null;
     const message = httpStatus === 403 ? originRejectedMessage(extensionId) : MESSAGES[error.code];

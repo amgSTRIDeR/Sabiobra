@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GenerateResult, PageCapture } from '@sabiobra/contracts';
+import { SchemaInvalidError, type GenerateResult, type PageCapture } from '@sabiobra/contracts';
 import { buildExtractionRequest, extractJob, parseExtraction, type JobExtraction } from './extraction';
 
 const capture: PageCapture = {
@@ -109,7 +109,13 @@ describe('parseExtraction', () => {
     ['a requirement citing a missing block', result({ ...extraction, requirements: [{ ...requirement, sourceBlockIds: ['b2', 'b9'] }] })],
     ['a title citing a missing block', result({ ...extraction, title: { text: 'Backend Engineer', sourceBlockIds: ['b0'] } })],
   ])('rejects %s with SCHEMA_INVALID', (_case, invalid) => {
-    expect(() => parseExtraction(invalid, capture)).toThrow(expect.objectContaining({ code: 'SCHEMA_INVALID' }));
+    expect(() => parseExtraction(invalid, capture)).toThrow(SchemaInvalidError);
+  });
+
+  it('marks a cut-off answer as not repairable: the output limit would cut it again', () => {
+    expect(() => parseExtraction(result(extraction, 'length'), capture)).toThrow(
+      expect.objectContaining({ repairable: false }),
+    );
   });
 });
 
@@ -120,6 +126,16 @@ describe('extractJob', () => {
 
     await expect(extractJob(generate, capture, 'qwen3:8b', signal)).resolves.toEqual(extraction);
     expect(generate).toHaveBeenCalledWith(buildExtractionRequest(capture, 'qwen3:8b'), signal);
+  });
+
+  it('repairs an invalid first answer with one more request', async () => {
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(result({ ...extraction, requirements: [{ ...extraction.requirements[0], sourceBlockIds: ['b9'] }] }))
+      .mockResolvedValueOnce(result(extraction));
+
+    await expect(extractJob(generate, capture, 'qwen3:8b', new AbortController().signal)).resolves.toEqual(extraction);
+    expect(generate).toHaveBeenCalledTimes(2);
   });
 
   it('passes runtime errors through unchanged', async () => {

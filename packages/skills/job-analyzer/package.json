@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@sabiobra/contracts": "workspace:*"
+    "@sabiobra/contracts": "workspace:*",
+    "@sabiobra/skill-sdk": "workspace:*"
   }
 }

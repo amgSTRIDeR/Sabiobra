@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { SchemaInvalidError } from '@sabiobra/contracts';
 import { LlmError } from '@sabiobra/llm';
-import { JobExtractionError } from '@sabiobra/job-analyzer';
 import { analysisFailure } from './analysis-failure';
 
 const EXTENSION_ID = 'abcdefghijklmnopabcdefghijklmnop';
@@ -33,7 +33,7 @@ describe('analysisFailure', () => {
   });
 
   it('explains an invalid model answer', () => {
-    expect(analysisFailure(new JobExtractionError('SCHEMA_INVALID', 'internal detail'), EXTENSION_ID)).toMatchObject({
+    expect(analysisFailure(new SchemaInvalidError('internal detail'), EXTENSION_ID)).toMatchObject({
       kind: 'failed',
       message: expect.stringMatching(/invalid result/i),
     });
@@ -48,7 +48,7 @@ describe('analysisFailure', () => {
 
   it('never shows the internal error message, which may describe page content', () => {
     const failure = analysisFailure(
-      new JobExtractionError('SCHEMA_INVALID', 'cites block b9 of jobs.example.com'),
+      new SchemaInvalidError('cites block b9 of jobs.example.com'),
       EXTENSION_ID,
     );
 

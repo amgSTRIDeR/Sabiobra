@@ -247,11 +247,20 @@ importers:
         specifier: workspace:*
         version: link:../contracts
 
+  packages/skill-sdk:
+    dependencies:
+      '@sabiobra/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
   packages/skills/job-analyzer:
     dependencies:
       '@sabiobra/contracts':
         specifier: workspace:*
         version: link:../../contracts
+      '@sabiobra/skill-sdk':
+        specifier: workspace:*
+        version: link:../../skill-sdk
 
 packages:
 
