@@ -203,6 +203,9 @@ importers:
       '@sabiobra/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@sabiobra/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -234,6 +237,12 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/llm:
+    dependencies:
+      '@sabiobra/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
 packages:
 

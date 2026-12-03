@@ -1,0 +1,140 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LlmError, OLLAMA_ENDPOINT, OllamaProvider, type FetchFn } from './ollama-provider';
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+/** A request that never answers until its signal aborts, like an unresponsive server. */
+const hangingFetch: FetchFn = (_url, init) =>
+  new Promise((_resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(init.signal.reason));
+  });
+
+function providerWith(fetchFn: FetchFn) {
+  return new OllamaProvider(fetchFn);
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('OllamaProvider.health', () => {
+  it('reports the version from the fixed loopback endpoint', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(jsonResponse({ version: '0.13.1' }));
+
+    await expect(providerWith(fetchFn).health()).resolves.toEqual({ status: 'available', version: '0.13.1' });
+    expect(OLLAMA_ENDPOINT).toBe('http://127.0.0.1:11434');
+    expect(fetchFn).toHaveBeenCalledWith(
+      'http://127.0.0.1:11434/api/version',
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
+
+  it('reports unavailable when the server cannot be reached', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(providerWith(fetchFn).health()).resolves.toEqual({ status: 'unavailable' });
+  });
+
+  it('reports a rejected origin on HTTP 403 so the user can fix OLLAMA_ORIGINS', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(new Response('', { status: 403 }));
+
+    await expect(providerWith(fetchFn).health()).resolves.toEqual({ status: 'origin-rejected' });
+  });
+
+  it.each([
+    ['a server error', () => new Response('', { status: 500 })],
+    ['a body that is not JSON', () => new Response('<html>', { status: 200 })],
+    ['a body without a version', () => jsonResponse({ name: 'something else' })],
+  ])('reports unavailable on %s', async (_case, makeResponse) => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(makeResponse());
+
+    await expect(providerWith(fetchFn).health()).resolves.toEqual({ status: 'unavailable' });
+  });
+
+  it('gives up after 5 seconds and aborts the request', async () => {
+    vi.useFakeTimers();
+    const fetchFn = vi.fn<FetchFn>(hangingFetch);
+
+    const health = providerWith(fetchFn).health();
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(fetchFn.mock.calls[0]?.[1].signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(health).resolves.toEqual({ status: 'unavailable' });
+    expect(fetchFn.mock.calls[0]?.[1].signal.aborted).toBe(true);
+  });
+
+  it('throws CANCELLED when the caller aborts', async () => {
+    const controller = new AbortController();
+    const health = providerWith(hangingFetch).health(controller.signal);
+
+    controller.abort();
+
+    await expect(health).rejects.toMatchObject({ name: 'LlmError', code: 'CANCELLED' });
+  });
+});
+
+describe('OllamaProvider.listModels', () => {
+  const qwen = {
+    name: 'qwen3:8b',
+    model: 'qwen3:8b',
+    digest: 'sha256-qwen',
+    size: 5_225_388_164,
+    details: { family: 'qwen3', parameter_size: '8.2B', quantization_level: 'Q4_K_M' },
+  };
+
+  it('maps installed models sorted by name', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(
+      jsonResponse({ models: [qwen, { name: 'llama3.2:3b', digest: 'sha256-llama', size: 2_000 }] }),
+    );
+
+    await expect(providerWith(fetchFn).listModels()).resolves.toEqual([
+      { name: 'llama3.2:3b', digest: 'sha256-llama', sizeBytes: 2_000, parameterSize: null, quantization: null },
+      { name: 'qwen3:8b', digest: 'sha256-qwen', sizeBytes: 5_225_388_164, parameterSize: '8.2B', quantization: 'Q4_K_M' },
+    ]);
+    expect(fetchFn).toHaveBeenCalledWith('http://127.0.0.1:11434/api/tags', expect.objectContaining({ method: 'GET' }));
+  });
+
+  it('excludes cloud models', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(
+      jsonResponse({
+        models: [
+          qwen,
+          { name: 'gpt-oss:120b-cloud', digest: 'd1', size: 300 },
+          { name: 'qwen3-coder:cloud', digest: 'd2', size: 300 },
+          { name: 'renamed:latest', digest: 'd3', size: 300, remote_host: 'https://ollama.com:443' },
+          { name: 'other:latest', digest: 'd4', size: 300, remote_model: 'deepseek-v3.1:671b' },
+        ],
+      }),
+    );
+
+    const names = (await providerWith(fetchFn).listModels()).map((model) => model.name);
+
+    expect(names).toEqual(['qwen3:8b']);
+  });
+
+  it('keeps local models whose name merely contains "cloud"', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(
+      jsonResponse({ models: [{ name: 'cloudy-model:7b', digest: 'd', size: 1 }] }),
+    );
+
+    const names = (await providerWith(fetchFn).listModels()).map((model) => model.name);
+
+    expect(names).toEqual(['cloudy-model:7b']);
+  });
+
+  it.each([
+    ['an unreachable server', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a malformed model list', () => Promise.resolve(jsonResponse({ models: [{ name: 42 }] }))],
+    ['an error status', () => Promise.resolve(new Response('', { status: 500 }))],
+  ])('throws RUNTIME_UNAVAILABLE on %s', async (_case, respond) => {
+    const fetchFn = vi.fn<FetchFn>(respond);
+
+    const error = await providerWith(fetchFn).listModels().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(LlmError);
+    expect(error).toMatchObject({ code: 'RUNTIME_UNAVAILABLE' });
+  });
+});

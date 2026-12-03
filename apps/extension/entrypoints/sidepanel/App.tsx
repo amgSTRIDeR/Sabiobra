@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PageCapture } from '@sabiobra/contracts';
 import { PageReadError, readActivePage } from './read-page';
+import { RuntimeStatus } from './RuntimeStatus';
 import { usePageAccess, type PageAccess } from './use-page-access';
 
 const ACCESS_TEXT: Record<PageAccess, string> = {
@@ -34,6 +35,7 @@ export function App() {
   return (
     <main>
       <h1>Sabiobra</h1>
+      <RuntimeStatus />
       <p role="status">{ACCESS_TEXT[access]}</p>
       <button
         type="button"

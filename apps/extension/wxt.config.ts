@@ -7,6 +7,8 @@ export default defineConfig({
     name: 'Sabiobra',
     description: 'Local-first AI assistant for job applications.',
     permissions: ['activeTab', 'scripting', 'storage', 'sidePanel'],
+    // Ollama on loopback; port and path are fixed in code (packages/llm).
+    host_permissions: ['http://127.0.0.1/*'],
     // Tabs start without access; the background updates the title per tab.
     action: { default_title: 'Click to allow Sabiobra to read this tab' },
   },

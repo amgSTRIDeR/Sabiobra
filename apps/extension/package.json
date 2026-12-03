@@ -12,6 +12,7 @@
   "dependencies": {
     "@sabiobra/browser-tools": "workspace:*",
     "@sabiobra/contracts": "workspace:*",
+    "@sabiobra/llm": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
