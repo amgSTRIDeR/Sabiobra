@@ -252,9 +252,6 @@ importers:
       '@sabiobra/contracts':
         specifier: workspace:*
         version: link:../../contracts
-      '@sabiobra/llm':
-        specifier: workspace:*
-        version: link:../../llm
 
 packages:
 

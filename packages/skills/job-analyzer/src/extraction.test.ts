@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PageCapture } from '@sabiobra/contracts';
-import type { GenerateResult } from '@sabiobra/llm';
+import type { GenerateResult, PageCapture } from '@sabiobra/contracts';
 import { buildExtractionRequest, extractJob, parseExtraction, type JobExtraction } from './extraction';
 
 const capture: PageCapture = {

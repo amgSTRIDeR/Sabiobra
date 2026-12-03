@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LlmError, type ModelInfo, type ProviderHealth } from '@sabiobra/llm';
+import type { ModelInfo, ProviderHealth } from '@sabiobra/contracts';
+import { LlmError } from '@sabiobra/llm';
 import { originRejectedMessage } from '@/utils/analysis-failure';
 import { loadSelectedModel, saveSelectedModel } from '@/utils/model-setting';
 import { ollama as provider } from '@/utils/ollama';

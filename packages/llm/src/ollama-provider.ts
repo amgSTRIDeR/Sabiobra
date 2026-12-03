@@ -1,4 +1,11 @@
-import type { ErrorCode } from '@sabiobra/contracts';
+import type {
+  ErrorCode,
+  GenerateRequest,
+  GenerateResult,
+  LLMProvider,
+  ModelInfo,
+  ProviderHealth,
+} from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 
 /** The only endpoint accepted (PROJECT.md §8.1); deliberately not configurable. */
@@ -18,43 +25,6 @@ export interface FetchInit {
 }
 
 export type FetchFn = (url: string, init: FetchInit) => Promise<Response>;
-
-export type ProviderHealth =
-  | { status: 'available'; version: string }
-  | { status: 'unavailable' }
-  // Ollama is running but refuses the extension origin: OLLAMA_ORIGINS needs the extension ID.
-  | { status: 'origin-rejected' };
-
-export interface ModelInfo {
-  name: string;
-  digest: string;
-  sizeBytes: number;
-  parameterSize: string | null;
-  quantization: string | null;
-}
-
-export interface Message {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
-
-export type JsonSchema = Record<string, unknown>;
-
-export interface GenerateRequest {
-  model: string;
-  messages: Message[];
-  responseSchema?: JsonSchema;
-  maxOutputTokens: number;
-  temperature: number;
-  contextLimit: number;
-}
-
-export interface GenerateResult {
-  content: string;
-  /** `length` means the output limit cut the answer off, so structured output is incomplete. */
-  finishReason: string | null;
-  usage: { promptTokens: number | null; outputTokens: number | null; totalDurationMs: number | null };
-}
 
 export class LlmError extends Error {
   override readonly name = 'LlmError';
@@ -101,7 +71,7 @@ const chatSchema = z.object({
   eval_count: z.number().nonnegative().optional(),
 });
 
-export class OllamaProvider {
+export class OllamaProvider implements LLMProvider {
   readonly id = 'ollama';
 
   constructor(private readonly fetchFn: FetchFn) {}

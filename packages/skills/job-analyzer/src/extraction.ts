@@ -1,6 +1,5 @@
-import type { ErrorCode, PageCapture } from '@sabiobra/contracts';
+import type { ErrorCode, GenerateRequest, GenerateResult, PageCapture } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
-import type { GenerateRequest, GenerateResult } from '@sabiobra/llm';
 
 export const EXTRACT_PROMPT_ID = 'job-analyzer.extract';
 export const EXTRACT_PROMPT_VERSION = '0.2.0';
