@@ -479,7 +479,7 @@ For every action plan the Policy Engine checks the Skill permission, schema, sco
 
 **First run:** check the Ollama connection → choose a local model → test generation → create the profile (or import a profile JSON). Without a profile, job extraction works without matching.
 
-**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
+**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`, `PROVIDER_REFUSED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
 
 ## 14. Development
 

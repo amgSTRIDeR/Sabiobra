@@ -28,6 +28,8 @@ export interface GenerateRequest {
   maxOutputTokens: number;
   temperature: number;
   contextLimit: number;
+  /** Reasoning depth for cloud providers that support it (ADR 0002); Ollama runs without thinking. */
+  effort?: 'low' | 'medium' | 'high';
 }
 
 export interface GenerateResult {

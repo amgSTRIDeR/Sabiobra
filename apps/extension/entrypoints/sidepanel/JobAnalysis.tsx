@@ -1,12 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { selectionOnly } from '@sabiobra/browser-tools';
-import type { PageCapture, UserContext } from '@sabiobra/contracts';
+import { modelChoiceKey, type ModelChoice, type PageCapture, type UserContext } from '@sabiobra/contracts';
 import { TaskBusyError } from '@sabiobra/core';
 import { aboutMeFacts, extractionKey, extractJob, MAX_RUN_INSTRUCTION_LENGTH } from '@sabiobra/job-analyzer';
 import { analysisRunner, fitStages, type AnalysisMeta, type PanelResult } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
-import { ollama } from '@/utils/ollama';
+import { generateFor } from '@sabiobra/llm';
+import { buildProviders, checkCloudAccess } from '@/utils/providers';
+import type { ReadyModels } from './ModelsPanel';
 import { ExtractionView } from './ExtractionView';
 import { FitReportView } from './FitReportView';
 import { PageReadError, readActivePage, type ActivePage } from './read-page';
@@ -31,15 +33,15 @@ type AnalysisState =
 
 const subscribe = (listener: () => void) => analysisRunner.subscribe(listener);
 const getRunning = () => analysisRunner.current;
-const generate = ollama.generate.bind(ollama);
+const hasPermission = (originPattern: string) => browser.permissions.contains({ origins: [originPattern] });
 
 /**
  * Analyses one captured page: "Analyze job" extracts the posting, "Check fit" also matches it with
  * About me and checks the criteria. The work runs in the panel-wide runner, so leaving this tab does
  * not stop it; coming back joins it or shows its result.
  */
-export function JobAnalysis(props: { page: ActivePage; model: string | null; userContext: UserContext | null }) {
-  const { page, model, userContext } = props;
+export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null; userContext: UserContext | null }) {
+  const { page, ready, userContext } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   const [selectionOnlyScope, setSelectionOnlyScope] = useState(false);
   // Prefilled with the saved default; an edit here applies to this page only.
@@ -86,19 +88,21 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; use
       void follow(ownRunning.promise, ownRunning.meta);
       return;
     }
-    if (model === null) return;
+    if (ready === null) return;
+    const { models } = ready;
     const fit =
       userContext === null
         ? undefined
-        : analysisRunner.peek(fitKey({ capture: page.capture, model, context: userContext, runInstruction }));
-    const earlier = fit ?? analysisRunner.peek(extractionKey(page.capture, model));
+        : analysisRunner.peek(fitKey({ capture: page.capture, models, context: userContext, runInstruction }));
+    const earlier = fit ?? analysisRunner.peek(extractionKey(page.capture, modelChoiceKey(models['job-analyzer.extract'])));
     if (earlier) {
       setState({ status: 'done', result: earlier, durationMs: null, scope: 'page', blockCount: page.capture.blocks.length });
     }
     // `follow` is left out on purpose: it only sets state, and listing it would rerun this on every render.
-  }, [ownRunning, model, page, userContext, runInstruction, state.status]);
+  }, [ownRunning, ready, page, userContext, runInstruction, state.status]);
 
-  const analyze = async (chosenModel: string, kind: Kind) => {
+  const analyze = async ({ models, providers }: ReadyModels, kind: Kind) => {
+    const generator = (choice: ModelChoice) => generateFor(choice, buildProviders(providers));
     const scope: Scope = selectionOnlyScope ? 'selection' : 'page';
     setState({ status: 'analyzing', kind, scope });
     const startedAt = performance.now();
@@ -120,26 +124,31 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; use
     }
     const meta: AnalysisMeta = { tabId, kind, scope, blockCount: capture.blocks.length, startedAt };
     if (kind === 'fit' && userContext !== null) {
-      const input = { capture, model: chosenModel, context: userContext, runInstruction };
+      const input = { capture, models, context: userContext, runInstruction };
       await follow(
         analysisRunner.run(
           fitKey(input),
           async (signal, setProgress) => ({
             kind: 'fit',
-            report: await checkFit(generate, fitStages, input, signal, setProgress),
+            report: await (async () => {
+              await checkCloudAccess(Object.values(models), providers, hasPermission);
+              return checkFit(generator, fitStages, input, signal, setProgress);
+            })(),
           }),
           meta,
         ),
         meta,
       );
     } else {
-      const key = extractionKey(capture, chosenModel);
+      const extract = models['job-analyzer.extract'];
+      const key = extractionKey(capture, modelChoiceKey(extract));
       await follow(
         analysisRunner.run(
           key,
           async (signal) => {
+            await checkCloudAccess([extract], providers, hasPermission);
             const { value } = await fitStages.extraction.getOrCompute(key, () =>
-              extractJob(generate, capture, chosenModel, signal),
+              extractJob(generator(extract), capture, extract.model, signal),
             );
             return { kind: 'extraction', extraction: value };
           },
@@ -151,11 +160,11 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; use
   };
 
   const noText = page.capture.blocks.length === 0;
-  const cannotStart = model === null || noText || busyElsewhere;
+  const cannotStart = ready === null || noText || busyElsewhere;
   const hasProfile =
     userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
   const start = (kind: Kind) => {
-    if (model !== null) void analyze(model, kind);
+    if (ready !== null) void analyze(ready, kind);
   };
 
   return (
@@ -164,7 +173,7 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; use
         <>
           <p role="status">
             {state.kind === 'fit' ? 'Checking fit' : 'Analyzing'}{' '}
-            {state.scope === 'selection' ? 'the selection' : 'the page'} with {model ?? 'the model'}
+            {state.scope === 'selection' ? 'the selection' : 'the page'}
             {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… this can take a few minutes. You can switch
             tabs meanwhile.
           </p>
@@ -219,7 +228,7 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; use
           </button>
         </p>
       )}
-      {model === null && state.status !== 'analyzing' && <p>Choose a local model above to analyze this page.</p>}
+      {ready === null && state.status !== 'analyzing' && <p>Choose models above to analyze this page.</p>}
       {noText && <p>This page has no readable text to analyze.</p>}
 
       {state.status === 'no-selection' && (

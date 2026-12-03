@@ -30,6 +30,7 @@ Today one model is stored (`settings.model`) and used for every call of Job Anal
 
 - The principle "Local only" becomes "Local by default" (§1.1). The network test (§15.2) keeps its target of zero external AI requests in local scenarios, and adds a test that only the chosen provider origin is contacted in cloud scenarios.
 - New threat model rows: data disclosure to a provider, key theft from local storage, a user-entered base URL pointing to an unexpected host.
-- New error codes: `PROVIDER_AUTH_FAILED` (missing or rejected key), `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED` (the origin is not granted).
+- New error codes: `PROVIDER_AUTH_FAILED` (missing or rejected key), `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED` (the origin is not granted), `PROVIDER_REFUSED` (the model declined the request; asking again cannot help, so it is not treated as an invalid answer).
+- The Claude API's server-side `fallbacks` are not used: they would switch to another model without the user choosing it (decision 3).
 - Adding `@anthropic-ai/sdk` is a dependency change. It requires approval, an audit and a check that the SDK runs in an MV3 extension page under its CSP (no `eval`).
 - Cloud calls cost money, so the plan adds cost work: prompt caching, cleaner page text, low effort and local pre-filtering (`docs/implementation-plan.md`, "Cloud inference").

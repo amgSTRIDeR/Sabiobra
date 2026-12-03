@@ -66,14 +66,14 @@ Runs alongside S1–S2: Job Analyzer is the first Skill to use it. Later Skills 
 
 ### C1 — Providers and a model per action
 
-- [ ] `contracts`: `ModelChoice` (`provider: 'ollama' | 'anthropic' | 'openai-compatible'`, `model`, optional `effort`), provider settings, the new error codes `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED` — Zod schemas with rejection tests (non-`https` base URL, empty model, unknown provider).
-- [ ] Settings: a model choice per prompt ID plus a default; migration from the single `settings.model` to a default `ollama` choice. Test: an old value loads as the default; a corrupted value is dropped, not guessed.
-- [ ] `llm`: a router `Generate` that sends each request to the provider of its `ModelChoice`. Tests: no fallback on any error; the request reaches exactly one provider.
-- [ ] `llm`: `AnthropicProvider` on `@anthropic-ai/sdk` (after approval and an audit; check that it runs under the MV3 CSP): `output_config.format` with the schema, `output_config.effort`, no sampling parameters, `max_tokens` → `finishReason: 'length'`, `refusal` → a clear error, SDK error classes → `PROVIDER_AUTH_FAILED` / `PROVIDER_RATE_LIMITED` / `RUNTIME_UNAVAILABLE`, cancellation. Tests on a mocked `fetch`.
-- [ ] `llm`: `OpenAICompatibleProvider` on `fetch`: `/v1/chat/completions`, `response_format` `json_schema`, optional `reasoning_effort`, `finish_reason: 'length'`, the same error mapping. Tests on mocked HTTP.
-- [ ] Result cache keys include the provider (`extractionKey`, `matchKey`, `criteriaKey`, `fitKey`).
-- [ ] Options → Models: providers with key, base URL and runtime origin grant (`chrome.permissions.request` for the exact origin), revoke; a model picker per action with local and cloud models.
-- [ ] Side Panel: each step shows its model; cloud steps are marked with the provider host.
+- [x] `contracts`: `ModelChoice` (`provider: 'ollama' | 'anthropic' | 'openai-compatible'`, `model`, optional `effort`), provider settings, the new error codes `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`, `PROVIDER_REFUSED` — Zod schemas with rejection tests (non-`https` base URL, empty model, unknown provider).
+- [x] Settings: a model choice per prompt ID plus a default; migration from the single `settings.model` to a default `ollama` choice. Test: an old value loads as the default; a corrupted value is dropped, not guessed.
+- [x] `llm`: a router `Generate` that sends each request to the provider of its `ModelChoice`. Tests: no fallback on any error; the request reaches exactly one provider.
+- [x] `llm`: `AnthropicProvider` on `@anthropic-ai/sdk` (after approval and an audit; check that it runs under the MV3 CSP): `output_config.format` with the schema, `output_config.effort`, no sampling parameters, `max_tokens` → `finishReason: 'length'`, `refusal` → a clear error, SDK error classes → `PROVIDER_AUTH_FAILED` / `PROVIDER_RATE_LIMITED` / `RUNTIME_UNAVAILABLE`, cancellation. Tests on a mocked `fetch`.
+- [x] `llm`: `OpenAICompatibleProvider` on `fetch`: `/v1/chat/completions`, `response_format` `json_schema`, optional `reasoning_effort`, `finish_reason: 'length'`, the same error mapping. Tests on mocked HTTP.
+- [x] Result cache keys include the provider (`extractionKey`, `matchKey`, `criteriaKey`, `fitKey`).
+- [x] Models: providers with key, base URL and runtime origin grant (`chrome.permissions.request` for the exact origin), revoke; a model picker per action with local and cloud models. In the Side Panel until the Options page exists.
+- [ ] Side Panel: each step shows its model; cloud steps are marked with the provider host. Done in the Models section; the progress line does not name the model yet.
 - [ ] Network test: local scenarios contact no external host; cloud scenarios contact only the chosen origin.
 - [ ] Evals record provider, model and effort; the extraction eval runs against a chosen cloud model as well.
 

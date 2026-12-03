@@ -7,7 +7,7 @@ function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage &
   const data = { ...initial };
   return {
     data,
-    get: async (key) => ({ [key]: data[key] }),
+    get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((key) => [key, data[key]])),
     set: async (items) => {
       Object.assign(data, items);
     },

@@ -1,4 +1,4 @@
-import type { PageCapture, UserContext } from '@sabiobra/contracts';
+import { modelChoiceKey, type ModelChoice, type PageCapture, type UserContext } from '@sabiobra/contracts';
 import type { ResultCache } from '@sabiobra/core';
 import {
   aboutMeFacts,
@@ -17,6 +17,7 @@ import {
   type JobExtraction,
   type RequirementMatch,
 } from '@sabiobra/job-analyzer';
+import type { ActionModels } from './model-setting';
 
 /** Results of each stage, kept separately so a later run reuses whatever is still valid. */
 export interface FitStages {
@@ -27,7 +28,8 @@ export interface FitStages {
 
 export interface FitInput {
   capture: PageCapture;
-  model: string;
+  /** The model of each step; steps may run on different providers (PROJECT.md §8.3). */
+  models: ActionModels;
   context: UserContext;
   /** Sent to matching and the criteria check only; extraction stays neutral. */
   runInstruction: string;
@@ -48,7 +50,9 @@ export interface FitReport {
 export function fitKey(input: FitInput): string {
   return JSON.stringify([
     'check-fit',
-    extractionKey(input.capture, input.model),
+    extractionKey(input.capture, modelChoiceKey(input.models['job-analyzer.extract'])),
+    modelChoiceKey(input.models['job-analyzer.match']),
+    modelChoiceKey(input.models['job-analyzer.criteria']),
     aboutMeFacts(input.context.aboutMe),
     input.context.criteria,
     input.runInstruction.trim(),
@@ -57,13 +61,16 @@ export function fitKey(input: FitInput): string {
 
 /** Extraction → matching → criteria check, each stage taken from its cache when already done. */
 export async function checkFit(
-  generate: Generate,
+  generateFor: (choice: ModelChoice) => Generate,
   stages: FitStages,
   input: FitInput,
   signal: AbortSignal,
   setProgress: (progress: string) => void,
 ): Promise<FitReport> {
-  const { capture, model, context } = input;
+  const { capture, models, context } = input;
+  const extract = models['job-analyzer.extract'];
+  const match = models['job-analyzer.match'];
+  const criteria = models['job-analyzer.criteria'];
   const options = { runInstruction: input.runInstruction };
   const facts = aboutMeFacts(context.aboutMe);
   const steps = ['reading the job'];
@@ -77,15 +84,15 @@ export async function checkFit(
   const stepDetail = (detail: string) => setProgress(`Step ${step}/${steps.length}: ${steps[step - 1]} (${detail})`);
 
   next();
-  const { value: extraction } = await stages.extraction.getOrCompute(extractionKey(capture, model), () =>
-    extractJob(generate, capture, model, signal),
+  const { value: extraction } = await stages.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(extract)), () =>
+    extractJob(generateFor(extract), capture, extract.model, signal),
   );
 
   let matches: RequirementMatch[] | null = null;
   if (facts.length > 0) {
     next();
-    ({ value: matches } = await stages.matches.getOrCompute(matchKey(extraction, facts, model, options), () =>
-      matchRequirements(generate, extraction, facts, model, signal, options),
+    ({ value: matches } = await stages.matches.getOrCompute(matchKey(extraction, facts, modelChoiceKey(match), options), () =>
+      matchRequirements(generateFor(match), extraction, facts, match.model, signal, options),
     ));
   }
 
@@ -94,9 +101,9 @@ export async function checkFit(
     // Reported per criterion below.
     step += 1;
     ({ value: criteriaResults } = await stages.criteria.getOrCompute(
-      criteriaKey(extraction, context.criteria, facts, model, options),
+      criteriaKey(extraction, context.criteria, facts, modelChoiceKey(criteria), options),
       () =>
-        checkCriteria(generate, extraction, context.criteria, facts, model, signal, options, (current, total) =>
+        checkCriteria(generateFor(criteria), extraction, context.criteria, facts, criteria.model, signal, options, (current, total) =>
           stepDetail(`${current}/${total}`),
         ),
     ));

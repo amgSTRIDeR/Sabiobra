@@ -18,3 +18,11 @@ export {
   userContextSchema,
 } from './user-context';
 export type { CriterionImportance, UserContext } from './user-context';
+export {
+  effortSchema,
+  modelChoiceKey,
+  modelChoiceSchema,
+  providerIdSchema,
+  providerSettingsSchema,
+} from './model-choice';
+export type { Effort, ModelChoice, ProviderId, ProviderSettings } from './model-choice';

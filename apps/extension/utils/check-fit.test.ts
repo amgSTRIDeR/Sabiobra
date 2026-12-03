@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GenerateRequest, GenerateResult, PageCapture, UserContext } from '@sabiobra/contracts';
+import { modelChoiceKey, type GenerateRequest, type GenerateResult, type ModelChoice, type PageCapture, type UserContext } from '@sabiobra/contracts';
 import { ResultCache } from '@sabiobra/core';
 import { extractionKey, type JobExtraction } from '@sabiobra/job-analyzer';
 import { checkFit, fitKey, type FitStages } from './check-fit';
@@ -62,14 +62,16 @@ function stages(): FitStages {
   return { extraction: new ResultCache(5), matches: new ResultCache(5), criteria: new ResultCache(5) };
 }
 
-const input = { capture, model: 'qwen3:8b', context, runInstruction: 'Answer in Russian.' };
+const local: ModelChoice = { provider: 'ollama', model: 'qwen3:8b' };
+const models = { 'job-analyzer.extract': local, 'job-analyzer.match': local, 'job-analyzer.criteria': local };
+const input = { capture, models, context, runInstruction: 'Answer in Russian.' };
 
 describe('checkFit', () => {
   it('runs extraction, matching and the criteria check, reporting each step', async () => {
     const generate = fakeOllama();
     const progress: string[] = [];
 
-    const report = await checkFit(generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
 
     expect(progress).toEqual([
       'Step 1/3: reading the job',
@@ -93,7 +95,7 @@ describe('checkFit', () => {
   it('sends the run instruction to matching and criteria but not to extraction', async () => {
     const generate = fakeOllama();
 
-    await checkFit(generate, stages(), input, new AbortController().signal, () => {});
+    await checkFit(() => generate, stages(), input, new AbortController().signal, () => {});
 
     const withInstruction = generate.mock.calls.map(([request]) =>
       request.messages.some((message) => message.content.includes('Answer in Russian.')),
@@ -101,12 +103,34 @@ describe('checkFit', () => {
     expect(withInstruction).toEqual([false, true, true, true]);
   });
 
+  it('runs each step on the model chosen for it', async () => {
+    const generate = fakeOllama();
+    const cloud: ModelChoice = { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'low' };
+    const generateFor = vi.fn((_choice: ModelChoice) => generate);
+
+    await checkFit(
+      generateFor,
+      stages(),
+      { ...input, models: { ...models, 'job-analyzer.match': cloud } },
+      new AbortController().signal,
+      () => {},
+    );
+
+    expect(generateFor.mock.calls.map(([choice]) => choice)).toEqual([local, cloud, local]);
+    expect(generate.mock.calls.map(([request]) => request.model)).toEqual([
+      'qwen3:8b',
+      'claude-sonnet-5-5',
+      'qwen3:8b',
+      'qwen3:8b',
+    ]);
+  });
+
   it('reuses an extraction finished earlier', async () => {
     const generate = fakeOllama();
     const cached = stages();
-    await cached.extraction.getOrCompute(extractionKey(capture, 'qwen3:8b'), async () => extraction);
+    await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(local)), async () => extraction);
 
-    await checkFit(generate, cached, input, new AbortController().signal, () => {});
+    await checkFit(() => generate, cached, input, new AbortController().signal, () => {});
 
     expect(generate).toHaveBeenCalledTimes(3);
   });
@@ -116,7 +140,7 @@ describe('checkFit', () => {
     const progress: string[] = [];
 
     const report = await checkFit(
-      generate,
+      () => generate,
       stages(),
       { ...input, context: { ...context, aboutMe: '  \n' } },
       new AbortController().signal,
@@ -135,7 +159,7 @@ describe('checkFit', () => {
     const generate = fakeOllama();
 
     const report = await checkFit(
-      generate,
+      () => generate,
       stages(),
       { ...input, context: { ...context, criteria: [] } },
       new AbortController().signal,
@@ -152,7 +176,8 @@ describe('fitKey', () => {
 
   it.each([
     ['page', () => fitKey({ ...input, capture: { ...capture, blocks: capture.blocks.slice(1) } })],
-    ['model', () => fitKey({ ...input, model: 'qwen3:4b' })],
+    ['model of a step', () => fitKey({ ...input, models: { ...models, 'job-analyzer.criteria': { provider: 'ollama', model: 'qwen3:4b' } } })],
+    ['provider of a step', () => fitKey({ ...input, models: { ...models, 'job-analyzer.match': { provider: 'openai-compatible', model: 'qwen3:8b' } } })],
     ['About me', () => fitKey({ ...input, context: { ...context, aboutMe: 'Other' } })],
     ['criteria', () => fitKey({ ...input, context: { ...context, criteria: [] } })],
     ['run instruction', () => fitKey({ ...input, runInstruction: '' })],

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { ModelInfo } from '@sabiobra/contracts';
 import { JobAnalysis } from './JobAnalysis';
+import { ModelsPanel, type ReadyModels } from './ModelsPanel';
 import { PageReadError, readActivePage, type ActivePage } from './read-page';
 import { RuntimeStatus } from './RuntimeStatus';
 import { UserContextPanel } from './UserContextPanel';
@@ -21,7 +23,8 @@ type ReadState =
 
 export function App() {
   const [state, setState] = useState<ReadState>({ status: 'idle' });
-  const [model, setModel] = useState<string | null>(null);
+  const [localModels, setLocalModels] = useState<ModelInfo[] | null>(null);
+  const [ready, setReady] = useState<ReadyModels | null>(null);
   const access = usePageAccess();
   const userContext = useUserContext();
 
@@ -49,7 +52,8 @@ export function App() {
   return (
     <main>
       <h1>Sabiobra</h1>
-      <RuntimeStatus onModelReady={setModel} />
+      <RuntimeStatus onLocalModels={setLocalModels} />
+      <ModelsPanel localModels={localModels} onReady={setReady} />
       <UserContextPanel state={userContext.state} onSave={userContext.save} />
       <p role="status">{ACCESS_TEXT[access]}</p>
       {state.status === 'reading' && <p role="status">Reading the page…</p>}
@@ -65,7 +69,7 @@ export function App() {
       {state.status === 'done' && (
         <JobAnalysis
           page={state.page}
-          model={model}
+          ready={ready}
           userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
         />
       )}

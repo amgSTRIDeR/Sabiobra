@@ -1,31 +1,75 @@
 import { describe, expect, it } from 'vitest';
-import { loadSelectedModel, saveSelectedModel, type SettingsStorage } from './model-setting';
+import {
+  EMPTY_MODEL_SETTINGS,
+  loadModelSettings,
+  resolveModels,
+  saveModelSettings,
+  type ModelSettings,
+  type SettingsStorage,
+} from './model-setting';
 
 function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage & { data: Record<string, unknown> } {
   const data = { ...initial };
   return {
     data,
-    get: async (key) => ({ [key]: data[key] }),
+    get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((key) => [key, data[key]])),
     set: async (items) => {
       Object.assign(data, items);
     },
   };
 }
 
-describe('model setting', () => {
-  it('round-trips the selected model', async () => {
+const local = { provider: 'ollama' as const, model: 'qwen3:8b' };
+const cloud = { provider: 'anthropic' as const, model: 'claude-sonnet-5-5', effort: 'low' as const };
+
+describe('model settings', () => {
+  it('round-trips a default and per-action choices', async () => {
     const storage = memoryStorage();
+    const settings: ModelSettings = { default: local, actions: { 'job-analyzer.match': cloud } };
 
-    await saveSelectedModel(storage, 'qwen3:8b');
+    await saveModelSettings(storage, settings);
 
-    await expect(loadSelectedModel(storage)).resolves.toBe('qwen3:8b');
+    await expect(loadModelSettings(storage)).resolves.toEqual(settings);
   });
 
-  it('returns null when nothing was selected', async () => {
-    await expect(loadSelectedModel(memoryStorage())).resolves.toBeNull();
+  it('is empty when nothing was chosen', async () => {
+    await expect(loadModelSettings(memoryStorage())).resolves.toEqual(EMPTY_MODEL_SETTINGS);
   });
 
-  it.each([42, '', { name: 'qwen3:8b' }])('treats a corrupted stored value %j as not selected', async (value) => {
-    await expect(loadSelectedModel(memoryStorage({ 'settings.model': value }))).resolves.toBeNull();
+  it('turns the single model of earlier versions into the local default', async () => {
+    const storage = memoryStorage({ 'settings.model': 'qwen3:8b' });
+
+    await expect(loadModelSettings(storage)).resolves.toEqual({ default: local, actions: {} });
+  });
+
+  it('prefers the new settings over the old single model', async () => {
+    const storage = memoryStorage({
+      'settings.model': 'llama3.2:3b',
+      'settings.models': { version: 1, default: local, actions: {} },
+    });
+
+    await expect(loadModelSettings(storage)).resolves.toMatchObject({ default: local });
+  });
+
+  it.each([
+    42,
+    { version: 1, default: { provider: 'gemini', model: 'x' }, actions: {} },
+    { version: 1, default: null, actions: { 'job-analyzer.unknown': local } },
+  ])('drops a corrupted value %j instead of guessing', async (value) => {
+    await expect(loadModelSettings(memoryStorage({ 'settings.models': value }))).resolves.toEqual(EMPTY_MODEL_SETTINGS);
+  });
+});
+
+describe('resolveModels', () => {
+  it('uses an action’s own choice and the default for the rest', () => {
+    expect(resolveModels({ default: local, actions: { 'job-analyzer.match': cloud } })).toEqual({
+      'job-analyzer.extract': local,
+      'job-analyzer.match': cloud,
+      'job-analyzer.criteria': local,
+    });
+  });
+
+  it('is null while any action has no model', () => {
+    expect(resolveModels({ default: null, actions: { 'job-analyzer.match': cloud } })).toBeNull();
   });
 });

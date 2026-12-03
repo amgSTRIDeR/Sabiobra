@@ -5,6 +5,7 @@ import type {
   LLMProvider,
   ModelInfo,
   ProviderHealth,
+  ProviderId,
 } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 
@@ -28,16 +29,19 @@ export type FetchFn = (url: string, init: FetchInit) => Promise<Response>;
 
 export class LlmError extends Error {
   override readonly name = 'LlmError';
-  /** Set when Ollama answered with an error status; 403 means it rejects the extension origin. */
+  /** Set when the runtime answered with an error status; from Ollama, 403 means it rejects the extension origin. */
   readonly httpStatus: number | null;
+  /** The provider that failed, so the UI names the right service. */
+  readonly provider: ProviderId;
 
   constructor(
     readonly code: ErrorCode,
     message: string,
-    options?: ErrorOptions & { httpStatus?: number },
+    options?: ErrorOptions & { httpStatus?: number; provider?: ProviderId },
   ) {
     super(message, options);
     this.httpStatus = options?.httpStatus ?? null;
+    this.provider = options?.provider ?? 'ollama';
   }
 }
 

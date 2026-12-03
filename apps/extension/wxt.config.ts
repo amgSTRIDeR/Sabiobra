@@ -12,6 +12,9 @@ export default defineConfig({
     permissions: ['activeTab', 'scripting', 'storage', 'sidePanel'],
     // Ollama on loopback; port and path are fixed in code (packages/llm).
     host_permissions: ['http://127.0.0.1/*'],
+    // Only for requesting one exact origin at runtime: a configured cloud provider (ADR 0002) or,
+    // later, a form frame. Code never requests the wildcard itself (PROJECT.md §12.1).
+    optional_host_permissions: ['https://*/*'],
     // Tabs start without access; the background updates the title per tab.
     action: { default_title: 'Click to allow Sabiobra to read this tab' },
   },

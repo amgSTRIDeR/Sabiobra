@@ -15,6 +15,10 @@ export const ERROR_CODES = [
   'APPROVAL_REQUIRED',
   'STORAGE_ERROR',
   'CANCELLED',
+  'PROVIDER_AUTH_FAILED',
+  'PROVIDER_RATE_LIMITED',
+  'PROVIDER_PERMISSION_REQUIRED',
+  'PROVIDER_REFUSED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

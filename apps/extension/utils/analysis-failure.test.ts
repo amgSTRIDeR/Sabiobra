@@ -32,6 +32,28 @@ describe('analysisFailure', () => {
     });
   });
 
+  it.each([
+    ['PROVIDER_AUTH_FAILED', /API key/],
+    ['PROVIDER_RATE_LIMITED', /limit/i],
+    ['PROVIDER_REFUSED', /declined/i],
+    ['RUNTIME_UNAVAILABLE', /Claude API/],
+    ['MODEL_NOT_FOUND', /model name/i],
+  ] as const)('explains the cloud error %s with a next step, naming the provider', (code, message) => {
+    const failure = analysisFailure(new LlmError(code, 'x', { provider: 'anthropic' }), EXTENSION_ID);
+
+    expect(failure).toMatchObject({ kind: 'failed', message: expect.stringMatching(message) });
+    expect(JSON.stringify(failure)).not.toMatch(/Ollama/);
+  });
+
+  it('does not take a cloud 403 for a rejected Ollama origin', () => {
+    const error = new LlmError('PROVIDER_AUTH_FAILED', 'x', { httpStatus: 403, provider: 'openai-compatible' });
+
+    expect(analysisFailure(error, EXTENSION_ID)).toMatchObject({
+      message: expect.not.stringContaining('OLLAMA_ORIGINS'),
+      diagnostic: 'PROVIDER_AUTH_FAILED (HTTP 403, openai-compatible)',
+    });
+  });
+
   it('explains an invalid model answer', () => {
     expect(analysisFailure(new SchemaInvalidError('internal detail'), EXTENSION_ID)).toMatchObject({
       kind: 'failed',
