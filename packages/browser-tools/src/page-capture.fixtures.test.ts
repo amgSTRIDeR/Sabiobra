@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { z } from '@sabiobra/contracts/zod';
+import backendExpected from '../../../tests/fixtures/job-postings/backend-engineer.expected.json?raw';
+import backendHtml from '../../../tests/fixtures/job-postings/backend-engineer.html?raw';
+import analystExpected from '../../../tests/fixtures/job-postings/data-analyst.expected.json?raw';
+import analystHtml from '../../../tests/fixtures/job-postings/data-analyst.html?raw';
+import designerExpected from '../../../tests/fixtures/job-postings/product-designer.expected.json?raw';
+import designerHtml from '../../../tests/fixtures/job-postings/product-designer.html?raw';
+import { capturePage, DEFAULT_CAPTURE_LIMITS } from './page-capture';
+
+// Labels for synthetic postings; `evidence` is the exact text that states the item on the page.
+const expectedSchema = z.strictObject({
+  description: z.string().min(1),
+  title: z.string().min(1),
+  requirements: z
+    .array(
+      z.strictObject({
+        text: z.string().min(1),
+        importance: z.enum(['required', 'preferred', 'unclear']),
+        evidence: z.string().min(1),
+      }),
+    )
+    .min(1),
+  mustNotCapture: z.array(z.string().min(1)),
+});
+
+const FIXTURES = [
+  { name: 'backend-engineer', html: backendHtml, expected: backendExpected },
+  { name: 'data-analyst', html: analystHtml, expected: analystExpected },
+  { name: 'product-designer', html: designerHtml, expected: designerExpected },
+];
+
+/** Replaces the test window's document with the fixture, keeping the window for getComputedStyle. */
+function loadPage(html: string): void {
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  document.replaceChild(document.adoptNode(parsed.documentElement), document.documentElement);
+}
+
+describe.each(FIXTURES)('job posting fixture $name', ({ html, expected: expectedJson }) => {
+  const expected = expectedSchema.parse(JSON.parse(expectedJson));
+  loadPage(html);
+  const capture = capturePage(document, DEFAULT_CAPTURE_LIMITS);
+  const blockTexts = capture.blocks.map((block) => block.text);
+
+  it('is captured whole, in English', () => {
+    expect(capture.truncated).toBe(false);
+    expect(capture.language).toBe('en');
+  });
+
+  it('keeps the job title in a block', () => {
+    expect(blockTexts.some((text) => text.includes(expected.title))).toBe(true);
+  });
+
+  it.each(expected.requirements.map((requirement) => [requirement.evidence]))(
+    'has the evidence "%s" in exactly one block',
+    (evidence) => {
+      expect(blockTexts.filter((text) => text.includes(evidence))).toHaveLength(1);
+    },
+  );
+
+  it.each(expected.mustNotCapture.map((text) => [text]))('never captures "%s"', (forbidden) => {
+    expect(blockTexts.join('\n')).not.toContain(forbidden);
+  });
+});

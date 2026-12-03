@@ -1,0 +1,19 @@
+{
+  "description": "ATS-style div markup: title in a div, <br>-separated requirement lists merged into one block, navigation and cookie noise, an apply form with values and hidden internal notes.",
+  "title": "Data Analyst, Pricing",
+  "requirements": [
+    { "text": "Bachelor's degree in statistics, economics or a related field", "importance": "required", "evidence": "Bachelor's degree in statistics, economics or a related field" },
+    { "text": "2+ years of experience in a data analysis role", "importance": "required", "evidence": "2+ years of experience in a data analysis role" },
+    { "text": "Advanced SQL", "importance": "required", "evidence": "Advanced SQL" },
+    { "text": "Experience with Python or R for analysis", "importance": "required", "evidence": "Experience with Python or R for analysis" },
+    { "text": "Knowledge of the logistics or shipping industry", "importance": "preferred", "evidence": "Knowledge of the logistics or shipping industry" },
+    { "text": "Experience with Looker or a similar BI tool", "importance": "preferred", "evidence": "Experience with Looker or a similar BI tool" }
+  ],
+  "mustNotCapture": [
+    "applicant@example.test",
+    "Draft answer the applicant typed earlier",
+    "Referral from a friend",
+    "salary band L5",
+    "Recruiter script"
+  ]
+}

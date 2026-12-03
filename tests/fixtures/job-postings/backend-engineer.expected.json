@@ -1,0 +1,13 @@
+{
+  "description": "Clean semantic markup: required and nice-to-have lists, duties and benefits that are not requirements, JSON-LD in the head.",
+  "title": "Senior Backend Engineer",
+  "requirements": [
+    { "text": "5+ years of professional experience building backend services", "importance": "required", "evidence": "5+ years of professional experience building backend services" },
+    { "text": "Strong TypeScript and Node.js skills", "importance": "required", "evidence": "Strong TypeScript and Node.js skills" },
+    { "text": "Production experience with PostgreSQL", "importance": "required", "evidence": "Hands-on experience with PostgreSQL in production" },
+    { "text": "Fluent written and spoken English", "importance": "required", "evidence": "Fluent written and spoken English" },
+    { "text": "Experience with Kubernetes", "importance": "preferred", "evidence": "Experience with Kubernetes" },
+    { "text": "Background in time-series forecasting", "importance": "preferred", "evidence": "Background in time-series forecasting" }
+  ],
+  "mustNotCapture": ["JSON-LD text must not appear"]
+}

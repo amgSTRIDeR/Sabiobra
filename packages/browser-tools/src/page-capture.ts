@@ -6,6 +6,10 @@ export interface CaptureLimits {
   maxTotalChars: number;
 }
 
+// Conservative S0 bound (~3k tokens) so a capture fits a small model's context;
+// budgets per model are tuned in S1 (PROJECT.md §7.2).
+export const DEFAULT_CAPTURE_LIMITS: CaptureLimits = { maxBlocks: 300, maxBlockChars: 2_000, maxTotalChars: 12_000 };
+
 // Not page content, or holds form values that must never reach the model (PROJECT.md §7.2).
 const SKIPPED_TAGS = new Set([
   'script', 'style', 'noscript', 'template', 'textarea', 'select', 'input',

@@ -1,0 +1,12 @@
+{
+  "description": "Requirements as prose: one sentence with two requirements, 'essential', 'bonus points if', an unqualified statement and an explicit non-requirement (no degree).",
+  "title": "Product Designer",
+  "requirements": [
+    { "text": "At least 4 years of experience designing digital products", "importance": "required", "evidence": "at least 4 years of experience designing digital products" },
+    { "text": "Portfolio of shipped work", "importance": "required", "evidence": "portfolio of shipped work" },
+    { "text": "Experience with Figma", "importance": "required", "evidence": "Experience with Figma is essential." },
+    { "text": "Familiarity with design tokens and component libraries", "importance": "unclear", "evidence": "Familiarity with design tokens and component libraries." },
+    { "text": "Experience running usability tests with older adults", "importance": "preferred", "evidence": "run usability tests with older adults" }
+  ],
+  "mustNotCapture": ["Template text", "draft salary range"]
+}
