@@ -80,6 +80,19 @@ describe('parseExtraction', () => {
     expect(parseExtraction(result(extraction), capture)).toEqual(extraction);
   });
 
+  // The model may read the title from `pageTitle`, which is not a block, and cite any block.
+  it('drops a title that none of its cited blocks contains', () => {
+    const answer = { ...extraction, title: { text: 'Data Analyst', sourceBlockIds: ['b2'] } };
+
+    expect(parseExtraction(result(answer), capture)).toEqual({ ...extraction, title: null });
+  });
+
+  it('keeps a title found in a cited block regardless of case and spacing', () => {
+    const answer = { ...extraction, title: { text: 'backend   ENGINEER', sourceBlockIds: ['b2', 'b1'] } };
+
+    expect(parseExtraction(result(answer), capture).title).toEqual(answer.title);
+  });
+
   it('accepts a page without a stated title', () => {
     expect(parseExtraction(result({ ...extraction, title: null }), capture).title).toBeNull();
   });

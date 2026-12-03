@@ -105,7 +105,18 @@ export function parseExtraction(result: GenerateResult, capture: PageCapture): J
       throw new JobExtractionError('SCHEMA_INVALID', 'The model answer cites a block that does not exist');
     }
   }
-  return parsed.data;
+
+  // A title is copied from the page, so its citation is checkable; requirements may be reworded.
+  const { title } = parsed.data;
+  const blockTexts = new Map(capture.blocks.map((block) => [block.id, normalizeForMatch(block.text)]));
+  const titleIsCited =
+    title !== null &&
+    title.sourceBlockIds.some((id) => blockTexts.get(id)?.includes(normalizeForMatch(title.text)) === true);
+  return titleIsCited ? parsed.data : { ...parsed.data, title: null };
+}
+
+function normalizeForMatch(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 export type Generate = (request: GenerateRequest, signal: AbortSignal) => Promise<GenerateResult>;
