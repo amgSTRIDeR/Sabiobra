@@ -1,0 +1,60 @@
+# ADR 0001: S0 walking skeleton baseline
+
+- Status: Accepted
+- Date: 2026-12-03
+
+## Context
+
+S0 ends when the chain `Browser DOM → Local LLM → Validated JSON → Side Panel` works on three fixture postings (`docs/implementation-plan.md`). The plan asks to record the browser, OS, model, parameters and latency of that first working chain, so that later stages have a baseline to compare against.
+
+## Environment
+
+| Item | Value |
+| --- | --- |
+| Browser | Chrome 158.0.8127.107 (Official Build), x86_64 |
+| OS | Linux Mint 22.3 |
+| GPU | NVIDIA GeForce RTX 3060, 12 GB |
+| Runtime | Ollama as a systemd service on `127.0.0.1:11434`; version not recorded yet |
+| Model | `qwen3:8b`, fully on the GPU (`ollama ps`: 100% GPU, 6.3 GB, context 8192) |
+| Ollama configuration | `OLLAMA_ORIGINS` set to the exact extension origin through a systemd drop-in; `OLLAMA_NO_CLOUD=1` added to the same drop-in, not yet confirmed in the server log |
+
+## Parameters
+
+- Request: `POST /api/chat`, `stream: false`, `think: false`, `format` = JSON Schema of the answer, `temperature: 0`, `num_predict: 2048`, `num_ctx: 8192`; 300 s overall timeout.
+- Capture limits: 300 blocks, 2,000 characters per block, 12,000 characters in total.
+- Prompt `job-analyzer.extract`: version 0.1.0, then 0.2.0 (answer schema shown in the prompt, input key `pageTitle`, clearer instructions).
+- Validation: Zod schema, every cited block must exist, and a title is kept only if a cited block contains its text.
+
+## Results
+
+Fixtures: `tests/fixtures/job-postings/`, labels in `*.expected.json` (17 requirements in total). Latency is the time shown in the Side Panel, one run per page, end to end including the request to Ollama.
+
+| Prompt | Fixture | Title | Requirements found | Wrong items | Latency |
+| --- | --- | --- | --- | --- | --- |
+| 0.1.0 | backend-engineer | missing | 4 / 6 | — | 5.7 s |
+| 0.1.0 | data-analyst | missing | 6 / 6 | — | 3.1 s |
+| 0.1.0 | product-designer | missing | 4 / 5 | 1 | 3.1 s |
+| 0.2.0 | backend-engineer | correct | 6 / 6 | — | 3.3 s |
+| 0.2.0 | data-analyst | correct | 6 / 6 | — | 3.4 s |
+| 0.2.0 | product-designer | correct | 4 / 5 | 1 | 4.8 s |
+
+With prompt 0.2.0: titles 3 / 3, requirements 16 / 17, one wrong requirement, importance correct for every matched requirement. Selection mode on `data-analyst` (8 selected blocks, title not selected): 6 / 6 requirements in 7.3 s; the title was taken from the tab title and cited a block that does not contain it, which the title check now rejects.
+
+Three fixtures and single runs give no statistically meaningful precision or recall; these numbers are a smoke baseline, not an evaluation against `PROJECT.md` §15.2.
+
+## Findings
+
+- **Ollama sees the schema only as a grammar.** With 0.1.0 the model returned no title on any page; showing the JSON Schema in the prompt fixed it. Structured prompts must describe the answer in text, not only through `format`.
+- **Origin check.** Chrome sends no `Origin` on an extension's `GET` but does on `POST`, so the health check passed while `/api/chat` returned 403. The health check now probes with a `POST`.
+- **Known model errors (8B), left for S1 evals:** an explicit non-requirement ("We don't require a degree") listed as a requirement; a sentence with two requirements not split; lead-ins such as "You have" and "Bonus points if" kept; a word added to a requirement ("Advanced SQL Experience"). Reworded requirements cannot yet be checked against their source.
+- **Development loop.** After `pnpm build` the extension must be reloaded in `chrome://extensions`; a run on a stale build returned the previous prompt's answers.
+
+## Decision
+
+- Prompt `job-analyzer.extract` 0.2.0 with `qwen3:8b` on the parameters above is the baseline for S1.
+- Prompt tuning for the known errors waits for the S1 fixture set (10 postings) and measured evals, to avoid fitting three pages.
+- Open S0 items: the network locality check, and the Ollama version in this record. The development manifest `key` is deferred to the start of S2.
+
+## Consequences
+
+The S0 exit criterion is met on three fixtures. Later prompt or model changes are compared with the table above on the same fixtures before the larger S1 set exists.

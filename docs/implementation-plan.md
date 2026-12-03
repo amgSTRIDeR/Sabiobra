@@ -18,16 +18,16 @@ Total: 8–13 weeks. The most uncertain stage is S3.
 
 ## S0 — Walking skeleton
 
-- [ ] Build the dev container and confirm `node`, `pnpm` and `claude` work inside it.
+- [x] Build the dev container and confirm `node`, `pnpm` and `claude` work inside it.
 - [ ] Initialise the pnpm workspace and the WXT/React extension (MV3) with a development manifest `key`. The `key` is deferred to the start of S2 (see there); until then the unpacked extension is always loaded from the same folder, so its ID stays stable.
-- [ ] Configure the WXT dev server for the container (listen on all interfaces, no browser launch); load the unpacked build in host Chrome.
-- [ ] Action click → Side Panel; verify `activeTab` on a test page.
-- [ ] On-demand content script returns URL, title and visible text blocks.
-- [ ] Ollama status and installed model list; choose a model.
-- [ ] Send a bounded job posting context to `/api/chat` with a JSON Schema; validate with Zod; show title and requirements with sources.
-- [ ] Handle unavailable runtime, panel close, cancellation, page change and invalid JSON.
+- [x] Configure the WXT dev server for the container (listen on all interfaces, no browser launch); load the unpacked build in host Chrome.
+- [x] Action click → Side Panel; verify `activeTab` on a test page.
+- [x] On-demand content script returns URL, title and visible text blocks.
+- [x] Ollama status and installed model list; choose a model.
+- [x] Send a bounded job posting context to `/api/chat` with a JSON Schema; validate with Zod; show title and requirements with sources.
+- [x] Handle unavailable runtime, panel close, cancellation, page change and invalid JSON.
 - [ ] Network check: no external AI requests with a pre-pulled model.
-- [ ] Record browser, OS, model, parameters and latency in `docs/adr/`.
+- [x] Record browser, OS, model, parameters and latency in `docs/adr/` (ADR 0001; the Ollama version is still to be added).
 
 Exit: the chain `Browser DOM → Local LLM → Validated JSON → Side Panel` works on 3 fixture postings.
 
