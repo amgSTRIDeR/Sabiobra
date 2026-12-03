@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { JobAnalysis } from './JobAnalysis';
 import { PageReadError, readActivePage, type ActivePage } from './read-page';
 import { RuntimeStatus } from './RuntimeStatus';
+import { UserContextPanel } from './UserContextPanel';
 import { usePageAccess, type PageAccess } from './use-page-access';
 import { usePageChange } from './use-page-change';
+import { useUserContext } from './use-user-context';
 
 const ACCESS_TEXT: Record<PageAccess, string> = {
   checking: 'This tab: checking access…',
@@ -21,6 +23,9 @@ export function App() {
   const [state, setState] = useState<ReadState>({ status: 'idle' });
   const [model, setModel] = useState<string | null>(null);
   const access = usePageAccess();
+  const userContext = useUserContext();
+  const defaultRunInstruction =
+    userContext.state.status === 'loaded' ? userContext.state.context.defaultRunInstruction : '';
 
   // A capture of a page that is no longer shown is stale; dropping it also cancels its analysis.
   const dropPage = useCallback(() => setState({ status: 'idle' }), []);
@@ -47,6 +52,7 @@ export function App() {
     <main>
       <h1>Sabiobra</h1>
       <RuntimeStatus onModelReady={setModel} />
+      <UserContextPanel state={userContext.state} onSave={userContext.save} />
       <p role="status">{ACCESS_TEXT[access]}</p>
       {state.status === 'reading' && <p role="status">Reading the page…</p>}
       {(state.status === 'done' || state.status === 'error') && (
@@ -58,7 +64,9 @@ export function App() {
 
       {state.status === 'error' && <p role="alert">{state.message}</p>}
 
-      {state.status === 'done' && <JobAnalysis page={state.page} model={model} />}
+      {state.status === 'done' && (
+        <JobAnalysis page={state.page} model={model} defaultRunInstruction={defaultRunInstruction} />
+      )}
 
       {state.status === 'done' && (
         <section aria-label="Captured text">

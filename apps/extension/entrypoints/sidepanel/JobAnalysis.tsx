@@ -17,9 +17,12 @@ type AnalysisState =
   | { status: 'failed'; message: string };
 
 /** Mounted for one captured page; unmounting (panel closed, page changed) cancels the analysis. */
-export function JobAnalysis({ page, model }: { page: ActivePage; model: string | null }) {
+export function JobAnalysis(props: { page: ActivePage; model: string | null; defaultRunInstruction: string }) {
+  const { page, model, defaultRunInstruction } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
-  const [runInstruction, setRunInstruction] = useState('');
+  // Prefilled with the saved default; an edit here applies to this page only.
+  const [runInstruction, setRunInstruction] = useState(defaultRunInstruction);
+  useEffect(() => setRunInstruction(defaultRunInstruction), [defaultRunInstruction]);
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
@@ -93,21 +96,20 @@ export function JobAnalysis({ page, model }: { page: ActivePage; model: string |
         </>
       ) : (
         <>
-          <label>
-            Instruction for this run (optional)
-            <br />
+          <details>
+            <summary>Instruction for this run{runInstruction.trim() !== '' && ' · set'}</summary>
             <textarea
               value={runInstruction}
               onChange={(event) => setRunInstruction(event.target.value)}
               maxLength={MAX_RUN_INSTRUCTION_LENGTH}
-              rows={2}
+              rows={3}
               placeholder="e.g. Ignore soft skills"
+              aria-label="Instruction for this run"
             />
-          </label>
-          <small>
-            {runInstruction.length}/{MAX_RUN_INSTRUCTION_LENGTH}
-          </small>
-          <br />
+            <small>
+              {runInstruction.length}/{MAX_RUN_INSTRUCTION_LENGTH}
+            </small>
+          </details>
           <button type="button" onClick={() => start('page')} disabled={model === null || noText}>
             Analyze job
           </button>{' '}

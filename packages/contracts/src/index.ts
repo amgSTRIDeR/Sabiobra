@@ -11,3 +11,10 @@ export type {
   ModelInfo,
   ProviderHealth,
 } from './llm';
+export {
+  criterionImportanceSchema,
+  EMPTY_USER_CONTEXT,
+  MAX_RUN_INSTRUCTION_LENGTH,
+  userContextSchema,
+} from './user-context';
+export type { CriterionImportance, UserContext } from './user-context';

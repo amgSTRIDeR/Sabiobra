@@ -1,4 +1,6 @@
-import type { Message } from '@sabiobra/contracts';
+import { MAX_RUN_INSTRUCTION_LENGTH, type Message } from '@sabiobra/contracts';
+
+export { MAX_RUN_INSTRUCTION_LENGTH };
 
 /** A registered prompt of a Skill (PROJECT.md §7, §7.3). */
 export interface PromptDefinition {
@@ -12,8 +14,6 @@ export interface PromptDefinition {
   readonly contractReminder: string;
   readonly maxInstructionsLength: number;
 }
-
-export const MAX_RUN_INSTRUCTION_LENGTH = 2_000;
 
 export interface PromptInput {
   /** The user's saved instructions; the default ones when absent. */
