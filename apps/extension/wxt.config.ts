@@ -7,7 +7,8 @@ export default defineConfig({
     name: 'Sabiobra',
     description: 'Local-first AI assistant for job applications.',
     permissions: ['activeTab', 'scripting', 'storage', 'sidePanel'],
-    action: {},
+    // Tabs start without access; the background updates the title per tab.
+    action: { default_title: 'Click to allow Sabiobra to read this tab' },
   },
   // Chrome runs on the host and loads the unpacked build; never launch a browser here.
   webExt: { disabled: true },
