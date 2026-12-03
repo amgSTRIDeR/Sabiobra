@@ -19,7 +19,7 @@ Total: 8–13 weeks. The most uncertain stage is S3.
 ## S0 — Walking skeleton
 
 - [ ] Build the dev container and confirm `node`, `pnpm` and `claude` work inside it.
-- [ ] Initialise the pnpm workspace and the WXT/React extension (MV3) with a development manifest `key`.
+- [ ] Initialise the pnpm workspace and the WXT/React extension (MV3) with a development manifest `key`. The `key` is deferred to the start of S2 (see there); until then the unpacked extension is always loaded from the same folder, so its ID stays stable.
 - [ ] Configure the WXT dev server for the container (listen on all interfaces, no browser launch); load the unpacked build in host Chrome.
 - [ ] Action click → Side Panel; verify `activeTab` on a test page.
 - [ ] On-demand content script returns URL, title and visible text blocks.
@@ -46,6 +46,7 @@ Exit: on 10 fixture postings requirements are shown with sources and responses a
 
 ## S2 — Profile + matching (job analysis complete)
 
+- [ ] Before any profile data is stored: add the development manifest `key` (public key only). Without it the extension ID follows the folder path, and a changed ID loses all `chrome.storage` and IndexedDB data and breaks `OLLAMA_ORIGINS`.
 - [ ] `profile`: Zod schema (JSON Resume–compatible + IDs + `notes` + `applicationAnswers`), validation rules, revisioning.
 - [ ] Options profile editor: sections, add/edit/reorder/delete, inline validation, unsaved-changes guard.
 - [ ] JSON import (schema + size checks, diff, confirmation) and export. Property test: export → import is lossless.
