@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt';
+import { DEV_MANIFEST_KEY } from './manifest-key';
 
 // See PROJECT.md §12.1 for the permission model and §14.1 for the dev setup.
 export default defineConfig({
@@ -6,6 +7,8 @@ export default defineConfig({
   manifest: {
     name: 'Sabiobra',
     description: 'Local-first AI assistant for job applications.',
+    // A stable extension ID; whether a store build keeps it is decided before release (S6).
+    key: DEV_MANIFEST_KEY,
     permissions: ['activeTab', 'scripting', 'storage', 'sidePanel'],
     // Ollama on loopback; port and path are fixed in code (packages/llm).
     host_permissions: ['http://127.0.0.1/*'],
