@@ -15,7 +15,8 @@ services:
 
     # WXT dev server, published on host loopback only. Ollama is not reachable
     # from this container by design: the extension talks to it from host
-    # Chrome on 127.0.0.1, and LLM evals run on the host (PROJECT.md §14.1).
+    # Chrome on 127.0.0.1, and LLM evals run in the one-off `eval` service
+    # below (PROJECT.md §14.1).
     ports:
       - "127.0.0.1:3000:3000"
 
@@ -24,6 +25,25 @@ services:
       - pnpm_store:/root/.local/share/pnpm/store
       - playwright_browsers:/root/.cache/ms-playwright
       - claude_config:/root/.claude
+
+  # One-off LLM evals against host Ollama, started from the host:
+  #   docker compose -f docker-compose.dev.yml run --rm eval
+  # Only this short-lived container shares the host network, to reach Ollama on
+  # 127.0.0.1:11434; it has no agent config, and Ollama stays on loopback.
+  # Output holds counts only, never page text or model answers.
+  eval:
+    profiles: ["eval"]
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    network_mode: host
+    init: true
+    environment:
+      SABIOBRA_EVAL_MODEL: ${SABIOBRA_EVAL_MODEL:-qwen3:8b}
+    command: ["pnpm", "eval"]
+    volumes:
+      - .:/app
 
 volumes:
   pnpm_store:

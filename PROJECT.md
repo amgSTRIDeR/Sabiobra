@@ -470,7 +470,7 @@ For every action plan the Policy Engine checks the Skill permission, schema, sco
 - `.devcontainer/post-create.sh` installs dependencies with a frozen lockfile and, when Playwright is a dependency, its Chromium build.
 - The WXT dev server listens on port 3000 in the container, published on host loopback only (`127.0.0.1:3000`). WXT does not launch a browser in the container.
 - Chrome runs on the host and loads the unpacked build from `apps/extension/.output/`.
-- Ollama runs on the host at `127.0.0.1:11434` and is not reachable from the container. Unit and integration tests mock Ollama; LLM evals run on the host.
+- Ollama runs on the host at `127.0.0.1:11434` and is not reachable from the dev container. Unit and integration tests mock Ollama. LLM evals (`pnpm eval`) run in a one-off `eval` container on the host network, started from the host with `docker compose -f docker-compose.dev.yml run --rm eval`, so the host needs no Node.js; they report counts only.
 - A development manifest `key` (public key only) gives a stable extension ID; the private key is never committed.
 - Playwright E2E with the extension runs in the container on the Chromium build that supports extensions.
 

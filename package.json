@@ -10,7 +10,8 @@
     "dev": "pnpm --filter @sabiobra/extension dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "vitest run --config vitest.eval.config.ts"
   },
   "devDependencies": {
     "jsdom": "31.0.1",
