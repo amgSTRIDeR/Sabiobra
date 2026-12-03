@@ -244,6 +244,15 @@ importers:
         specifier: workspace:*
         version: link:../contracts
 
+  packages/skills/job-analyzer:
+    dependencies:
+      '@sabiobra/contracts':
+        specifier: workspace:*
+        version: link:../../contracts
+      '@sabiobra/llm':
+        specifier: workspace:*
+        version: link:../../llm
+
 packages:
 
   '@1natsu/wait-element@5.0.0':
