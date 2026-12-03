@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SchemaInvalidError, type GenerateResult, type PageCapture } from '@sabiobra/contracts';
-import { buildExtractionRequest, extractJob, parseExtraction, type JobExtraction } from './extraction';
+import {
+  buildExtractionRequest,
+  EXTRACT_PROMPT_VERSION,
+  extractJob,
+  parseExtraction,
+  type JobExtraction,
+} from './extraction';
 
 const capture: PageCapture = {
   url: 'https://jobs.example.com/123',
@@ -62,6 +68,19 @@ describe('buildExtractionRequest', () => {
     const schemaAt = user.indexOf(JSON.stringify(request.responseSchema));
     expect(schemaAt).toBeGreaterThanOrEqual(0);
     expect(schemaAt).toBeLessThan(user.indexOf('<job_posting>'));
+  });
+
+  // A failing snapshot means the default prompt changed: bump EXTRACT_PROMPT_VERSION (PROJECT.md §14.4).
+  it('keeps the default prompt text stable for its version', () => {
+    const { messages } = buildExtractionRequest(capture, 'qwen3:8b');
+
+    expect({ version: EXTRACT_PROMPT_VERSION, messages }).toMatchSnapshot();
+  });
+
+  it('adds a run instruction to the prompt', () => {
+    const request = buildExtractionRequest(capture, 'qwen3:8b', { runInstruction: 'Ignore soft skills.' });
+
+    expect(request.messages[1]?.content).toContain('Ignore soft skills.');
   });
 
   it('keeps page text from closing the data section early', () => {
@@ -126,6 +145,18 @@ describe('extractJob', () => {
 
     await expect(extractJob(generate, capture, 'qwen3:8b', signal)).resolves.toEqual(extraction);
     expect(generate).toHaveBeenCalledWith(buildExtractionRequest(capture, 'qwen3:8b'), signal);
+  });
+
+  it('sends the run instruction with the request', async () => {
+    const generate = vi.fn().mockResolvedValue(result(extraction));
+    const signal = new AbortController().signal;
+
+    await extractJob(generate, capture, 'qwen3:8b', signal, { runInstruction: 'Ignore soft skills.' });
+
+    expect(generate).toHaveBeenCalledWith(
+      buildExtractionRequest(capture, 'qwen3:8b', { runInstruction: 'Ignore soft skills.' }),
+      signal,
+    );
   });
 
   it('repairs an invalid first answer with one more request', async () => {

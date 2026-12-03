@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { selectionOnly } from '@sabiobra/browser-tools';
 import type { PageCapture } from '@sabiobra/contracts';
-import { extractJob, type JobExtraction } from '@sabiobra/job-analyzer';
+import { extractJob, MAX_RUN_INSTRUCTION_LENGTH, type JobExtraction } from '@sabiobra/job-analyzer';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { ollama } from '@/utils/ollama';
 import { PageReadError, readActivePage, type ActivePage } from './read-page';
@@ -19,6 +19,7 @@ type AnalysisState =
 /** Mounted for one captured page; unmounting (panel closed, page changed) cancels the analysis. */
 export function JobAnalysis({ page, model }: { page: ActivePage; model: string | null }) {
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
+  const [runInstruction, setRunInstruction] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
@@ -48,6 +49,7 @@ export function JobAnalysis({ page, model }: { page: ActivePage; model: string |
         capture,
         chosenModel,
         controller.signal,
+        { runInstruction },
       );
       setState({
         status: 'done',
@@ -91,6 +93,21 @@ export function JobAnalysis({ page, model }: { page: ActivePage; model: string |
         </>
       ) : (
         <>
+          <label>
+            Instruction for this run (optional)
+            <br />
+            <textarea
+              value={runInstruction}
+              onChange={(event) => setRunInstruction(event.target.value)}
+              maxLength={MAX_RUN_INSTRUCTION_LENGTH}
+              rows={2}
+              placeholder="e.g. Ignore soft skills"
+            />
+          </label>
+          <small>
+            {runInstruction.length}/{MAX_RUN_INSTRUCTION_LENGTH}
+          </small>
+          <br />
           <button type="button" onClick={() => start('page')} disabled={model === null || noText}>
             Analyze job
           </button>{' '}
