@@ -1,0 +1,49 @@
+/* Colour marks the group; the heading text says the same for users who cannot see colour. */
+.fit-verdict {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.fit-group {
+  margin: 0.5rem 0;
+  padding: 0.25rem 0.75rem;
+  border-left: 4px solid;
+  border-radius: 4px;
+}
+.fit-group h3 {
+  margin: 0.25rem 0;
+  font-size: 1rem;
+}
+.fit-group ul {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+}
+.fit-red {
+  background: #fdecea;
+  border-color: #c62828;
+  color: #7f1d1d;
+}
+.fit-yellow {
+  background: #fff8e1;
+  border-color: #f9a825;
+  color: #5d4300;
+}
+.fit-green {
+  background: #e8f5e9;
+  border-color: #2e7d32;
+  color: #1b4d1f;
+}
+.fit-neutral {
+  background: #f1f3f4;
+  border-color: #9aa0a6;
+  color: #202124;
+}
+.fit-reason {
+  font-size: 1rem;
+  line-height: 1.4;
+  margin: 0.25rem 0;
+}
+.fit-tag {
+  font-size: 1rem;
+}

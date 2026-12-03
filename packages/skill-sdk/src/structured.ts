@@ -28,7 +28,7 @@ export async function generateStructured<T>(
         ...call.request.messages,
         {
           role: 'user',
-          content: `A previous answer to this request was rejected: ${error.message}. Answer again with JSON only that matches the schema and cites only existing block IDs.`,
+          content: `A previous answer to this request was rejected: ${error.message}. Answer again with JSON only that matches the schema and cites only IDs that exist in the data.`,
         },
       ],
     };

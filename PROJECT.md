@@ -39,7 +39,7 @@ All four rely on one **user profile**: a structured description of the user's ex
 
 ### 2.2. Language
 
-English only: UI, job postings, profile, CV and cover letter. Non-English postings are detected and reported as unsupported.
+English only: UI, job postings, profile, CV and cover letter. Non-English postings are detected and reported as unsupported. Short explanations the model writes for the user, such as the reason for a criterion result, are in English unless the user's instruction asks for another language.
 
 ### 2.3. Out of scope
 

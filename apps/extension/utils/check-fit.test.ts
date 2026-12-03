@@ -1,0 +1,166 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { GenerateRequest, GenerateResult, PageCapture, UserContext } from '@sabiobra/contracts';
+import { ResultCache } from '@sabiobra/core';
+import { extractionKey, type JobExtraction } from '@sabiobra/job-analyzer';
+import { checkFit, fitKey, type FitStages } from './check-fit';
+
+const capture: PageCapture = {
+  url: 'https://jobs.example.com/1',
+  title: 'Backend Engineer',
+  language: 'en',
+  blocks: [
+    { id: 'b1', kind: 'heading', text: 'Backend Engineer' },
+    { id: 'b2', kind: 'text', text: 'Remote, US only' },
+    { id: 'b3', kind: 'list-item', text: '5+ years of TypeScript' },
+  ],
+  truncated: false,
+  selectedBlockIds: [],
+};
+
+const extraction: JobExtraction = {
+  title: { text: 'Backend Engineer', sourceBlockIds: ['b1'] },
+  company: null,
+  workMode: { modes: ['remote'], sourceBlockIds: ['b2'] },
+  location: { text: 'Remote, US only', sourceBlockIds: ['b2'] },
+  employmentType: null,
+  schedule: null,
+  salary: null,
+  eligibility: [{ kind: 'hiring_location', text: 'US only', sourceBlockIds: ['b2'] }],
+  requirements: [{ text: '5+ years of TypeScript', importance: 'required', category: 'experience', sourceBlockIds: ['b3'] }],
+};
+
+const context: UserContext = {
+  version: 1,
+  aboutMe: 'Location: Montevideo, Uruguay.\nProgramming: TypeScript, 4 years.',
+  criteria: [
+    { text: 'Remote work from Uruguay', importance: 'dealbreaker' },
+    { text: 'No security clearance', importance: 'dealbreaker' },
+  ],
+  defaultRunInstruction: '',
+};
+
+const ANSWERS: Record<string, unknown> = {
+  extract: extraction,
+  matches: { matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }] },
+  criterion: { status: 'not_met', sources: ['e1'], quote: 'US only', reason: 'US only.' },
+};
+
+/** Answers each stage by the shape of the schema it asks for. */
+function fakeOllama() {
+  return vi.fn(async (request: GenerateRequest): Promise<GenerateResult> => {
+    const fields = Object.keys((request.responseSchema as { properties: object }).properties);
+    const stage = fields.includes('matches') ? 'matches' : fields.includes('quote') ? 'criterion' : 'extract';
+    return {
+      content: JSON.stringify(ANSWERS[stage]),
+      finishReason: 'stop',
+      usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+    };
+  });
+}
+
+function stages(): FitStages {
+  return { extraction: new ResultCache(5), matches: new ResultCache(5), criteria: new ResultCache(5) };
+}
+
+const input = { capture, model: 'qwen3:8b', context, runInstruction: 'Answer in Russian.' };
+
+describe('checkFit', () => {
+  it('runs extraction, matching and the criteria check, reporting each step', async () => {
+    const generate = fakeOllama();
+    const progress: string[] = [];
+
+    const report = await checkFit(generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+
+    expect(progress).toEqual([
+      'Step 1/3: reading the job',
+      'Step 2/3: matching your About me',
+      'Step 3/3: checking your criteria (1/2)',
+      'Step 3/3: checking your criteria (2/2)',
+    ]);
+    expect(report).toMatchObject({
+      extraction,
+      matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }],
+      score: { score: 50, coverage: 1 },
+      criteriaResults: [
+        { id: 'c1', status: 'not_met', quote: 'US only' },
+        { id: 'c2', status: 'not_met' },
+      ],
+      verdict: { verdict: 'not_a_fit', reasons: ['c1', 'c2'] },
+    });
+    expect(generate).toHaveBeenCalledTimes(4);
+  });
+
+  it('sends the run instruction to matching and criteria but not to extraction', async () => {
+    const generate = fakeOllama();
+
+    await checkFit(generate, stages(), input, new AbortController().signal, () => {});
+
+    const withInstruction = generate.mock.calls.map(([request]) =>
+      request.messages.some((message) => message.content.includes('Answer in Russian.')),
+    );
+    expect(withInstruction).toEqual([false, true, true, true]);
+  });
+
+  it('reuses an extraction finished earlier', async () => {
+    const generate = fakeOllama();
+    const cached = stages();
+    await cached.extraction.getOrCompute(extractionKey(capture, 'qwen3:8b'), async () => extraction);
+
+    await checkFit(generate, cached, input, new AbortController().signal, () => {});
+
+    expect(generate).toHaveBeenCalledTimes(3);
+  });
+
+  it('skips matching without About me', async () => {
+    const generate = fakeOllama();
+    const progress: string[] = [];
+
+    const report = await checkFit(
+      generate,
+      stages(),
+      { ...input, context: { ...context, aboutMe: '  \n' } },
+      new AbortController().signal,
+      (text) => progress.push(text),
+    );
+
+    expect(progress).toEqual([
+      'Step 1/2: reading the job',
+      'Step 2/2: checking your criteria (1/2)',
+      'Step 2/2: checking your criteria (2/2)',
+    ]);
+    expect(report).toMatchObject({ matches: null, score: null });
+  });
+
+  it('skips the criteria check without criteria', async () => {
+    const generate = fakeOllama();
+
+    const report = await checkFit(
+      generate,
+      stages(),
+      { ...input, context: { ...context, criteria: [] } },
+      new AbortController().signal,
+      () => {},
+    );
+
+    expect(report).toMatchObject({ criteriaResults: [], verdict: null });
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('fitKey', () => {
+  const key = fitKey(input);
+
+  it.each([
+    ['page', () => fitKey({ ...input, capture: { ...capture, blocks: capture.blocks.slice(1) } })],
+    ['model', () => fitKey({ ...input, model: 'qwen3:4b' })],
+    ['About me', () => fitKey({ ...input, context: { ...context, aboutMe: 'Other' } })],
+    ['criteria', () => fitKey({ ...input, context: { ...context, criteria: [] } })],
+    ['run instruction', () => fitKey({ ...input, runInstruction: '' })],
+  ])('changes with the %s', (_case, other) => {
+    expect(other()).not.toBe(key);
+  });
+
+  it('ignores the saved default instruction, which reaches the run only through the run instruction', () => {
+    expect(fitKey({ ...input, context: { ...context, defaultRunInstruction: 'Other' } })).toBe(key);
+  });
+});

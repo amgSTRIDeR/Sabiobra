@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from 'vitest';
+import { SchemaInvalidError, type GenerateResult, type UserContext } from '@sabiobra/contracts';
+import {
+  buildCriterionRequest,
+  checkCriteria,
+  CRITERIA_PROMPT_VERSION,
+  criteriaKey,
+  jobRefs,
+  parseCriterion,
+  sourceBlockIdsOf,
+} from './criteria';
+import type { JobExtraction } from './extraction';
+import { aboutMeFacts } from './match';
+
+const extraction: JobExtraction = {
+  title: { text: 'Backend Engineer', sourceBlockIds: ['b1'] },
+  company: null,
+  workMode: { modes: ['remote'], sourceBlockIds: ['b2'] },
+  location: { text: 'Remote (US only)', sourceBlockIds: ['b2'] },
+  employmentType: null,
+  schedule: null,
+  salary: { text: '$120k', sourceBlockIds: ['b6'] },
+  eligibility: [{ kind: 'hiring_location', text: 'We hire only in the US', sourceBlockIds: ['b2', 'b5'] }],
+  requirements: [
+    { text: 'Fluent English', importance: 'required', category: 'language', sourceBlockIds: ['b3'] },
+  ],
+};
+
+const criteria: UserContext['criteria'] = [
+  { text: 'Remote work must be permitted from Uruguay', importance: 'dealbreaker' },
+  { text: 'No US citizenship required', importance: 'dealbreaker' },
+];
+
+const facts = aboutMeFacts('Location: Montevideo, Uruguay.\nLanguages: English C1, Spanish A2.');
+
+const notMet = { status: 'not_met', sources: ['e1'], quote: 'hire only in the US', reason: 'US only.' };
+
+function result(content: unknown, finishReason: string | null = 'stop'): GenerateResult {
+  return {
+    content: typeof content === 'string' ? content : JSON.stringify(content),
+    finishReason,
+    usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+  };
+}
+
+const parse = (answer: unknown, id = 'c1') => parseCriterion(result(answer), extraction, id);
+
+describe('jobRefs', () => {
+  it('lists the stated facts by name and numbers the eligibility conditions and requirements', () => {
+    expect(jobRefs(extraction)).toEqual({
+      facts: { title: 'Backend Engineer', workMode: 'remote', location: 'Remote (US only)', salary: '$120k' },
+      eligibility: [{ id: 'e1', kind: 'hiring_location', text: 'We hire only in the US' }],
+      requirements: [{ id: 'r1', text: 'Fluent English', importance: 'required', category: 'language' }],
+    });
+  });
+});
+
+describe('sourceBlockIdsOf', () => {
+  it('maps cited job items to the page blocks that state them, without repeats', () => {
+    expect(sourceBlockIdsOf(extraction, ['e1', 'location', 'r1'])).toEqual(['b2', 'b5', 'b3']);
+  });
+
+  it('maps the whole eligibility list to the blocks of all its conditions', () => {
+    expect(sourceBlockIdsOf(extraction, ['eligibility'])).toEqual(['b2', 'b5']);
+  });
+});
+
+describe('buildCriterionRequest', () => {
+  const request = buildCriterionRequest(extraction, criteria[1]!, facts, 'qwen3:8b', { runInstruction: 'Answer in Russian.' });
+  const user = request.messages[1]?.content ?? '';
+
+  it('sends the job, the facts and one criterion as data, with the schema before them', () => {
+    const data = JSON.parse(user.match(/<criteria_input>\n(.*)\n<\/criteria_input>$/s)?.[1] ?? '');
+    expect(data).toEqual({
+      job: jobRefs(extraction),
+      candidateFacts: facts,
+      criterion: { text: 'No US citizenship required', importance: 'dealbreaker' },
+    });
+    expect(user.indexOf(JSON.stringify(request.responseSchema))).toBeLessThan(user.indexOf('<criteria_input>'));
+    expect(user).toContain('Answer in Russian.');
+  });
+
+  // Ollama reuses the evaluated prompt prefix, so only the criterion differs between requests.
+  it('puts the criterion last, after everything that is the same for every criterion', () => {
+    const other = buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b', { runInstruction: 'Answer in Russian.' });
+    const otherUser = other.messages[1]?.content ?? '';
+
+    expect(other.messages[0]).toEqual(request.messages[0]);
+    expect(user.slice(0, user.indexOf('"criterion"'))).toBe(otherUser.slice(0, otherUser.indexOf('"criterion"')));
+  });
+
+  // A failing snapshot means the default prompt changed: bump CRITERIA_PROMPT_VERSION (PROJECT.md §14.4).
+  it('keeps the default prompt text stable for its version', () => {
+    const { messages } = buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b');
+
+    expect({ version: CRITERIA_PROMPT_VERSION, messages }).toMatchSnapshot();
+  });
+});
+
+describe('criteriaKey', () => {
+  const key = criteriaKey(extraction, criteria, facts, 'qwen3:8b');
+
+  it.each([
+    ['job', () => criteriaKey({ ...extraction, salary: null }, criteria, facts, 'qwen3:8b')],
+    ['criteria', () => criteriaKey(extraction, criteria.slice(1), facts, 'qwen3:8b')],
+    ['importance', () => criteriaKey(extraction, [{ ...criteria[0]!, importance: 'important' }, criteria[1]!], facts, 'qwen3:8b')],
+    ['facts', () => criteriaKey(extraction, criteria, [], 'qwen3:8b')],
+    ['model', () => criteriaKey(extraction, criteria, facts, 'qwen3:4b')],
+    ['run instruction', () => criteriaKey(extraction, criteria, facts, 'qwen3:8b', { runInstruction: 'Be strict.' })],
+  ])('changes with the %s', (_case, other) => {
+    expect(other()).not.toBe(key);
+  });
+
+  it('includes the prompt version', () => {
+    expect(key).toContain(CRITERIA_PROMPT_VERSION);
+  });
+});
+
+describe('parseCriterion', () => {
+  it('keeps a result whose quote is in a cited job item, ignoring case and spacing', () => {
+    expect(parse({ ...notMet, quote: 'Hire  ONLY in the us' }, 'c2')).toEqual({
+      id: 'c2',
+      ...notMet,
+      quote: 'Hire  ONLY in the us',
+    });
+  });
+
+  // The model may cite a real item but describe it wrongly; only the job's own words count.
+  it('makes a result unclear when its quote is not in the cited items', () => {
+    expect(parse({ ...notMet, quote: 'export control rules apply' })).toMatchObject({ status: 'unclear' });
+    expect(parse({ ...notMet, sources: ['r1'] })).toMatchObject({ status: 'unclear' });
+  });
+
+  it('makes a met or not met result without a quote unclear', () => {
+    expect(parse({ ...notMet, status: 'met', quote: '' })).toMatchObject({ status: 'unclear' });
+  });
+
+  // A criterion that rules a condition out is met when the job states no such condition.
+  it('accepts met without a quote when it cites only the whole eligibility list', () => {
+    expect(parse({ status: 'met', sources: ['eligibility'], quote: '', reason: 'Not mentioned.' })).toMatchObject({
+      status: 'met',
+      sources: ['eligibility'],
+    });
+  });
+
+  // PROJECT.md §10.1: a citation that does not exist in the captured job makes the result unclear.
+  it('makes a result citing a job item that does not exist unclear, keeping the valid sources', () => {
+    expect(parse({ ...notMet, sources: ['e1', 'e7'] })).toMatchObject({ status: 'unclear', sources: ['e1'] });
+    expect(parse({ ...notMet, sources: ['schedule'] })).toMatchObject({ status: 'unclear', sources: [] });
+  });
+
+  it('keeps an unclear result as it is', () => {
+    const unclear = { status: 'unclear', sources: [], quote: '', reason: 'Not stated.' };
+
+    expect(parse(unclear)).toEqual({ id: 'c1', ...unclear });
+  });
+
+  it.each([
+    ['a cut-off answer', result(notMet, 'length')],
+    ['text that is not JSON', result('nope')],
+    ['an unknown status', result({ ...notMet, status: 'maybe' })],
+    ['a missing field', result({ status: 'met', sources: [], reason: '' })],
+  ])('rejects %s with SCHEMA_INVALID', (_case, invalid) => {
+    expect(() => parseCriterion(invalid, extraction, 'c1')).toThrow(SchemaInvalidError);
+  });
+});
+
+describe('checkCriteria', () => {
+  it('asks about one criterion at a time, in order, and reports each', async () => {
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(result(notMet))
+      .mockResolvedValueOnce(result({ status: 'met', sources: ['eligibility'], quote: '', reason: 'Not mentioned.' }));
+    const signal = new AbortController().signal;
+    const onCriterion = vi.fn();
+
+    const results = await checkCriteria(generate, extraction, criteria, facts, 'qwen3:8b', signal, {}, onCriterion);
+
+    expect(results.map((item) => [item.id, item.status])).toEqual([
+      ['c1', 'not_met'],
+      ['c2', 'met'],
+    ]);
+    expect(generate).toHaveBeenNthCalledWith(1, buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b'), signal);
+    expect(generate).toHaveBeenNthCalledWith(2, buildCriterionRequest(extraction, criteria[1]!, facts, 'qwen3:8b'), signal);
+    expect(onCriterion.mock.calls).toEqual([[1, 2], [2, 2]]);
+  });
+
+  it('asks nothing of the model without criteria', async () => {
+    const generate = vi.fn();
+
+    await expect(checkCriteria(generate, extraction, [], facts, 'qwen3:8b', new AbortController().signal)).resolves.toEqual([]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+});

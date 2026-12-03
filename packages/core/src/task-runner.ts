@@ -5,6 +5,8 @@ export interface RunningTask<T, M> {
   /** Caller data that tells which page the task belongs to. */
   meta: M;
   promise: Promise<{ value: T; reused: boolean }>;
+  /** What the task reports it is doing now, such as "Step 2/3"; null until it reports. */
+  progress: string | null;
 }
 
 export class TaskBusyError extends Error {
@@ -35,7 +37,11 @@ export class SingleTaskRunner<T, M> {
     return () => this.listeners.delete(listener);
   }
 
-  async run(key: string, compute: (signal: AbortSignal) => Promise<T>, meta: M): Promise<{ value: T; reused: boolean }> {
+  async run(
+    key: string,
+    compute: (signal: AbortSignal, setProgress: (progress: string) => void) => Promise<T>,
+    meta: M,
+  ): Promise<{ value: T; reused: boolean }> {
     const cached = this.cache.peek(key);
     if (cached !== undefined) return { value: cached, reused: true };
     if (this.running) {
@@ -44,14 +50,27 @@ export class SingleTaskRunner<T, M> {
     }
 
     const controller = new AbortController();
-    const promise = this.cache.getOrCompute(key, () => compute(controller.signal));
-    const task = { key, meta, promise, controller };
-    this.running = task;
+    // The task starts synchronously and may report progress before it is registered below.
+    let registered = false;
+    let firstProgress: string | null = null;
+    const setProgress = (progress: string) => {
+      if (!registered) {
+        firstProgress = progress;
+        return;
+      }
+      if (this.running?.controller !== controller) return;
+      // A new object, so subscribers that compare snapshots by identity see the change.
+      this.running = { ...this.running, progress };
+      this.notify();
+    };
+    const promise = this.cache.getOrCompute(key, () => compute(controller.signal, setProgress));
+    this.running = { key, meta, promise, controller, progress: firstProgress };
+    registered = true;
     this.notify();
     try {
       return await promise;
     } finally {
-      if (this.running === task) this.running = null;
+      if (this.running?.controller === controller) this.running = null;
       this.notify();
     }
   }

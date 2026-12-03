@@ -1,6 +1,7 @@
 import { SchemaInvalidError, type GenerateRequest, type GenerateResult, type PageCapture } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
+import { parseJson } from './parse-json';
 
 export const EXTRACT_PROMPT_VERSION = '0.3.0';
 
@@ -116,27 +117,11 @@ export function buildExtractionRequest(capture: PageCapture, model: string): Gen
 
 /** Validates model output against the schema and the captured blocks (PROJECT.md §7.1). */
 export function parseExtraction(result: GenerateResult, capture: PageCapture): JobExtraction {
-  if (result.finishReason === 'length') {
-    throw new SchemaInvalidError('The model answer was cut off by the output limit', { repairable: false });
-  }
-
-  let json: unknown;
-  try {
-    json = JSON.parse(result.content);
-  } catch (cause) {
-    throw new SchemaInvalidError('The model answer is not JSON', { cause });
-  }
-
-  const parsed = jobExtractionSchema.safeParse(json);
-  if (!parsed.success) {
-    throw new SchemaInvalidError('The model answer does not match the schema', {
-      cause: parsed.error,
-    });
-  }
+  const data = parseJson(result, jobExtractionSchema);
 
   const blockIds = new Set(capture.blocks.map((block) => block.id));
   const { title, company, workMode, location, employmentType, schedule, salary, eligibility, requirements } =
-    parsed.data;
+    data;
   const facts = [title, company, location, employmentType, schedule, salary].filter((fact) => fact !== null);
   const items = [...facts, ...eligibility, ...requirements];
   if (workMode !== null && !workMode.sourceBlockIds.every((id) => blockIds.has(id))) {
@@ -156,7 +141,7 @@ export function parseExtraction(result: GenerateResult, capture: PageCapture): J
   const titleIsCited =
     title !== null &&
     title.sourceBlockIds.some((id) => blockTexts.get(id)?.includes(normalizeForMatch(title.text)) === true);
-  return titleIsCited ? parsed.data : { ...parsed.data, title: null };
+  return titleIsCited ? data : { ...data, title: null };
 }
 
 function normalizeForMatch(text: string): string {

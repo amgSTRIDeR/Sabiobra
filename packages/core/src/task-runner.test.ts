@@ -90,6 +90,51 @@ describe('SingleTaskRunner', () => {
     await expect(tasks.run('a', async () => 'A', { tabId: 1 })).resolves.toEqual({ value: 'A', reused: false });
   });
 
+  it('publishes progress reported by the running task', async () => {
+    const tasks = runner();
+    const listener = vi.fn();
+    tasks.subscribe(listener);
+    let report!: (progress: string) => void;
+    let finish!: (value: string) => void;
+    const result = tasks.run(
+      'a',
+      (_signal, setProgress) => {
+        report = setProgress;
+        return new Promise<string>((resolve) => (finish = resolve));
+      },
+      { tabId: 1 },
+    );
+    expect(tasks.current?.progress).toBeNull();
+
+    report('Step 2/3');
+
+    expect(tasks.current).toMatchObject({ key: 'a', progress: 'Step 2/3' });
+    expect(listener).toHaveBeenCalledTimes(2);
+    finish('A');
+    await result;
+    report('late');
+    expect(tasks.current).toBeNull();
+  });
+
+  it('publishes progress the task reports as soon as it starts', async () => {
+    const tasks = runner();
+    const task = deferred();
+
+    const result = tasks.run(
+      'a',
+      (signal, setProgress) => {
+        setProgress('Step 1/3');
+        return task.compute(signal);
+      },
+      { tabId: 1 },
+    );
+    await Promise.resolve();
+
+    expect(tasks.current?.progress).toBe('Step 1/3');
+    task.resolve('A');
+    await result;
+  });
+
   it('notifies subscribers when a task starts and ends, until they unsubscribe', async () => {
     const tasks = runner();
     const listener = vi.fn();

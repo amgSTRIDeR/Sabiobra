@@ -1,21 +1,25 @@
-import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { selectionOnly } from '@sabiobra/browser-tools';
-import type { PageCapture } from '@sabiobra/contracts';
+import type { PageCapture, UserContext } from '@sabiobra/contracts';
 import { TaskBusyError } from '@sabiobra/core';
-import { extractionKey, extractJob, type EligibilityKind, type JobExtraction } from '@sabiobra/job-analyzer';
-import { extractionRunner, type AnalysisMeta } from '@/utils/analysis-cache';
+import { aboutMeFacts, extractionKey, extractJob, MAX_RUN_INSTRUCTION_LENGTH } from '@sabiobra/job-analyzer';
+import { analysisRunner, fitStages, type AnalysisMeta, type PanelResult } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
+import { checkFit, fitKey } from '@/utils/check-fit';
 import { ollama } from '@/utils/ollama';
+import { ExtractionView } from './ExtractionView';
+import { FitReportView } from './FitReportView';
 import { PageReadError, readActivePage, type ActivePage } from './read-page';
 
+type Kind = AnalysisMeta['kind'];
 type Scope = AnalysisMeta['scope'];
 
 type AnalysisState =
   | { status: 'idle' }
-  | { status: 'analyzing'; scope: Scope }
+  | { status: 'analyzing'; kind: Kind; scope: Scope }
   | {
       status: 'done';
-      extraction: JobExtraction;
+      result: PanelResult;
       /** Null when the result was reused from earlier in this session. */
       durationMs: number | null;
       scope: Scope;
@@ -25,28 +29,35 @@ type AnalysisState =
   | { status: 'cancelled' }
   | { status: 'failed'; message: string };
 
-const subscribe = (listener: () => void) => extractionRunner.subscribe(listener);
-const getRunning = () => extractionRunner.current;
+const subscribe = (listener: () => void) => analysisRunner.subscribe(listener);
+const getRunning = () => analysisRunner.current;
+const generate = ollama.generate.bind(ollama);
 
 /**
- * Shows the analysis of one captured page. The analysis itself runs in the panel-wide runner, so
- * leaving this tab does not stop it; coming back joins it or shows its result.
+ * Analyses one captured page: "Analyze job" extracts the posting, "Check fit" also matches it with
+ * About me and checks the criteria. The work runs in the panel-wide runner, so leaving this tab does
+ * not stop it; coming back joins it or shows its result.
  */
-export function JobAnalysis(props: { page: ActivePage; model: string | null }) {
-  const { page, model } = props;
+export function JobAnalysis(props: { page: ActivePage; model: string | null; userContext: UserContext | null }) {
+  const { page, model, userContext } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
+  const [selectionOnlyScope, setSelectionOnlyScope] = useState(false);
+  // Prefilled with the saved default; an edit here applies to this page only.
+  const defaultRunInstruction = userContext?.defaultRunInstruction ?? '';
+  const [runInstruction, setRunInstruction] = useState(defaultRunInstruction);
+  useEffect(() => setRunInstruction(defaultRunInstruction), [defaultRunInstruction]);
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const tabId = page.target.tabId;
   const ownRunning = running !== null && running.meta.tabId === tabId ? running : null;
   const busyElsewhere = running !== null && ownRunning === null;
 
-  const follow = async (promise: Promise<{ value: JobExtraction; reused: boolean }>, meta: AnalysisMeta) => {
+  const follow = async (promise: Promise<{ value: PanelResult; reused: boolean }>, meta: AnalysisMeta) => {
     try {
       const { value, reused } = await promise;
       setState({
         status: 'done',
-        extraction: value,
+        result: value,
         durationMs: reused ? null : performance.now() - meta.startedAt,
         scope: meta.scope,
         blockCount: meta.blockCount,
@@ -71,20 +82,25 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null }) {
   useEffect(() => {
     if (state.status !== 'idle') return;
     if (ownRunning) {
-      setState({ status: 'analyzing', scope: ownRunning.meta.scope });
+      setState({ status: 'analyzing', kind: ownRunning.meta.kind, scope: ownRunning.meta.scope });
       void follow(ownRunning.promise, ownRunning.meta);
       return;
     }
     if (model === null) return;
-    const extraction = extractionRunner.peek(extractionKey(page.capture, model));
-    if (extraction) {
-      setState({ status: 'done', extraction, durationMs: null, scope: 'page', blockCount: page.capture.blocks.length });
+    const fit =
+      userContext === null
+        ? undefined
+        : analysisRunner.peek(fitKey({ capture: page.capture, model, context: userContext, runInstruction }));
+    const earlier = fit ?? analysisRunner.peek(extractionKey(page.capture, model));
+    if (earlier) {
+      setState({ status: 'done', result: earlier, durationMs: null, scope: 'page', blockCount: page.capture.blocks.length });
     }
     // `follow` is left out on purpose: it only sets state, and listing it would rerun this on every render.
-  }, [ownRunning, model, page, state.status]);
+  }, [ownRunning, model, page, userContext, runInstruction, state.status]);
 
-  const analyze = async (chosenModel: string, scope: Scope) => {
-    setState({ status: 'analyzing', scope });
+  const analyze = async (chosenModel: string, kind: Kind) => {
+    const scope: Scope = selectionOnlyScope ? 'selection' : 'page';
+    setState({ status: 'analyzing', kind, scope });
     const startedAt = performance.now();
     let capture: PageCapture = page.capture;
     if (scope === 'selection') {
@@ -102,55 +118,103 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null }) {
         return;
       }
     }
-    const meta: AnalysisMeta = { tabId, scope, blockCount: capture.blocks.length, startedAt };
-    const generate = ollama.generate.bind(ollama);
-    await follow(
-      extractionRunner.run(
-        extractionKey(capture, chosenModel),
-        (signal) => extractJob(generate, capture, chosenModel, signal),
+    const meta: AnalysisMeta = { tabId, kind, scope, blockCount: capture.blocks.length, startedAt };
+    if (kind === 'fit' && userContext !== null) {
+      const input = { capture, model: chosenModel, context: userContext, runInstruction };
+      await follow(
+        analysisRunner.run(
+          fitKey(input),
+          async (signal, setProgress) => ({
+            kind: 'fit',
+            report: await checkFit(generate, fitStages, input, signal, setProgress),
+          }),
+          meta,
+        ),
         meta,
-      ),
-      meta,
-    );
+      );
+    } else {
+      const key = extractionKey(capture, chosenModel);
+      await follow(
+        analysisRunner.run(
+          key,
+          async (signal) => {
+            const { value } = await fitStages.extraction.getOrCompute(key, () =>
+              extractJob(generate, capture, chosenModel, signal),
+            );
+            return { kind: 'extraction', extraction: value };
+          },
+          meta,
+        ),
+        meta,
+      );
+    }
   };
 
   const noText = page.capture.blocks.length === 0;
-  const start = (scope: Scope) => {
-    if (model !== null) void analyze(model, scope);
-  };
   const cannotStart = model === null || noText || busyElsewhere;
+  const hasProfile =
+    userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
+  const start = (kind: Kind) => {
+    if (model !== null) void analyze(model, kind);
+  };
 
   return (
     <section aria-label="Job analysis">
       {state.status === 'analyzing' ? (
         <>
           <p role="status">
-            Analyzing {state.scope === 'selection' ? 'the selection' : 'the page'} with {model ?? 'the model'}… this can
-            take a few minutes. You can switch tabs meanwhile.
+            {state.kind === 'fit' ? 'Checking fit' : 'Analyzing'}{' '}
+            {state.scope === 'selection' ? 'the selection' : 'the page'} with {model ?? 'the model'}
+            {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… this can take a few minutes. You can switch
+            tabs meanwhile.
           </p>
-          <button type="button" onClick={() => extractionRunner.cancel()}>
+          <button type="button" onClick={() => analysisRunner.cancel()}>
             Cancel
           </button>
         </>
       ) : (
         <>
-          <button type="button" onClick={() => start('page')} disabled={cannotStart}>
+          <label>
+            <input
+              type="checkbox"
+              checked={selectionOnlyScope}
+              onChange={(event) => setSelectionOnlyScope(event.target.checked)}
+            />{' '}
+            Selected text only
+          </label>
+          <br />
+          <button type="button" onClick={() => start('extraction')} disabled={cannotStart}>
             Analyze job
           </button>{' '}
           <button
             type="button"
-            onClick={() => start('selection')}
-            disabled={cannotStart}
-            title="Select the job description on the page first"
+            onClick={() => start('fit')}
+            disabled={cannotStart || !hasProfile}
+            title={hasProfile ? 'Analyze the job, then match it with About me and check your criteria' : undefined}
           >
-            Analyze selection
+            Check fit
           </button>
+          <details>
+            <summary>Instruction for Check fit{runInstruction.trim() !== '' && ' · set'}</summary>
+            <textarea
+              value={runInstruction}
+              onChange={(event) => setRunInstruction(event.target.value)}
+              maxLength={MAX_RUN_INSTRUCTION_LENGTH}
+              rows={6}
+              placeholder="e.g. Treat export control rules as a dealbreaker. Write the reasons in Russian."
+              aria-label="Instruction for Check fit"
+            />
+            <small>
+              {runInstruction.length}/{MAX_RUN_INSTRUCTION_LENGTH} · for this page only; the saved default is above
+            </small>
+          </details>
+          {!hasProfile && userContext !== null && <p>Fill in About me or criteria above to check fit.</p>}
         </>
       )}
       {busyElsewhere && state.status !== 'analyzing' && (
         <p role="status">
           Another analysis is running in this panel.{' '}
-          <button type="button" onClick={() => extractionRunner.cancel()}>
+          <button type="button" onClick={() => analysisRunner.cancel()}>
             Cancel it
           </button>
         </p>
@@ -164,101 +228,22 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null }) {
       {state.status === 'cancelled' && <p role="status">Analysis cancelled.</p>}
       {state.status === 'failed' && <p role="alert">{state.message}</p>}
       {state.status === 'done' && (
-        <ExtractionView
-          extraction={state.extraction}
-          durationMs={state.durationMs}
-          scopeText={state.scope === 'selection' ? `selection of ${state.blockCount} block(s)` : 'whole page'}
-        />
+        <>
+          <p>
+            <small>
+              {state.scope === 'selection' ? `Selection of ${state.blockCount} block(s)` : 'Whole page'} ·{' '}
+              {state.durationMs === null
+                ? 'from earlier in this session'
+                : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
+            </small>
+          </p>
+          {state.result.kind === 'fit' ? (
+            <FitReportView report={state.result.report} />
+          ) : (
+            <ExtractionView extraction={state.result.extraction} />
+          )}
+        </>
       )}
     </section>
   );
-}
-
-const ELIGIBILITY_LABELS: Record<EligibilityKind, string> = {
-  hiring_location: 'Hiring location',
-  relocation: 'Relocation',
-  work_authorization: 'Work authorization',
-  visa_sponsorship: 'Visa sponsorship',
-  citizenship: 'Citizenship',
-  residency: 'Residency',
-  security_clearance: 'Security clearance',
-  export_control: 'Export control',
-  other: 'Other condition',
-};
-
-function ExtractionView(props: { extraction: JobExtraction; durationMs: number | null; scopeText: string }) {
-  const { title, company, workMode, location, employmentType, schedule, salary, eligibility, requirements } =
-    props.extraction;
-  const facts = [
-    ['Company', company],
-    ['Location', location],
-    ['Employment', employmentType],
-    ['Schedule', schedule],
-    ['Salary', salary],
-  ] as const;
-  return (
-    <div>
-      <h2>{title ? title.text : 'Job title not stated'}</h2>
-      {title && <Sources ids={title.sourceBlockIds} />}
-      <p>
-        {requirements.length} requirement(s) · {props.scopeText} ·{' '}
-        {props.durationMs === null
-          ? 'from earlier in this session'
-          : `analyzed in ${(props.durationMs / 1000).toFixed(1)} s`}
-      </p>
-      <dl>
-        <dt>Work mode</dt>
-        <dd>
-          {workMode ? (
-            <>
-              {workMode.modes.join(', ')} <Sources ids={workMode.sourceBlockIds} />
-            </>
-          ) : (
-            'Not stated'
-          )}
-        </dd>
-        {facts.map(([label, fact]) => (
-          <Fragment key={label}>
-            <dt>{label}</dt>
-            <dd>
-              {fact ? (
-                <>
-                  {fact.text} <Sources ids={fact.sourceBlockIds} />
-                </>
-              ) : (
-                'Not stated'
-              )}
-            </dd>
-          </Fragment>
-        ))}
-      </dl>
-      <h3>Eligibility</h3>
-      {eligibility.length === 0 ? (
-        <p>No legal or geographic conditions stated.</p>
-      ) : (
-        <ul>
-          {eligibility.map((condition, index) => (
-            // The model's lists have no stable IDs; the order never changes after rendering.
-            <li key={index}>
-              <strong>{ELIGIBILITY_LABELS[condition.kind]}</strong> {condition.text}{' '}
-              <Sources ids={condition.sourceBlockIds} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <h3>Requirements</h3>
-      <ul>
-        {requirements.map((requirement, index) => (
-          <li key={index}>
-            <strong>{requirement.importance}</strong> <small>{requirement.category}</small> {requirement.text}{' '}
-            <Sources ids={requirement.sourceBlockIds} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Sources({ ids }: { ids: string[] }) {
-  return <small>(source: {ids.join(', ')})</small>;
 }

@@ -63,7 +63,11 @@ export function App() {
       {state.status === 'error' && <p role="alert">{state.message}</p>}
 
       {state.status === 'done' && (
-        <JobAnalysis page={state.page} model={model} />
+        <JobAnalysis
+          page={state.page}
+          model={model}
+          userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
+        />
       )}
 
       {state.status === 'done' && (
