@@ -100,6 +100,12 @@ Exit: 0 unsupported claims on the eval set; an answer reaches a field only after
 
 Exit: all acceptance criteria and the Definition of Done in `PROJECT.md` are met.
 
+## Open questions
+
+Each is decided in an ADR before any work on it starts; until then `PROJECT.md` applies unchanged.
+
+- **Inference beyond local Ollama.** Options: (1) keep local Ollama only, as specified; (2) also accept other local OpenAI-compatible runtimes on loopback (LM Studio, llama.cpp server); (3) an opt-in cloud provider (paid API): off by default, enabled per Skill, a preview of the data sent and its destination before each request, the API key stored locally, never a silent fallback. Option 3 changes the local-only principle (§1.1, §8.1, §12.2): profile data would leave the machine and the extension would need a host permission for the provider. Decide after S2, using the eval results to show where the local model falls short. Until then, keep Skills behind the `LLMProvider` interface (S1) so that a provider can be added without touching them.
+
 ## After the release
 
 Candidates, each requiring its own decision before work starts: generic Q&A about the current page, page translation, DOCX CV export, site adapters for measured coverage gaps, custom combobox support, additional languages, a desktop companion for model management and background tasks.
