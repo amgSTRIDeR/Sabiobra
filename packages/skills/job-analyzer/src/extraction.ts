@@ -60,6 +60,21 @@ export interface ExtractionOptions {
   runInstruction?: string;
 }
 
+/**
+ * Fingerprint of everything that determines the extraction, for reusing a result in memory.
+ * The URL is left out: the same text gives the same answer.
+ */
+export function extractionKey(capture: PageCapture, model: string, options: ExtractionOptions = {}): string {
+  return JSON.stringify([
+    EXTRACT_PROMPT.id,
+    EXTRACT_PROMPT_VERSION,
+    model,
+    options.runInstruction?.trim() ?? '',
+    capture.title,
+    capture.blocks,
+  ]);
+}
+
 export function buildExtractionRequest(
   capture: PageCapture,
   model: string,

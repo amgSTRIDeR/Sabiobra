@@ -1,69 +1,62 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { selectionOnly } from '@sabiobra/browser-tools';
 import type { PageCapture } from '@sabiobra/contracts';
-import { extractJob, MAX_RUN_INSTRUCTION_LENGTH, type JobExtraction } from '@sabiobra/job-analyzer';
+import { TaskBusyError } from '@sabiobra/core';
+import { extractionKey, extractJob, MAX_RUN_INSTRUCTION_LENGTH, type JobExtraction } from '@sabiobra/job-analyzer';
+import { extractionRunner, type AnalysisMeta } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { ollama } from '@/utils/ollama';
 import { PageReadError, readActivePage, type ActivePage } from './read-page';
 
-type Scope = 'page' | 'selection';
+type Scope = AnalysisMeta['scope'];
 
 type AnalysisState =
   | { status: 'idle' }
   | { status: 'analyzing'; scope: Scope }
-  | { status: 'done'; extraction: JobExtraction; durationMs: number; scope: Scope; blockCount: number }
+  | {
+      status: 'done';
+      extraction: JobExtraction;
+      /** Null when the result was reused from earlier in this session. */
+      durationMs: number | null;
+      scope: Scope;
+      blockCount: number;
+    }
   | { status: 'no-selection' }
   | { status: 'cancelled' }
   | { status: 'failed'; message: string };
 
-/** Mounted for one captured page; unmounting (panel closed, page changed) cancels the analysis. */
+const subscribe = (listener: () => void) => extractionRunner.subscribe(listener);
+const getRunning = () => extractionRunner.current;
+
+/**
+ * Shows the analysis of one captured page. The analysis itself runs in the panel-wide runner, so
+ * leaving this tab does not stop it; coming back joins it or shows its result.
+ */
 export function JobAnalysis(props: { page: ActivePage; model: string | null; defaultRunInstruction: string }) {
   const { page, model, defaultRunInstruction } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   // Prefilled with the saved default; an edit here applies to this page only.
   const [runInstruction, setRunInstruction] = useState(defaultRunInstruction);
   useEffect(() => setRunInstruction(defaultRunInstruction), [defaultRunInstruction]);
-  const controllerRef = useRef<AbortController | null>(null);
 
-  useEffect(() => () => controllerRef.current?.abort(), []);
+  const running = useSyncExternalStore(subscribe, getRunning);
+  const tabId = page.target.tabId;
+  const ownRunning = running !== null && running.meta.tabId === tabId ? running : null;
+  const busyElsewhere = running !== null && ownRunning === null;
 
-  const analyze = async (chosenModel: string, scope: Scope) => {
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    setState({ status: 'analyzing', scope });
-    const started = performance.now();
+  const follow = async (promise: Promise<{ value: JobExtraction; reused: boolean }>, meta: AnalysisMeta) => {
     try {
-      let capture: PageCapture = page.capture;
-      if (scope === 'selection') {
-        // The page was read when the panel opened; the user selects text afterwards.
-        const fresh = await readActivePage();
-        if (controller.signal.aborted) {
-          setState({ status: 'cancelled' });
-          return;
-        }
-        if (fresh.capture.selectedBlockIds.length === 0) {
-          setState({ status: 'no-selection' });
-          return;
-        }
-        capture = selectionOnly(fresh.capture);
-      }
-      const extraction = await extractJob(
-        (request, signal) => ollama.generate(request, signal),
-        capture,
-        chosenModel,
-        controller.signal,
-        { runInstruction },
-      );
+      const { value, reused } = await promise;
       setState({
         status: 'done',
-        extraction,
-        durationMs: performance.now() - started,
-        scope,
-        blockCount: capture.blocks.length,
+        extraction: value,
+        durationMs: reused ? null : performance.now() - meta.startedAt,
+        scope: meta.scope,
+        blockCount: meta.blockCount,
       });
     } catch (error) {
-      if (error instanceof PageReadError) {
-        setState({ status: 'failed', message: error.message });
+      if (error instanceof TaskBusyError) {
+        setState({ status: 'failed', message: 'Another analysis is running in this panel. Cancel it or wait.' });
         return;
       }
       const failure = analysisFailure(error, browser.runtime.id);
@@ -77,10 +70,59 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; def
     }
   };
 
+  // Back on this tab: join the analysis that is still running for it, or show an earlier result.
+  useEffect(() => {
+    if (state.status !== 'idle') return;
+    if (ownRunning) {
+      setState({ status: 'analyzing', scope: ownRunning.meta.scope });
+      void follow(ownRunning.promise, ownRunning.meta);
+      return;
+    }
+    if (model === null) return;
+    const extraction = extractionRunner.peek(extractionKey(page.capture, model, { runInstruction }));
+    if (extraction) {
+      setState({ status: 'done', extraction, durationMs: null, scope: 'page', blockCount: page.capture.blocks.length });
+    }
+    // `follow` is left out on purpose: it only sets state, and listing it would rerun this on every render.
+  }, [ownRunning, model, page, runInstruction, state.status]);
+
+  const analyze = async (chosenModel: string, scope: Scope) => {
+    setState({ status: 'analyzing', scope });
+    const startedAt = performance.now();
+    let capture: PageCapture = page.capture;
+    if (scope === 'selection') {
+      try {
+        // The page was read when the panel opened; the user selects text afterwards.
+        const fresh = await readActivePage();
+        if (fresh.capture.selectedBlockIds.length === 0) {
+          setState({ status: 'no-selection' });
+          return;
+        }
+        capture = selectionOnly(fresh.capture);
+      } catch (error) {
+        if (!(error instanceof PageReadError)) throw error;
+        setState({ status: 'failed', message: error.message });
+        return;
+      }
+    }
+    const options = { runInstruction };
+    const meta: AnalysisMeta = { tabId, scope, blockCount: capture.blocks.length, startedAt };
+    const generate = ollama.generate.bind(ollama);
+    await follow(
+      extractionRunner.run(
+        extractionKey(capture, chosenModel, options),
+        (signal) => extractJob(generate, capture, chosenModel, signal, options),
+        meta,
+      ),
+      meta,
+    );
+  };
+
   const noText = page.capture.blocks.length === 0;
   const start = (scope: Scope) => {
     if (model !== null) void analyze(model, scope);
   };
+  const cannotStart = model === null || noText || busyElsewhere;
 
   return (
     <section aria-label="Job analysis">
@@ -88,9 +130,9 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; def
         <>
           <p role="status">
             Analyzing {state.scope === 'selection' ? 'the selection' : 'the page'} with {model ?? 'the model'}… this can
-            take a few minutes.
+            take a few minutes. You can switch tabs meanwhile.
           </p>
-          <button type="button" onClick={() => controllerRef.current?.abort()}>
+          <button type="button" onClick={() => extractionRunner.cancel()}>
             Cancel
           </button>
         </>
@@ -110,18 +152,26 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; def
               {runInstruction.length}/{MAX_RUN_INSTRUCTION_LENGTH}
             </small>
           </details>
-          <button type="button" onClick={() => start('page')} disabled={model === null || noText}>
+          <button type="button" onClick={() => start('page')} disabled={cannotStart}>
             Analyze job
           </button>{' '}
           <button
             type="button"
             onClick={() => start('selection')}
-            disabled={model === null || noText}
+            disabled={cannotStart}
             title="Select the job description on the page first"
           >
             Analyze selection
           </button>
         </>
+      )}
+      {busyElsewhere && state.status !== 'analyzing' && (
+        <p role="status">
+          Another analysis is running in this panel.{' '}
+          <button type="button" onClick={() => extractionRunner.cancel()}>
+            Cancel it
+          </button>
+        </p>
       )}
       {model === null && state.status !== 'analyzing' && <p>Choose a local model above to analyze this page.</p>}
       {noText && <p>This page has no readable text to analyze.</p>}
@@ -142,14 +192,17 @@ export function JobAnalysis(props: { page: ActivePage; model: string | null; def
   );
 }
 
-function ExtractionView(props: { extraction: JobExtraction; durationMs: number; scopeText: string }) {
+function ExtractionView(props: { extraction: JobExtraction; durationMs: number | null; scopeText: string }) {
   const { title, requirements } = props.extraction;
   return (
     <div>
       <h2>{title ? title.text : 'Job title not stated'}</h2>
       {title && <Sources ids={title.sourceBlockIds} />}
       <p>
-        {requirements.length} requirement(s) · {props.scopeText} · analyzed in {(props.durationMs / 1000).toFixed(1)} s
+        {requirements.length} requirement(s) · {props.scopeText} ·{' '}
+        {props.durationMs === null
+          ? 'from earlier in this session'
+          : `analyzed in ${(props.durationMs / 1000).toFixed(1)} s`}
       </p>
       <ul>
         {requirements.map((requirement, index) => (
