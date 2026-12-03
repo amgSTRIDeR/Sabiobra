@@ -19,7 +19,7 @@ Total: 8–13 weeks. The most uncertain stage is S3.
 ## S0 — Walking skeleton
 
 - [x] Build the dev container and confirm `node`, `pnpm` and `claude` work inside it.
-- [ ] Initialise the pnpm workspace and the WXT/React extension (MV3) with a development manifest `key`. The `key` is deferred to the start of S2 (see there); until then the unpacked extension is always loaded from the same folder, so its ID stays stable.
+- [x] Initialise the pnpm workspace and the WXT/React extension (MV3) with a development manifest `key` (`apps/extension/manifest-key.ts`; added before any user data is stored).
 - [x] Configure the WXT dev server for the container (listen on all interfaces, no browser launch); load the unpacked build in host Chrome.
 - [x] Action click → Side Panel; verify `activeTab` on a test page.
 - [x] On-demand content script returns URL, title and visible text blocks.
@@ -46,17 +46,18 @@ Exit: on 10 fixture postings requirements are shown with sources and responses a
 
 ## S2 — Profile + matching (job analysis complete)
 
-- [ ] Before any profile data is stored: add the development manifest `key` (public key only). Without it the extension ID follows the folder path, and a changed ID loses all `chrome.storage` and IndexedDB data and breaks `OLLAMA_ORIGINS`.
-- [ ] `profile`: Zod schema (JSON Resume–compatible + IDs + `notes` + `applicationAnswers`), validation rules, revisioning.
+- [ ] `profile`: Zod schema (JSON Resume–compatible + IDs + `notes` + `applicationAnswers` + `preferences`), validation rules, revisioning.
 - [ ] Options profile editor: sections, add/edit/reorder/delete, inline validation, unsaved-changes guard.
 - [ ] JSON import (schema + size checks, diff, confirmation) and export. Property test: export → import is lossless.
 - [ ] `profile.read` returning only requested sections; compact serialisation with item IDs and relevance pre-filtering.
 - [ ] `job-analyzer` part 2: matching with evidence IDs; deterministic scoring. Property tests: score ∈ [0, 100]; `unknown` never changes the score; score is monotonic when a match improves.
+- [ ] `job-analyzer` criteria check (`job-analyzer.criteria`): `met` / `not_met` / `unclear` per preference with job block citations; deterministic verdict (dealbreaker rules in `PROJECT.md` §10.1). Tests: an uncited or wrongly cited result becomes `unclear`; any `not_met` dealbreaker gives "not a fit"; `important` and `nice_to_have` never change the verdict. Fixtures with location, remote and work-authorisation clauses.
+- [ ] Options editor for preferences: add/edit/reorder/delete with importance; Side Panel shows the verdict above the score.
 - [ ] Side Panel quick add from a `not_evidenced` requirement, then re-run matching.
 - [ ] Options → Prompts: instructions editor, read-only locked rules, assembled preview, diff against default, reset, default-update notice; "edit prompt" from the Side Panel; save a run instruction as permanent.
 - [ ] Prompt override import/export with diff and confirmation.
 
-Exit: score, coverage and gaps are explained with profile references; "not enough data" below 60% coverage; matching precision measured on fixtures.
+Exit: score, coverage and gaps are explained with profile references; "not enough data" below 60% coverage; matching precision measured on fixtures; the criteria verdict is explained with job citations and its accuracy measured on fixtures.
 
 ## S3 — Autofill
 
@@ -73,6 +74,7 @@ Exit: 0 writes without approval, 0 Submits, 0 fills in frames without a grant; m
 
 ## S4 — CV Builder
 
+- [ ] Decide whether "Save job" (`PROJECT.md` §10.1, §11) is needed: results are reused only in memory for the open tab, and the user does not reopen jobs. Keep it only if CV and letter drafts must outlive the Side Panel.
 - [ ] Spike: pdfmake under the MV3 CSP with a bundled licensed font; text extraction from the output. Fall back to pdf-lib + fontkit if it fails.
 - [ ] `CvDraft` schema and fact checks (existing IDs; numbers, dates, names, technologies present in cited items).
 - [ ] Tailoring prompt; trusted rendering of contacts, employers, titles and dates from the profile.
@@ -103,6 +105,8 @@ Exit: all acceptance criteria and the Definition of Done in `PROJECT.md` are met
 ## Open questions
 
 Each is decided in an ADR before any work on it starts; until then `PROJECT.md` applies unchanged.
+
+- **Opportunities other than jobs.** Users may want to analyse other calls, for example open calls for artists (eligibility, fees, deadlines). Preferences and their criteria check are domain-neutral and partly cover this, but the profile, CV Builder and Autofill are designed for job applications (§1, §2). Options: keep the job-only scope; a separate Skill for open calls; or generalise the product to "opportunities". Decide after S2.
 
 - **Inference beyond local Ollama.** Options: (1) keep local Ollama only, as specified; (2) also accept other local OpenAI-compatible runtimes on loopback (LM Studio, llama.cpp server); (3) an opt-in cloud provider (paid API): off by default, enabled per Skill, a preview of the data sent and its destination before each request, the API key stored locally, never a silent fallback. Option 3 changes the local-only principle (§1.1, §8.1, §12.2): profile data would leave the machine and the extension would need a host permission for the provider. Decide after S2, using the eval results to show where the local model falls short. Until then, keep Skills behind the `LLMProvider` interface (S1) so that a provider can be added without touching them.
 

@@ -244,6 +244,7 @@ Every LLM call of a Skill uses a registered prompt. The user can adjust each pro
 | --- | --- |
 | `job-analyzer.extract` | Extract, normalise and classify job requirements |
 | `job-analyzer.match` | Match requirements to profile items |
+| `job-analyzer.criteria` | Check the job against the user's criteria (`preferences`) |
 | `autofill.map` | Map ambiguous form fields to allowed profile keys |
 | `cv-builder.tailor` | Select, order and reword profile items for a job |
 | `cover-letter.letter` | Write a cover letter |
@@ -307,6 +308,7 @@ The profile is JSON Resume–compatible, extended with stable IDs and applicatio
 | `languages[]` | Language, proficiency |
 | `notes[]` | Free-form facts that do not fit elsewhere (`id`, text, tags) — e.g. achievements, domain knowledge, context for a cover letter |
 | `applicationAnswers` | Explicit user answers for sensitive application questions: work authorisation, sponsorship, relocation, notice period, availability date, salary expectation |
+| `preferences[]` | The user's own criteria for a suitable job (`id`, text, importance: `dealbreaker`, `important` or `nice_to_have`) — e.g. "remote work from Uruguay is allowed", "no US citizenship or green card requirement", "fully remote, not hybrid" |
 
 Everything in the profile is authored by the user and therefore confirmed. The model may suggest wording but never writes to the profile without the user saving it.
 
@@ -322,6 +324,7 @@ Everything in the profile is authored by the user and therefore confirmed. The m
 - Skills receive the profile through `profile.read`, which returns only the sections the Skill needs.
 - For prompts the profile is serialised compactly with item IDs; if it exceeds the context budget, items are pre-filtered by relevance to the job and the truncation is reported.
 - Autofill uses `basics`, `languages` and `applicationAnswers` only; values are inserted by trusted code, not by the model.
+- Job Analyzer checks `preferences` against the job, with `basics` location and `applicationAnswers` as context. Preferences are criteria, not facts about the user: they are never cited as evidence in a CV or letter.
 - The profile is user-authored but still treated as data in prompts, separated from instructions.
 
 ## 10. Skills
@@ -335,9 +338,12 @@ Everything in the profile is authored by the user and therefore confirmed. The m
 3. Normalise title, company, location, work mode, employment type, salary (if stated), duties and requirements. Missing data is `null`, never a guess.
 4. Classify each requirement as `required`, `preferred` or `unclear`, keeping the source block ID and quote.
 5. Match each requirement against profile items: `matched`, `partial`, `not_evidenced`, `unknown`, with evidence item IDs. Absence of information is not absence of a skill.
-6. Show the score, coverage, gaps and questions; offer quick add to the profile, saving the job, Autofill, CV Builder and Cover Letter.
+6. Check each of the user's `preferences` against the job: `met`, `not_met` or `unclear`, each `met`/`not_met` with the job block IDs and quote that support it. A criterion the posting does not address is `unclear`, never a guess.
+7. Show the criteria verdict, the score, coverage, gaps and questions; offer quick add to the profile, saving the job, Autofill, CV Builder and Cover Letter.
 
 **Scoring** is deterministic: required = weight 3, preferred = 1, unclear excluded; matched = 1, partial = 0.5, not_evidenced = 0; unknown is excluded from numerator and denominator and shown as coverage. `score = 100 × Σ(weight × match) / Σ(weight)` over assessed requirements. With an empty denominator or coverage below 60% the UI shows "not enough data" instead of a score. The score is an index of evidenced fit, not a hiring probability. Weights and the threshold are settings.
+
+**Criteria verdict** is deterministic and separate from the score: any `dealbreaker` that is `not_met` gives "not a fit" with the reason and source; otherwise any `dealbreaker` that is `unclear` gives "check before applying"; otherwise "fits your criteria". `important` and `nice_to_have` results are listed but do not change the verdict. A citation that does not exist in the captured job makes the result `unclear`. Without preferences no verdict is shown.
 
 ### 10.2. Smart Autofill (`autofill`)
 
@@ -408,7 +414,7 @@ Output: copy, `.txt`, PDF from the same template engine, or hand-off to Autofill
 
 | Entity | Main fields |
 | --- | --- |
-| Profile | id, revision, schemaVersion, basics, work, education, certificates, skills, projects, languages, notes, applicationAnswers, updatedAt |
+| Profile | id, revision, schemaVersion, basics, work, education, certificates, skills, projects, languages, notes, applicationAnswers, preferences, updatedAt |
 | Job | id, url, capturedAt, normalizedData, evidenceBlocks, analysis, profileRevision |
 | CvDraft | id, jobId, profileRevision, citedItemsSnapshot, content, reviewStatus, history, updatedAt |
 | CoverLetterDraft | id, jobId, profileRevision, citedItemsSnapshot, paragraphs, reviewStatus, updatedAt |
