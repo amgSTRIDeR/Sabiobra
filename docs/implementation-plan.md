@@ -9,12 +9,13 @@ Estimates assume one full-time developer experienced in TypeScript.
 | S0 — Walking skeleton | 3–5 days | Dev container, extension shell, page capture, Ollama with JSON Schema |
 | S1 — Foundation + job extraction | 1–2 weeks | Contracts, Core, provider, storage, policy boundary, job extraction |
 | S2 — Profile + matching | 1–2 weeks | Profile editor, import/export, matching, scoring — **job analysis done** |
+| C — Cloud inference | 1–2 weeks | Opt-in Anthropic and OpenAI-compatible providers, a model per action, cost work (ADR 0002) |
 | S3 — Autofill | 2–3 weeks | Generic form engine with frames and grants — **autofill done** |
 | S4 — CV Builder | 1–2 weeks | Tailored CV and PDF export — **CV done** |
 | S5 — Cover Letter | 1 week | Letter and free-text answers — **cover letter done** |
 | S6 — Hardening | 1–2 weeks | E2E, evals, security tests, docs, pilot |
 
-Total: 8–13 weeks. The most uncertain stage is S3.
+Total: 9–15 weeks. The most uncertain stage is S3.
 
 ## S0 — Walking skeleton
 
@@ -58,6 +59,36 @@ Exit: on 10 fixture postings requirements are shown with sources and responses a
 - [ ] Prompt override import/export with diff and confirmation.
 
 Exit: score, coverage and gaps are explained with profile references; "not enough data" below 60% coverage; matching precision measured on fixtures; the criteria verdict is explained with job citations and its accuracy measured on fixtures.
+
+## C — Cloud inference (ADR 0002)
+
+Runs alongside S1–S2: Job Analyzer is the first Skill to use it. Later Skills get a model choice per prompt when they are built.
+
+### C1 — Providers and a model per action
+
+- [ ] `contracts`: `ModelChoice` (`provider: 'ollama' | 'anthropic' | 'openai-compatible'`, `model`, optional `effort`), provider settings, the new error codes `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED` — Zod schemas with rejection tests (non-`https` base URL, empty model, unknown provider).
+- [ ] Settings: a model choice per prompt ID plus a default; migration from the single `settings.model` to a default `ollama` choice. Test: an old value loads as the default; a corrupted value is dropped, not guessed.
+- [ ] `llm`: a router `Generate` that sends each request to the provider of its `ModelChoice`. Tests: no fallback on any error; the request reaches exactly one provider.
+- [ ] `llm`: `AnthropicProvider` on `@anthropic-ai/sdk` (after approval and an audit; check that it runs under the MV3 CSP): `output_config.format` with the schema, `output_config.effort`, no sampling parameters, `max_tokens` → `finishReason: 'length'`, `refusal` → a clear error, SDK error classes → `PROVIDER_AUTH_FAILED` / `PROVIDER_RATE_LIMITED` / `RUNTIME_UNAVAILABLE`, cancellation. Tests on a mocked `fetch`.
+- [ ] `llm`: `OpenAICompatibleProvider` on `fetch`: `/v1/chat/completions`, `response_format` `json_schema`, optional `reasoning_effort`, `finish_reason: 'length'`, the same error mapping. Tests on mocked HTTP.
+- [ ] Result cache keys include the provider (`extractionKey`, `matchKey`, `criteriaKey`, `fitKey`).
+- [ ] Options → Models: providers with key, base URL and runtime origin grant (`chrome.permissions.request` for the exact origin), revoke; a model picker per action with local and cloud models.
+- [ ] Side Panel: each step shows its model; cloud steps are marked with the provider host.
+- [ ] Network test: local scenarios contact no external host; cloud scenarios contact only the chosen origin.
+- [ ] Evals record provider, model and effort; the extraction eval runs against a chosen cloud model as well.
+
+Exit: on the fixtures, each Job Analyzer action runs on its own chosen model, local or cloud, with schema-valid answers; no request goes to a provider the user did not choose.
+
+### C2 — Cost and latency
+
+Each item is measured on the fixtures before and after (tokens in and out, cached tokens, latency, eval scores); an item that lowers eval scores is not kept.
+
+- [ ] **Prompt caching.** Put the stable part first: locked rules, instructions, the default run instruction, About me and criteria; then a cache breakpoint; then the run instruction (if it differs from the default), the contract reminder and the job data. This keeps the layer guarantees of `PROJECT.md` §7.3 (the contract reminder still follows all user text), but moves profile data before the run instruction, so §7.3 is updated with the change. Anthropic: `cache_control` on the last stable block, verified through `usage.cache_read_input_tokens` (prefixes below the model's minimum are not cached). OpenAI-compatible: automatic prefix caching where the API offers it. Ollama also reuses a stable prefix of the loaded model. Test: two runs on different jobs share a byte-identical prefix.
+- [ ] **Page text cleanup.** Before the prompt, drop blocks that are not part of the posting: navigation, footers, LinkedIn and other social links, "similar jobs", ads and cookie banners. Done in `browser-tools` on the captured blocks; block IDs of the kept blocks stay unchanged so citations still resolve. Tests on fixtures: dropped blocks contain no labelled requirement; the extraction eval does not get worse.
+- [ ] **Low effort.** An `effort` per action in `ModelChoice`, `low` by default for extraction and the criteria check. Anthropic: `output_config.effort`; OpenAI-compatible: `reasoning_effort`; Ollama keeps `think: false`. Default values come from evals per action.
+- [ ] **Local pre-filtering.** Before any cloud call, stop on jobs that obviously do not fit, without an API request: non-English postings (`UNSUPPORTED_LANGUAGE`), pages that are not job postings, and dealbreaker criteria that deterministic code or a local model can decide with a cited block. The result shows the reason and its source and offers "check anyway"; a pre-filter never says "fits". Tests: a false rejection on the fixtures fails the test; no cloud request is made for a pre-filtered job.
+
+Exit: tokens and cost per job on the fixtures are measured and published next to the eval scores, before and after C2.
 
 ## S3 — Autofill
 
@@ -108,7 +139,7 @@ Each is decided in an ADR before any work on it starts; until then `PROJECT.md` 
 
 - **Opportunities other than jobs.** Users may want to analyse other calls, for example open calls for artists (eligibility, fees, deadlines). Preferences and their criteria check are domain-neutral and partly cover this, but the profile, CV Builder and Autofill are designed for job applications (§1, §2). Options: keep the job-only scope; a separate Skill for open calls; or generalise the product to "opportunities". Decide after S2.
 
-- **Inference beyond local Ollama.** Options: (1) keep local Ollama only, as specified; (2) also accept other local OpenAI-compatible runtimes on loopback (LM Studio, llama.cpp server); (3) an opt-in cloud provider (paid API): off by default, enabled per Skill, a preview of the data sent and its destination before each request, the API key stored locally, never a silent fallback. Option 3 changes the local-only principle (§1.1, §8.1, §12.2): profile data would leave the machine and the extension would need a host permission for the provider. Decide after S2, using the eval results to show where the local model falls short. Until then, keep Skills behind the `LLMProvider` interface (S1) so that a provider can be added without touching them.
+- **Other local runtimes.** Also accept local OpenAI-compatible runtimes on loopback (LM Studio, llama.cpp server). Opt-in cloud providers were decided in ADR 0002 (stage C); the `openai-compatible` adapter from C1 could serve loopback runtimes too, but that needs its own decision on the host permission and the "loopback only" rule.
 
 ## After the release
 

@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-Sabiobra is a local-first AI assistant for job applications in Chrome. It runs entirely on the user's machine: a browser extension, a local LLM served by Ollama, and local storage. No cloud backend, account or subscription is required, and no user data leaves the machine except what the user explicitly fills into a website.
+Sabiobra is a local-first AI assistant for job applications in Chrome. By default it runs entirely on the user's machine: a browser extension, a local LLM served by Ollama, and local storage. No backend of its own, account or subscription is required. User data leaves the machine only when the user fills it into a website or chooses a cloud model for an action (§8.3).
 
 The assistant covers one job application end to end, in this order:
 
@@ -15,7 +15,7 @@ All four rely on one **user profile**: a structured description of the user's ex
 
 ### 1.1. Principles
 
-- **Local only.** Inference runs in local Ollama; there is no cloud fallback and no telemetry.
+- **Local by default.** Inference runs in local Ollama unless the user chooses a cloud model for a specific action (§8.3); there is no silent fallback between providers and no telemetry.
 - **The user stays in control.** Every write to a web page is previewed and approved; forms are never submitted automatically.
 - **The model proposes, code decides.** LLM output is untrusted data, validated by schemas and deterministic checks before anything is shown or applied.
 - **Facts come from the profile.** Every factual statement in a CV or letter references profile items by ID.
@@ -29,7 +29,7 @@ All four rely on one **user profile**: a structured description of the user's ex
 
 | Area | Capability |
 | --- | --- |
-| Runtime | Side Panel, local model selection, connection status, cancellation |
+| Runtime | Side Panel, model selection per action (local or opt-in cloud), connection status, cancellation |
 | Profile | Structured profile editor, quick add from any Skill, JSON import/export |
 | Job Analyzer | Requirement extraction with sources, saved jobs, evidence matching, explainable score |
 | Autofill | Generic form engine for any site, including cross-origin iframes after a per-origin grant |
@@ -52,6 +52,7 @@ Automatic form submission, bulk or autonomous applications, CAPTCHA or anti-bot 
 | Chrome Desktop, Manifest V3, Side Panel API | One platform, a stable panel UI next to the page |
 | TypeScript, WXT, React; modular monolith in pnpm workspaces | One language, reusable core, no distributed infrastructure |
 | Direct calls to local Ollama from the Side Panel | No custom backend |
+| Opt-in cloud providers (Anthropic, OpenAI-compatible), a model per action | Better quality where the local model falls short, without making the cloud a requirement (ADR 0002) |
 | Deterministic Skill pipelines | Predictable, testable, safe with small models |
 | Structured outputs + Zod + semantic checks | Model output is untrusted |
 | Dexie / IndexedDB for storage, behind repositories | Local, transactional, migratable |
@@ -73,6 +74,8 @@ flowchart TD
     CORE --> SEC[Policy Engine]
     CORE --> LP[Ollama Provider]
     LP --> O[Local Ollama]
+    CORE -. opt-in per action .-> CP[Cloud Provider]
+    CP --> API[Anthropic / OpenAI-compatible API]
     CORE --> DB[(IndexedDB)]
     SEC --> RPC[Browser Tool Gateway]
     RPC --> BG[MV3 Service Worker]
@@ -101,7 +104,7 @@ Ollama requests run from the Side Panel (a trusted extension page), not from con
 | Language | TypeScript strict, Node.js LTS, pnpm workspaces |
 | UI | React, Tailwind CSS, shadcn/ui, Zustand (UI state only) |
 | Validation | Zod; JSON Schema for LLM output and RPC |
-| Inference | Ollama HTTP API, fetch, AbortController, NDJSON |
+| Inference | Ollama HTTP API, fetch, AbortController, NDJSON; `@anthropic-ai/sdk` and OpenAI-compatible HTTP for opt-in cloud models |
 | Page analysis | DOM APIs, JSON-LD, Mozilla Readability, MutationObserver |
 | Storage | Dexie / IndexedDB; `chrome.storage.local` for small settings |
 | Documents | pdfmake with a bundled OFL/Apache-licensed Unicode font |
@@ -266,7 +269,7 @@ Every LLM call of a Skill uses a registered prompt. The user can adjust each pro
 
 **Guarantees independent of the prompt.** Customised prompts never change what the code allows: schema validation, fact checks, the Policy Engine, approvals and the absence of Submit apply regardless of prompt text. A customised prompt that keeps producing invalid output ends with `SCHEMA_INVALID` and an offer to reset to default. Evals and acceptance criteria are measured with the default prompts; the UI notes that customised prompts are not evaluated.
 
-## 8. Local LLM runtime
+## 8. LLM runtimes
 
 ### 8.1. Ollama
 
@@ -288,6 +291,18 @@ Every LLM call of a Skill uses a registered prompt. The user can adjust each pro
 | 32+ GB RAM or suitable GPU | Qwen3 14B Q4 | Best quality, long postings |
 
 The model is user-selectable; the recommended list follows eval results. Eval reports record model, digest, parameters and hardware. Ollama, the model and Chrome update independently and are covered by a compatibility smoke test.
+
+### 8.3. Cloud providers (opt-in)
+
+Decided in ADR 0002.
+
+- **Providers:** `anthropic` (Claude API through `@anthropic-ai/sdk`) and `openai-compatible` (`/v1/chat/completions` at a user-entered `https` base URL). Ollama stays loopback-only and its cloud variants stay rejected (§8.1).
+- **Model per action:** each prompt ID (§7.3) has its own `ModelChoice = { provider, model, effort? }`; a default choice covers actions without one. A pipeline may mix providers, for example local extraction and cloud matching.
+- **Consent:** cloud is off by default. Choosing a cloud model for an action is consent to send that action's prompt data (page blocks, About me, criteria, run instruction) to that provider. The Side Panel marks every cloud action with the provider host. A failed call is never retried on another provider.
+- **Access:** the exact provider origin is requested through `optional_host_permissions` when the provider is configured, listed in Options and revocable.
+- **Keys:** stored per provider in `chrome.storage.local`, never logged or exported, removed by full deletion.
+- **Requests:** JSON Schema structured output, an output limit per action and an optional `effort`. Anthropic requests carry no sampling parameters. Timeouts and cancellation follow §8.1.
+- **Cost:** prompt caching, cleaned page text, low effort and local pre-filtering reduce tokens per job (`docs/implementation-plan.md`, "Cloud inference").
 
 ## 9. User profile
 
@@ -420,7 +435,8 @@ Output: copy, `.txt`, PDF from the same template engine, or hand-off to Autofill
 | CoverLetterDraft | id, jobId, profileRevision, citedItemsSnapshot, paragraphs, reviewStatus, updatedAt |
 | Task | id, skillId, skillVersion, status, stage, timestamps, errorCode, resultRef |
 | PromptOverride | promptId, baseVersion, instructions, updatedAt |
-| Settings | model, modelOptions, grantedOrigins, scoring, retention, schemaVersion |
+| Settings | modelChoices (per prompt ID and default), providers (type, base URL, granted origin), modelOptions, grantedOrigins, scoring, retention, schemaVersion |
+| ProviderKey | provider, apiKey — `chrome.storage.local` only, never exported |
 
 Records carry `schemaVersion`; Dexie migrations are tested on fixtures of every previous version. IDs are UUIDs; timestamps are ISO 8601 UTC. One Repository API covers reads, transactional writes, export and deletion. `chrome.storage.sync` is not used. Page snapshots are not stored; only jobs the user saves, the profile and drafts are. Generated PDFs are not stored; they are re-rendered from drafts. Run instructions are kept only with the task and its draft, not as overrides. Technical history without request contents is kept up to 7 days. Full export (profile, jobs, drafts, prompt overrides, settings) and full deletion are available in Options.
 
@@ -430,7 +446,7 @@ IndexedDB data is protected by the browser profile boundary, not by application-
 
 ### 12.1. Manifest
 
-Required: `activeTab`, `scripting`, `storage`, `sidePanel`; host permission `http://127.0.0.1/*` for Ollama (port and path are checked in code). `optional_host_permissions: ["https://*/*"]` exists only so that one exact form-frame origin can be requested at runtime; code never requests a wildcard. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access. Frames are discovered from the content script; `webNavigation` is added only if that proves insufficient.
+Required: `activeTab`, `scripting`, `storage`, `sidePanel`; host permission `http://127.0.0.1/*` for Ollama (port and path are checked in code). `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — a form frame or a configured cloud provider; code never requests a wildcard. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access. Frames are discovered from the content script; `webNavigation` is added only if that proves insufficient.
 
 Content scripts are injected on demand after a gesture that grants `activeTab` (clicking the extension action). An open Side Panel does not grant access to a new tab; on origin change or lost access the UI asks the user to reactivate the extension. Restrictions on Chrome internal and protected pages are never bypassed. The Chrome Web Store privacy disclosure explains optional host permissions.
 
@@ -449,7 +465,10 @@ Content scripts are injected on demand after a gesture that grants `activeTab` (
 | XSS from model output | Plain text / safe Markdown rendering; no raw HTML, no `eval` |
 | Accidental disclosure to a site | Field-level preview with the domain, approval, no Submit |
 | Local service impersonation | Loopback only, API checks, documented configuration |
-| Cloud fallback / telemetry | None; network traffic test; prompts, profile data and form values are never logged |
+| Silent cloud use / telemetry | Cloud only for actions where the user chose a cloud model; no fallback between providers; network traffic test; prompts, profile data and form values are never logged |
+| Disclosure to a cloud provider | Opt-in per action, provider host shown in the Side Panel, only the action's prompt data is sent |
+| API key theft | Keys only in `chrome.storage.local`, never in content scripts, logs or exports; deletable |
+| Unexpected base URL | `https` only, exact origin granted by the user and shown in Options |
 | Supply chain | Lockfile, dependency and license audit, CSP, all executable code bundled |
 
 For every action plan the Policy Engine checks the Skill permission, schema, scope, target origin and frame, allowed fields and a valid approval. Approvals live in the trusted context and are never created by the LLM or a content script. Page content cannot extend permissions. On any ambiguity the action is refused and the user fills manually.
@@ -460,7 +479,7 @@ For every action plan the Policy Engine checks the Skill permission, schema, sco
 
 **First run:** check the Ollama connection → choose a local model → test generation → create the profile (or import a profile JSON). Without a profile, job extraction works without matching.
 
-**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
+**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
 
 ## 14. Development
 
@@ -552,6 +571,8 @@ The targets apply to the test sets, not to every website. If a target is not met
 | Unstable third-party forms | High | Generic DOM-first engine, `unsupported` status, manual fallback |
 | Prompt injection / disclosure to a site or frame | High | Minimal and per-origin permissions, restricted tools, checks, approval |
 | Ollama misconfiguration or impersonation | High | Loopback only, local-only configuration, diagnostics, network test |
+| Profile data sent to a cloud provider | Medium | Opt-in per action, visible marking, no fallback, keys and origins revocable |
+| Cloud cost per job | Medium | Prompt caching, cleaned page text, low effort, local pre-filtering |
 | Incomplete profile lowers match and CV quality | Medium | Quick add from gaps and flagged claims, coverage shown instead of a misleading score |
 | Site terms forbid automated tools | Medium | Terms check before listing a site; user-initiated, per-field approval only |
 | pdfmake incompatible with MV3 CSP or font licensing | Medium | pdf-lib + fontkit fallback |
