@@ -11,15 +11,23 @@ export function usePageAccess(): PageAccess {
 
   useEffect(() => {
     let disposed = false;
+    let probedTabId: number | undefined;
 
     const refresh = async () => {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      probedTabId = tab?.id;
       const granted = tab?.id !== undefined && (await probePageAccess(executeScript, tab.id));
       if (!disposed) setAccess(granted ? 'granted' : 'denied');
     };
 
-    const onActivated = () => void refresh();
-    const onUpdated = (_tabId: number, changeInfo: { status?: string }) => {
+    // A previous answer must not outlive its page: the Side Panel reads the page as soon as
+    // access is granted, so a stale `granted` would read a page it has no access to.
+    const onActivated = () => {
+      setAccess('checking');
+      void refresh();
+    };
+    const onUpdated = (tabId: number, changeInfo: { status?: string }) => {
+      if (changeInfo.status === 'loading' && tabId === probedTabId) setAccess('checking');
       if (changeInfo.status === 'complete') void refresh();
     };
     // Fires after Chrome grants activeTab for the clicked tab.

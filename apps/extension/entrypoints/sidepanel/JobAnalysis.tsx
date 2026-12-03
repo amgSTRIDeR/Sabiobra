@@ -50,7 +50,7 @@ export function JobAnalysis({ page, model }: { page: ActivePage; model: string |
     <section aria-label="Job analysis">
       {analyzing ? (
         <>
-          <p role="status">Analyzing with {model ?? 'the model'}… this can take a few minutes on a CPU.</p>
+          <p role="status">Analyzing with {model ?? 'the model'}… this can take a few minutes.</p>
           <button type="button" onClick={() => controllerRef.current?.abort()}>
             Cancel
           </button>

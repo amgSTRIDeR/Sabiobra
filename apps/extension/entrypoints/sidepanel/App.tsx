@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { JobAnalysis } from './JobAnalysis';
 import { PageReadError, readActivePage, type ActivePage } from './read-page';
 import { RuntimeStatus } from './RuntimeStatus';
@@ -26,7 +26,7 @@ export function App() {
   const dropPage = useCallback(() => setState({ status: 'idle' }), []);
   usePageChange(state.status === 'done' ? state.page.target : null, dropPage);
 
-  const readPage = async () => {
+  const readPage = useCallback(async () => {
     setState({ status: 'reading' });
     try {
       setState({ status: 'done', page: await readActivePage() });
@@ -36,20 +36,25 @@ export function App() {
       console.error(error);
       setState({ status: 'error', message: error.message });
     }
-  };
+  }, []);
+
+  // Reading stays local to the panel; the model runs only on an explicit "Analyze job".
+  useEffect(() => {
+    if (access === 'granted' && state.status === 'idle') void readPage();
+  }, [access, state.status, readPage]);
 
   return (
     <main>
       <h1>Sabiobra</h1>
       <RuntimeStatus onModelReady={setModel} />
       <p role="status">{ACCESS_TEXT[access]}</p>
-      <button
-        type="button"
-        onClick={readPage}
-        disabled={access !== 'granted' || state.status === 'reading'}
-      >
-        {state.status === 'reading' ? 'Reading…' : 'Read page'}
-      </button>
+      {state.status === 'reading' && <p role="status">Reading the page…</p>}
+      {(state.status === 'done' || state.status === 'error') && (
+        // For pages that change their content without navigating, such as single-page apps.
+        <button type="button" onClick={() => void readPage()} disabled={access !== 'granted'}>
+          Re-read page
+        </button>
+      )}
 
       {state.status === 'error' && <p role="alert">{state.message}</p>}
 
@@ -62,16 +67,19 @@ export function App() {
             Language: {state.page.capture.language ?? 'not declared'} · Blocks: {state.page.capture.blocks.length}
             {state.page.capture.truncated && ' · Truncated to fit the limit'}
           </p>
-          <ol>
-            {state.page.capture.blocks.map((block) => (
-              <li key={block.id}>
-                <small>
-                  {block.id} · {block.kind}
-                </small>{' '}
-                {block.text}
-              </li>
-            ))}
-          </ol>
+          <details>
+            <summary>Captured text</summary>
+            <ol>
+              {state.page.capture.blocks.map((block) => (
+                <li key={block.id}>
+                  <small>
+                    {block.id} · {block.kind}
+                  </small>{' '}
+                  {block.text}
+                </li>
+              ))}
+            </ol>
+          </details>
         </section>
       )}
     </main>
