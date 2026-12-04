@@ -40,8 +40,10 @@ export interface FitInput {
 export interface FitReport {
   extraction: JobExtraction;
   facts: CandidateFact[];
-  /** Null without About me: there is nothing to match against. */
+  /** Null without About me, or when matching was skipped. */
   matches: RequirementMatch[] | null;
+  /** Matching was skipped because a dealbreaker is not met. */
+  matchSkipped: boolean;
   score: FitScore | null;
   criteria: UserContext['criteria'];
   criteriaResults: CriterionResult[];
@@ -61,7 +63,10 @@ export function fitKey(input: FitInput): string {
   ]);
 }
 
-/** Extraction → matching → criteria check, each stage taken from its cache when already done. */
+/**
+ * Extraction → criteria check → matching, each stage taken from its cache when already done.
+ * Matching, the longest answer, is skipped when a dealbreaker rules the job out.
+ */
 export async function checkFit(
   generateFor: (choice: ModelChoice) => Generate,
   stages: FitStages,
@@ -76,8 +81,8 @@ export async function checkFit(
   const options = { runInstruction: input.runInstruction };
   const facts = aboutMeFacts(context.aboutMe);
   const steps = [{ name: 'reading the job', model: extract }];
-  if (facts.length > 0) steps.push({ name: 'matching your About me', model: match });
   if (context.criteria.length > 0) steps.push({ name: 'checking your criteria', model: criteria });
+  if (facts.length > 0) steps.push({ name: 'matching your About me', model: match });
   let step = 0;
   const report = (index: number, detail: string) => {
     const current = steps[index];
@@ -96,14 +101,6 @@ export async function checkFit(
     extractJob(generateFor(extract), capture, extract.model, signal),
   );
 
-  let matches: RequirementMatch[] | null = null;
-  if (facts.length > 0) {
-    next();
-    ({ value: matches } = await stages.matches.getOrCompute(matchKey(extraction, facts, modelChoiceKey(match), options), () =>
-      matchRequirements(generateFor(match), extraction, facts, match.model, signal, options),
-    ));
-  }
-
   let criteriaResults: CriterionResult[] = [];
   if (context.criteria.length > 0) {
     // Reported per criterion below.
@@ -116,14 +113,25 @@ export async function checkFit(
         ),
     ));
   }
+  const verdict = criteriaVerdict(context.criteria, criteriaResults);
+
+  const matchSkipped = facts.length > 0 && verdict?.verdict === 'not_a_fit';
+  let matches: RequirementMatch[] | null = null;
+  if (facts.length > 0 && !matchSkipped) {
+    next();
+    ({ value: matches } = await stages.matches.getOrCompute(matchKey(extraction, facts, modelChoiceKey(match), options), () =>
+      matchRequirements(generateFor(match), extraction, facts, match.model, signal, options),
+    ));
+  }
 
   return {
     extraction,
     facts,
     matches,
+    matchSkipped,
     score: matches === null ? null : fitScore(extraction.requirements, matches),
     criteria: context.criteria,
     criteriaResults,
-    verdict: criteriaVerdict(context.criteria, criteriaResults),
+    verdict,
   };
 }

@@ -68,6 +68,16 @@ describe('criteriaVerdict', () => {
     ).toEqual({ verdict: 'not_a_fit', reasons: ['c2'] });
   });
 
+  it('names only the failed dealbreaker when the others were not checked', () => {
+    expect(
+      verdictOf([
+        ['dealbreaker', 'not_met'],
+        ['dealbreaker', 'not_checked'],
+        ['important', 'not_checked'],
+      ]),
+    ).toEqual({ verdict: 'not_a_fit', reasons: ['c1'] });
+  });
+
   it('is "check before applying" when no dealbreaker fails but some are unclear', () => {
     expect(
       verdictOf([

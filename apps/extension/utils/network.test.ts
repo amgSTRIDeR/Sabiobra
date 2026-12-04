@@ -41,7 +41,8 @@ const ANSWERS = {
     requirements: [{ text: '5+ years of TypeScript', importance: 'required', category: 'experience', sourceBlockIds: ['b3'] }],
   },
   matches: { matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }] },
-  criterion: { status: 'not_met', sources: ['e1'], quote: 'US only', reason: 'US only.' },
+  // Met, so that no step is skipped.
+  criterion: { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not stated.' },
 };
 
 const providerSettings = {
@@ -133,6 +134,6 @@ describe('network locality', () => {
   it('sends each step only to the provider chosen for it', async () => {
     const hosts = await hostsOfRun({ extract: local, match: claude, criteria: compat });
 
-    expect(hosts).toEqual(['127.0.0.1:11434', 'api.anthropic.com', 'openrouter.ai']);
+    expect(hosts).toEqual(['127.0.0.1:11434', 'openrouter.ai', 'api.anthropic.com']);
   });
 });

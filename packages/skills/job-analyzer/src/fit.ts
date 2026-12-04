@@ -11,7 +11,8 @@ export interface RequirementMatch {
   factIds: string[];
 }
 
-export type CriterionStatus = 'met' | 'not_met' | 'unclear';
+/** `not_checked`: left out after a dealbreaker was not met; the model never gives it. */
+export type CriterionStatus = 'met' | 'not_met' | 'unclear' | 'not_checked';
 
 /** How the job meets one of the user's criteria (by its ID `c1`, `c2`, … in the user's order). */
 export interface CriterionResult {

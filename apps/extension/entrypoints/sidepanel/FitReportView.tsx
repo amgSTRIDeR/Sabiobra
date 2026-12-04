@@ -20,6 +20,7 @@ const CRITERION_STATUS_TEXT: Record<CriterionStatus, string> = {
   met: 'met',
   not_met: 'not met',
   unclear: 'unclear',
+  not_checked: 'not checked',
 };
 
 // Groups in the order the user acts on them: gaps first.
@@ -142,7 +143,11 @@ function SkillsMatch({ report }: { report: FitReport }) {
     return (
       <>
         <h3>Skills match</h3>
-        <p>Fill in About me above to match the requirements.</p>
+        <p>
+          {report.matchSkipped
+            ? 'Not matched: a dealbreaker is not met.'
+            : 'Fill in About me above to match the requirements.'}
+        </p>
       </>
     );
   }

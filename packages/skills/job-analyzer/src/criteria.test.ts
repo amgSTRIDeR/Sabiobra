@@ -166,23 +166,81 @@ describe('parseCriterion', () => {
 });
 
 describe('checkCriteria', () => {
+  const metByAbsence = { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not mentioned.' };
+
   it('asks about one criterion at a time, in order, and reports each', async () => {
     const generate = vi
       .fn()
-      .mockResolvedValueOnce(result(notMet))
-      .mockResolvedValueOnce(result({ status: 'met', sources: ['eligibility'], quote: '', reason: 'Not mentioned.' }));
+      .mockResolvedValueOnce(result(metByAbsence))
+      .mockResolvedValueOnce(result(notMet));
     const signal = new AbortController().signal;
     const onCriterion = vi.fn();
 
     const results = await checkCriteria(generate, extraction, criteria, facts, 'qwen3:8b', signal, {}, onCriterion);
 
     expect(results.map((item) => [item.id, item.status])).toEqual([
-      ['c1', 'not_met'],
-      ['c2', 'met'],
+      ['c1', 'met'],
+      ['c2', 'not_met'],
     ]);
     expect(generate).toHaveBeenNthCalledWith(1, buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b'), signal);
     expect(generate).toHaveBeenNthCalledWith(2, buildCriterionRequest(extraction, criteria[1]!, facts, 'qwen3:8b'), signal);
-    expect(onCriterion.mock.calls).toEqual([[1, 2], [2, 2]]);
+    expect(onCriterion.mock.calls).toEqual([[1, 2, 'c1'], [2, 2, 'c2']]);
+  });
+
+  const mixed: UserContext['criteria'] = [
+    { text: 'Salary of at least USD 60,000 per year', importance: 'important' },
+    { text: 'Remote work must be permitted from Uruguay', importance: 'dealbreaker' },
+    { text: 'No US citizenship required', importance: 'dealbreaker' },
+  ];
+
+  it('checks dealbreakers first and returns the results in the order of the criteria', async () => {
+    const generate = vi.fn().mockResolvedValue(result(metByAbsence));
+    const signal = new AbortController().signal;
+
+    const results = await checkCriteria(generate, extraction, mixed, facts, 'qwen3:8b', signal);
+
+    expect(generate.mock.calls.map(([request]) => request)).toEqual(
+      [mixed[1]!, mixed[2]!, mixed[0]!].map((criterion) => buildCriterionRequest(extraction, criterion, facts, 'qwen3:8b')),
+    );
+    expect(results.map((item) => item.id)).toEqual(['c1', 'c2', 'c3']);
+  });
+
+  it('stops at the first dealbreaker that is not met and leaves the rest not checked', async () => {
+    const generate = vi.fn().mockResolvedValue(result(notMet));
+    const onCriterion = vi.fn();
+
+    const results = await checkCriteria(generate, extraction, mixed, facts, 'qwen3:8b', new AbortController().signal, {}, onCriterion);
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(onCriterion.mock.calls).toEqual([[1, 3, 'c2']]);
+    expect(results).toEqual([
+      { id: 'c1', status: 'not_checked', sources: [], quote: '', reason: '' },
+      { id: 'c2', status: 'not_met', sources: ['e1'], quote: 'hire only in the US', reason: 'US only.' },
+      { id: 'c3', status: 'not_checked', sources: [], quote: '', reason: '' },
+    ]);
+  });
+
+  it('checks every criterion when asked to, as an eval needs', async () => {
+    const generate = vi.fn().mockResolvedValue(result(notMet));
+    const onCriterion = vi.fn();
+
+    const results = await checkCriteria(
+      generate,
+      extraction,
+      mixed,
+      facts,
+      'qwen3:8b',
+      new AbortController().signal,
+      { checkAll: true },
+      onCriterion,
+    );
+
+    expect(results.map((item) => item.status)).toEqual(['not_met', 'not_met', 'not_met']);
+    expect(onCriterion.mock.calls).toEqual([
+      [1, 3, 'c2'],
+      [2, 3, 'c3'],
+      [3, 3, 'c1'],
+    ]);
   });
 
   it('asks nothing of the model without criteria', async () => {

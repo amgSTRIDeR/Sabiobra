@@ -84,12 +84,12 @@ describe(`fit with ${MODEL_TEXT}`, () => {
     const matches = await matchRequirements(usage.generate, fixture.extraction, facts, CHOICE.model, signal);
     const criteriaStarted = performance.now();
     // The last answer per criterion, to tell the model's judgement from a rejected citation.
-    const answers: GenerateResult[] = [];
-    let current = 0;
+    const answers = new Map<string, GenerateResult>();
+    let current = '';
     const results = await checkCriteria(
       async (request, abort) => {
         const result = await usage.generate(request, abort);
-        answers[current - 1] = result;
+        answers.set(current, result);
         return result;
       },
       fixture.extraction,
@@ -97,13 +97,14 @@ describe(`fit with ${MODEL_TEXT}`, () => {
       facts,
       CHOICE.model,
       signal,
-      {},
-      (index) => {
-        current = index;
+      // Every criterion has a label, so none is left unchecked.
+      { checkAll: true },
+      (_step, _total, id) => {
+        current = id;
       },
     );
     const rejected = fixture.criteria.flatMap(({ text }, index) => {
-      const answer = answers[index];
+      const answer = answers.get(`c${index + 1}`);
       const check = answer === undefined ? null : criterionAnswerCheck(answer, fixture.extraction);
       return check?.problem ? [{ text, said: check.said, problem: check.problem, kinds: [...check.unknownSources, ...check.quoteShapes] }] : [];
     });

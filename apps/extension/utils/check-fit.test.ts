@@ -39,19 +39,21 @@ const context: UserContext = {
   defaultRunInstruction: '',
 };
 
-const ANSWERS: Record<string, unknown> = {
-  extract: extraction,
-  matches: { matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }] },
-  criterion: { status: 'not_met', sources: ['e1'], quote: 'US only', reason: 'US only.' },
-};
+const met = { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not stated.' };
+const notMet = { status: 'not_met', sources: ['e1'], quote: 'US only', reason: 'US only.' };
 
-/** Answers each stage by the shape of the schema it asks for. */
-function fakeOllama() {
+/** Answers each stage by the shape of the schema it asks for; every criterion gets `criterion`. */
+function fakeOllama(criterion: unknown = met) {
+  const answers: Record<string, unknown> = {
+    extract: extraction,
+    matches: { matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }] },
+    criterion,
+  };
   return vi.fn(async (request: GenerateRequest): Promise<GenerateResult> => {
     const fields = Object.keys((request.responseSchema as { properties: object }).properties);
     const stage = fields.includes('matches') ? 'matches' : fields.includes('quote') ? 'criterion' : 'extract';
     return {
-      content: JSON.stringify(ANSWERS[stage]),
+      content: JSON.stringify(answers[stage]),
       finishReason: 'stop',
       usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
     };
@@ -67,7 +69,7 @@ const models = { 'job-analyzer.extract': local, 'job-analyzer.match': local, 'jo
 const input = { capture, models, context, runInstruction: 'Answer in Russian.' };
 
 describe('checkFit', () => {
-  it('runs extraction, matching and the criteria check, reporting each step', async () => {
+  it('runs extraction, the criteria check and matching, reporting each step', async () => {
     const generate = fakeOllama();
     const progress: string[] = [];
 
@@ -75,21 +77,42 @@ describe('checkFit', () => {
 
     expect(progress).toEqual([
       'Step 1/3: reading the job',
-      'Step 2/3: matching your About me',
-      'Step 3/3: checking your criteria (1/2)',
-      'Step 3/3: checking your criteria (2/2)',
+      'Step 2/3: checking your criteria (1/2)',
+      'Step 2/3: checking your criteria (2/2)',
+      'Step 3/3: matching your About me',
     ]);
     expect(report).toMatchObject({
       extraction,
       matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }],
+      matchSkipped: false,
       score: { score: 50, coverage: 1 },
       criteriaResults: [
-        { id: 'c1', status: 'not_met', quote: 'US only' },
-        { id: 'c2', status: 'not_met' },
+        { id: 'c1', status: 'met' },
+        { id: 'c2', status: 'met' },
       ],
-      verdict: { verdict: 'not_a_fit', reasons: ['c1', 'c2'] },
+      verdict: { verdict: 'fits', reasons: [] },
     });
     expect(generate).toHaveBeenCalledTimes(4);
+  });
+
+  it('skips matching when a dealbreaker is not met', async () => {
+    const generate = fakeOllama(notMet);
+    const progress: string[] = [];
+
+    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+
+    expect(progress).toEqual(['Step 1/3: reading the job', 'Step 2/3: checking your criteria (1/2)']);
+    expect(report).toMatchObject({
+      matches: null,
+      matchSkipped: true,
+      score: null,
+      criteriaResults: [
+        { id: 'c1', status: 'not_met', quote: 'US only' },
+        { id: 'c2', status: 'not_checked' },
+      ],
+      verdict: { verdict: 'not_a_fit', reasons: ['c1'] },
+    });
+    expect(generate).toHaveBeenCalledTimes(2);
   });
 
   it('names the model of each step in the progress when asked to', async () => {
@@ -107,9 +130,9 @@ describe('checkFit', () => {
 
     expect(progress).toEqual([
       'Step 1/3: reading the job · on qwen3:8b',
-      'Step 2/3: matching your About me · on claude-sonnet-5-5',
-      'Step 3/3: checking your criteria (1/2) · on qwen3:8b',
-      'Step 3/3: checking your criteria (2/2) · on qwen3:8b',
+      'Step 2/3: checking your criteria (1/2) · on qwen3:8b',
+      'Step 2/3: checking your criteria (2/2) · on qwen3:8b',
+      'Step 3/3: matching your About me · on claude-sonnet-5-5',
     ]);
   });
 
@@ -137,12 +160,12 @@ describe('checkFit', () => {
       () => {},
     );
 
-    expect(generateFor.mock.calls.map(([choice]) => choice)).toEqual([local, cloud, local]);
+    expect(generateFor.mock.calls.map(([choice]) => choice)).toEqual([local, local, cloud]);
     expect(generate.mock.calls.map(([request]) => request.model)).toEqual([
       'qwen3:8b',
+      'qwen3:8b',
+      'qwen3:8b',
       'claude-sonnet-5-5',
-      'qwen3:8b',
-      'qwen3:8b',
     ]);
   });
 
@@ -173,7 +196,7 @@ describe('checkFit', () => {
       'Step 2/2: checking your criteria (1/2)',
       'Step 2/2: checking your criteria (2/2)',
     ]);
-    expect(report).toMatchObject({ matches: null, score: null });
+    expect(report).toMatchObject({ matches: null, matchSkipped: false, score: null });
   });
 
   it('skips the criteria check without criteria', async () => {

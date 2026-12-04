@@ -361,6 +361,8 @@ Everything in the profile is authored by the user and therefore confirmed. The m
 
 **Criteria verdict** is deterministic and separate from the score: any `dealbreaker` that is `not_met` gives "not a fit" with the reason and source; otherwise any `dealbreaker` that is `unclear` gives "check before applying"; otherwise "fits your criteria". `important` and `nice_to_have` results are listed but do not change the verdict. A citation that does not exist in the captured job makes the result `unclear`; the same item written as a path or in another case (`facts.workMode`, `work_mode`) counts as that item, and cited About me facts are left out, since only job items back a quote. A quote found in a job item the model did not cite still counts, and that item is added to the sources. Without preferences no verdict is shown.
 
+**Order and early exit.** The criteria check runs before matching. Dealbreakers are checked first; at the first one that is `not_met` the check stops and the remaining criteria are `not_checked` (shown in the details, left out of the summary), and matching is skipped, since the verdict is "not a fit" whatever they say. LLM evals check every criterion.
+
 ### 10.2. Smart Autofill (`autofill`)
 
 **Goal:** propose and safely fill an application form on any site from approved profile data.

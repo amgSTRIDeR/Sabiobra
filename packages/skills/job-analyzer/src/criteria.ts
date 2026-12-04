@@ -194,6 +194,16 @@ export function parseCriterion(result: GenerateResult, extraction: JobExtraction
   };
 }
 
+export interface CriteriaOptions extends FitOptions {
+  /** Check every criterion even after a dealbreaker is not met, as an eval needs. */
+  checkAll?: boolean;
+}
+
+/**
+ * Checks dealbreakers first and stops at the first one that is not met: the verdict is then
+ * "not a fit" whatever the rest say, so they are left `not_checked` and cost no model call.
+ * Results follow the order of the criteria; `onCriterion` names the criterion being checked.
+ */
 export async function checkCriteria(
   generate: Generate,
   extraction: JobExtraction,
@@ -201,17 +211,32 @@ export async function checkCriteria(
   facts: CandidateFact[],
   model: string,
   signal: AbortSignal,
-  options: FitOptions = {},
-  onCriterion: (current: number, total: number) => void = () => {},
+  options: CriteriaOptions = {},
+  onCriterion: (current: number, total: number, id: string) => void = () => {},
 ): Promise<CriterionResult[]> {
-  const results: CriterionResult[] = [];
-  for (const [index, criterion] of criteria.entries()) {
-    onCriterion(index + 1, criteria.length);
+  const results: CriterionResult[] = criteria.map((_, index) => ({
+    id: `c${index + 1}`,
+    status: 'not_checked',
+    sources: [],
+    quote: '',
+    reason: '',
+  }));
+  const indexes = criteria.map((_, index) => index);
+  const order = [
+    ...indexes.filter((index) => criteria[index]?.importance === 'dealbreaker'),
+    ...indexes.filter((index) => criteria[index]?.importance !== 'dealbreaker'),
+  ];
+  for (const [step, index] of order.entries()) {
+    const criterion = criteria[index] as Criteria[number];
+    const id = `c${index + 1}`;
+    onCriterion(step + 1, criteria.length, id);
     const call = {
       request: buildCriterionRequest(extraction, criterion, facts, model, options),
-      parse: (result: GenerateResult) => parseCriterion(result, extraction, `c${index + 1}`),
+      parse: (result: GenerateResult) => parseCriterion(result, extraction, id),
     };
-    results.push(await generateStructured(generate, call, signal));
+    const result = await generateStructured(generate, call, signal);
+    results[index] = result;
+    if (!options.checkAll && criterion.importance === 'dealbreaker' && result.status === 'not_met') break;
   }
   return results;
 }

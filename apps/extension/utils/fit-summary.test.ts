@@ -56,6 +56,7 @@ const report: FitReport = {
     { id: 'c6', status: 'met', sources: ['r9'], quote: '', reason: '' },
   ],
   verdict: { verdict: 'not_a_fit', reasons: ['c3'] },
+  matchSkipped: false,
 };
 
 describe('fitSummary', () => {
@@ -85,6 +86,12 @@ describe('fitSummary', () => {
 
   it('lists met criteria by their text', () => {
     expect(summary.met).toEqual(['Remote from Uruguay', 'English only']);
+  });
+
+  it('leaves criteria that were not checked out of every list', () => {
+    const notChecked = report.criteriaResults.map((result) => ({ ...result, status: 'not_checked' as const }));
+
+    expect(fitSummary({ ...report, criteriaResults: notChecked })).toMatchObject({ notMet: [], unclear: [], met: [] });
   });
 
   it('has no missing skills without a match', () => {
