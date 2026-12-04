@@ -1,6 +1,6 @@
 import { joinContinued } from '@sabiobra/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { SchemaInvalidError, type GenerateResult, type UserContext } from '@sabiobra/contracts';
+import { OutputTruncatedError, SchemaInvalidError, type GenerateResult, type UserContext } from '@sabiobra/contracts';
 import {
   buildCriterionRequest,
   checkCriteria,
@@ -156,12 +156,15 @@ describe('parseCriterion', () => {
   });
 
   it.each([
-    ['a cut-off answer', result(notMet, 'length')],
     ['text that is not JSON', result('nope')],
     ['an unknown status', result({ ...notMet, status: 'maybe' })],
     ['a missing field', result({ status: 'met', sources: [], reason: '' })],
   ])('rejects %s with SCHEMA_INVALID', (_case, invalid) => {
     expect(() => parseCriterion(invalid, extraction, 'c1')).toThrow(SchemaInvalidError);
+  });
+
+  it('reports a cut-off answer as OUTPUT_TRUNCATED, not as an invalid one', () => {
+    expect(() => parseCriterion(result(notMet, 'length'), extraction, 'c1')).toThrow(OutputTruncatedError);
   });
 });
 

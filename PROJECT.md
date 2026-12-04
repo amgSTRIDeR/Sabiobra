@@ -302,7 +302,7 @@ Decided in ADR 0002.
 - **Consent:** cloud is off by default. Choosing a cloud model for an action is consent to send that action's prompt data (page blocks, About me, criteria, run instruction) to that provider. The Side Panel marks every cloud action with the provider host. A failed call is never retried on another provider.
 - **Access:** the exact provider origin is requested through `optional_host_permissions` when the provider is configured, listed in Options and revocable.
 - **Keys:** stored per provider in `chrome.storage.local`, never logged or exported, removed by full deletion.
-- **Requests:** JSON Schema structured output, an output limit per action and an optional `effort`. Anthropic requests carry no sampling parameters. Timeouts and cancellation follow §8.1.
+- **Requests:** JSON Schema structured output, an output limit per action and an optional `effort`. The output limit is sized for the answer; Claude thinking and OpenAI reasoning count against it, so cloud providers add a fixed allowance for reasoning (8192 tokens), billed only when used. Anthropic requests carry no sampling parameters. Timeouts and cancellation follow §8.1.
 - **Cost:** prompt caching, cleaned page text, low effort and local pre-filtering reduce tokens per job (`docs/implementation-plan.md`, "Cloud inference").
 
 ## 9. User profile
@@ -482,7 +482,7 @@ For every action plan the Policy Engine checks the Skill permission, schema, sco
 
 **First run:** check the Ollama connection → choose a local model → test generation → create the profile (or import a profile JSON). Without a profile, job extraction works without matching.
 
-**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`, `PROVIDER_REFUSED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
+**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `OUTPUT_TRUNCATED`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`, `PROVIDER_REFUSED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
 
 ## 14. Development
 

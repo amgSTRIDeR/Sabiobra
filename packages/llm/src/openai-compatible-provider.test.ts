@@ -51,7 +51,8 @@ describe('OpenAICompatibleProvider.generate', () => {
     expect(JSON.parse(init?.body ?? '')).toEqual({
       model: 'gpt-5-mini',
       messages: request.messages,
-      max_completion_tokens: 512,
+      // The answer limit plus room for reasoning, which counts against max_completion_tokens.
+      max_completion_tokens: 512 + 8192,
       response_format: { type: 'json_schema', json_schema: { name: 'answer', schema } },
     });
   });

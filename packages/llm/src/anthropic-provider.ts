@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { ErrorCode, GenerateRequest, GenerateResult, LLMProvider } from '@sabiobra/contracts';
 import { LlmError } from './ollama-provider';
+import { REASONING_ALLOWANCE_TOKENS } from './reasoning-allowance';
 
 /** The only Claude API origin; requested as an exact host permission (ADR 0002). */
 export const ANTHROPIC_ORIGIN = 'https://api.anthropic.com';
@@ -52,7 +53,7 @@ export class AnthropicProvider implements Pick<LLMProvider, 'id' | 'generate'> {
       const response = await this.client.messages.create(
         {
           model: request.model,
-          max_tokens: request.maxOutputTokens,
+          max_tokens: request.maxOutputTokens + REASONING_ALLOWANCE_TOKENS,
           ...(system === '' ? {} : { system }),
           messages,
           ...(Object.keys(outputConfig).length === 0 ? {} : { output_config: outputConfig }),

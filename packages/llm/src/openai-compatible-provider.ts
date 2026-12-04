@@ -1,6 +1,7 @@
 import { joinContinued, type ErrorCode, type GenerateRequest, type GenerateResult, type LLMProvider } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { LlmError, type FetchFn } from './ollama-provider';
+import { REASONING_ALLOWANCE_TOKENS } from './reasoning-allowance';
 
 // Same overall limit as local generation (PROJECT.md §8.1).
 const GENERATE_TIMEOUT_MS = 300_000;
@@ -39,7 +40,7 @@ export class OpenAICompatibleProvider implements Pick<LLMProvider, 'id' | 'gener
     const body = {
       model: request.model,
       messages: joinContinued(request.messages),
-      max_completion_tokens: request.maxOutputTokens,
+      max_completion_tokens: request.maxOutputTokens + REASONING_ALLOWANCE_TOKENS,
       ...(request.effort === undefined ? {} : { reasoning_effort: request.effort }),
       ...(request.responseSchema === undefined
         ? {}

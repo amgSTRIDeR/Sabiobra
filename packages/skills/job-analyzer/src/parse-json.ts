@@ -1,10 +1,10 @@
-import { SchemaInvalidError, type GenerateResult } from '@sabiobra/contracts';
+import { OutputTruncatedError, SchemaInvalidError, type GenerateResult } from '@sabiobra/contracts';
 import type { z } from '@sabiobra/contracts/zod';
 
-/** Parses a structured model answer; a cut-off answer is not repairable, as the limit would cut it again. */
+/** Parses a structured model answer; a cut-off answer is not repaired, as the limit would cut it again. */
 export function parseJson<T>(result: GenerateResult, schema: z.ZodType<T>): T {
   if (result.finishReason === 'length') {
-    throw new SchemaInvalidError('The model answer was cut off by the output limit', { repairable: false });
+    throw new OutputTruncatedError('The model answer was cut off by the output limit');
   }
   let json: unknown;
   try {

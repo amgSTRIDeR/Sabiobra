@@ -1,6 +1,6 @@
 import { joinContinued } from '@sabiobra/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { SchemaInvalidError, type GenerateResult, type PageCapture } from '@sabiobra/contracts';
+import { OutputTruncatedError, SchemaInvalidError, type GenerateResult, type PageCapture } from '@sabiobra/contracts';
 import {
   buildExtractionRequest,
   EXTRACT_PROMPT_VERSION,
@@ -161,7 +161,6 @@ describe('parseExtraction', () => {
   const condition = extraction.eligibility[0];
 
   it.each([
-    ['an answer cut off by the output limit', result(extraction, 'length')],
     ['text that is not JSON', result('Sure! Here is the JSON:')],
     ['a missing field', result({ ...extraction, company: undefined })],
     ['an extra field', result({ ...extraction, benefits: '30 days' })],
@@ -181,10 +180,8 @@ describe('parseExtraction', () => {
     expect(() => parseExtraction(invalid, capture)).toThrow(SchemaInvalidError);
   });
 
-  it('marks a cut-off answer as not repairable: the output limit would cut it again', () => {
-    expect(() => parseExtraction(result(extraction, 'length'), capture)).toThrow(
-      expect.objectContaining({ repairable: false }),
-    );
+  it('reports a cut-off answer as OUTPUT_TRUNCATED, not as an invalid one: asking again would cut it again', () => {
+    expect(() => parseExtraction(result(extraction, 'length'), capture)).toThrow(OutputTruncatedError);
   });
 });
 

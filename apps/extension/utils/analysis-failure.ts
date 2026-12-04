@@ -1,4 +1,4 @@
-import { SchemaInvalidError, type ErrorCode, type ProviderId } from '@sabiobra/contracts';
+import { OutputTruncatedError, SchemaInvalidError, type ErrorCode, type ProviderId } from '@sabiobra/contracts';
 import { LlmError } from '@sabiobra/llm';
 
 /** `diagnostic` holds only the error code, HTTP status and provider, so it is safe for the local console. */
@@ -15,6 +15,7 @@ const LOCAL_MESSAGES: Partial<Record<ErrorCode, string>> = {
   MODEL_NOT_FOUND: 'The chosen model is no longer installed in Ollama. Choose another model, or install it again.',
   MODEL_TIMEOUT: 'The model did not finish within 5 minutes. Try a smaller model or a shorter page.',
   SCHEMA_INVALID: 'The model returned an invalid result. Try again, or choose another model.',
+  OUTPUT_TRUNCATED: 'The model answer was cut off by the output limit. Try again, or choose another model.',
 };
 
 function cloudMessages(name: string): Partial<Record<ErrorCode, string>> {
@@ -23,6 +24,7 @@ function cloudMessages(name: string): Partial<Record<ErrorCode, string>> {
     MODEL_NOT_FOUND: `${name} does not know this model. Check the model name in Models.`,
     MODEL_TIMEOUT: `${name} did not answer within 5 minutes. Try again, or choose another model.`,
     SCHEMA_INVALID: LOCAL_MESSAGES.SCHEMA_INVALID,
+    OUTPUT_TRUNCATED: LOCAL_MESSAGES.OUTPUT_TRUNCATED,
     PROVIDER_AUTH_FAILED: `${name} rejected the API key, or no key is set. Check the key in Models.`,
     PROVIDER_RATE_LIMITED: `${name} reports a rate or spending limit. Wait a little, or check your plan.`,
     PROVIDER_REFUSED: `The model declined this request. Try another model for this step.`,
@@ -35,7 +37,7 @@ export function originRejectedMessage(extensionId: string): string {
 }
 
 export function analysisFailure(error: unknown, extensionId: string): AnalysisFailure {
-  if (error instanceof LlmError || error instanceof SchemaInvalidError) {
+  if (error instanceof LlmError || error instanceof SchemaInvalidError || error instanceof OutputTruncatedError) {
     if (error.code === 'CANCELLED') return { kind: 'cancelled' };
     const httpStatus = error instanceof LlmError ? error.httpStatus : null;
     const provider: ProviderId = error instanceof LlmError ? error.provider : 'ollama';
