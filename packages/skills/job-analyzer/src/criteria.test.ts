@@ -127,9 +127,8 @@ describe('parseCriterion', () => {
   });
 
   // The model may cite a real item but describe it wrongly; only the job's own words count.
-  it('makes a result unclear when its quote is not in the cited items', () => {
+  it('makes a result unclear when its quote is in no job item', () => {
     expect(parse({ ...notMet, quote: 'export control rules apply' })).toMatchObject({ status: 'unclear' });
-    expect(parse({ ...notMet, sources: ['r1'] })).toMatchObject({ status: 'unclear' });
   });
 
   it('makes a met or not met result without a quote unclear', () => {
@@ -213,5 +212,62 @@ describe('buildCriterionRequest caching', () => {
 
     expect(stableParts(other, criteria[0]!).slice(0, 2)).toEqual(stableParts(extraction, criteria[0]!).slice(0, 2));
     expect(stableParts(other, criteria[0]!)[2]).not.toEqual(stableParts(extraction, criteria[0]!)[2]);
+  });
+});
+
+describe('parseCriterion source names', () => {
+  // The same job item written another way: the quote is still checked against it.
+  it.each([['facts.location'], ['job.facts.location'], ['Location'], ['eligibility.e1'], ['E1']])(
+    'reads %s as the job item it names',
+    (source) => {
+      const expected = source.toLowerCase().endsWith('e1') ? 'e1' : 'location';
+      expect(parse({ status: 'met', sources: [source], quote: 'US', reason: 'US.' })).toMatchObject({
+        status: 'met',
+        sources: [expected],
+      });
+    },
+  );
+
+  it('reads a snake_case name as the fact it names', () => {
+    expect(parse({ status: 'met', sources: ['work_mode'], quote: 'remote', reason: 'Remote.' })).toMatchObject({
+      status: 'met',
+      sources: ['workMode'],
+    });
+  });
+
+  // The prompt asks the model to use the candidate facts; they are not job items, so they never decide.
+  it('leaves out cited candidate facts without making the result unclear', () => {
+    expect(parse({ ...notMet, sources: ['f1', 'e1'] })).toMatchObject({ status: 'not_met', sources: ['e1'] });
+  });
+
+  it('still makes a result that cites only candidate facts unclear when its quote is in no job item', () => {
+    expect(parse({ ...notMet, sources: ['f1'], quote: 'export control rules apply' })).toMatchObject({
+      status: 'unclear',
+      sources: [],
+    });
+  });
+});
+
+describe('parseCriterion quote in an uncited job item', () => {
+  // The work mode reads "remote", so the model quotes the location's words while citing the work mode.
+  it('adds the item that holds the quote to the sources', () => {
+    expect(
+      parse({ status: 'met', sources: ['workMode'], quote: 'Remote (US only)', reason: 'Remote.' }),
+    ).toMatchObject({ status: 'met', sources: ['workMode', 'location'] });
+  });
+
+  it('finds the item for a quote when only candidate facts are cited', () => {
+    expect(parse({ ...notMet, sources: ['f1'] })).toMatchObject({ status: 'not_met', sources: ['e1'] });
+  });
+
+  it('keeps the sources as cited when a cited item holds the quote', () => {
+    expect(parse({ status: 'met', sources: ['workMode'], quote: 'remote', reason: 'Remote.' })).toMatchObject({
+      status: 'met',
+      sources: ['workMode'],
+    });
+  });
+
+  it('still makes a result with a cited ID that does not exist unclear', () => {
+    expect(parse({ ...notMet, sources: ['e7'] })).toMatchObject({ status: 'unclear' });
   });
 });
