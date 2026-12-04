@@ -1,0 +1,38 @@
+{
+  "description": "Candidate with fewer years than asked and no stated hiring location in the posting: years against a minimum, a listed skill against a skill, a time zone that is not a hiring location, a missing salary.",
+  "posting": "backend-engineer",
+  "extraction": {
+    "title": { "text": "Senior Backend Engineer", "sourceBlockIds": ["b1"] },
+    "company": { "text": "Brightfield Analytics", "sourceBlockIds": ["b2"] },
+    "workMode": { "modes": ["remote"], "sourceBlockIds": ["b2"] },
+    "location": { "text": "Remote (EU time zones)", "sourceBlockIds": ["b2"] },
+    "employmentType": { "text": "Full-time", "sourceBlockIds": ["b2"] },
+    "schedule": null,
+    "salary": null,
+    "eligibility": [],
+    "requirements": [
+      { "text": "5+ years of professional experience building backend services", "importance": "required", "category": "experience", "sourceBlockIds": ["b3"] },
+      { "text": "Strong TypeScript and Node.js skills", "importance": "required", "category": "skill", "sourceBlockIds": ["b4"] },
+      { "text": "Production experience with PostgreSQL", "importance": "required", "category": "experience", "sourceBlockIds": ["b5"] },
+      { "text": "Fluent written and spoken English", "importance": "required", "category": "language", "sourceBlockIds": ["b6"] },
+      { "text": "Experience with Kubernetes", "importance": "preferred", "category": "experience", "sourceBlockIds": ["b7"] },
+      { "text": "Background in time-series forecasting", "importance": "preferred", "category": "experience", "sourceBlockIds": ["b8"] }
+    ]
+  },
+  "aboutMe": "Location: Montevideo, Uruguay.\nLanguages: Spanish (native), English (C1).\nExperience: 4 years building backend services with Node.js and TypeScript.\nDatabases: PostgreSQL in production for 3 years, plus Redis.\nTools: GitHub Actions, Terraform.\nEducation: BSc in Computer Science.",
+  "matches": [
+    { "expected": "partial", "why": "4 years against 5+: fewer years is partial" },
+    { "expected": "matched", "why": "4 years of Node.js and TypeScript" },
+    { "expected": "matched", "why": "PostgreSQL in production for 3 years" },
+    { "expected": ["matched", "partial"], "why": "C1 is fluent for most readers; partial is defensible for spoken fluency" },
+    { "expected": "not_evidenced", "why": "Tools are listed and Kubernetes is not among them" },
+    { "expected": "not_evidenced", "why": "Experience is listed and forecasting is not in it" }
+  ],
+  "criteria": [
+    { "text": "Remote work", "importance": "dealbreaker", "expected": "met", "why": "The work mode is remote" },
+    { "text": "Full-time", "importance": "important", "expected": "met", "why": "Employment type is full-time" },
+    { "text": "Salary of at least USD 60,000 per year", "importance": "important", "expected": "unclear", "why": "The posting states no pay" },
+    { "text": "No security clearance required", "importance": "dealbreaker", "expected": "met", "why": "No eligibility condition or requirement asks for one" },
+    { "text": "I can work from Uruguay", "importance": "dealbreaker", "expected": ["unclear", "not_met"], "why": "The posting does not say where it hires; reading EU time zones as where one must live gives not met" }
+  ]
+}

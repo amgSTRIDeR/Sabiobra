@@ -4,29 +4,9 @@
 // when chosen, a cloud provider (ADR 0002). Cloud runs send the synthetic fixtures only and cost money.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { capturePage, DEFAULT_CAPTURE_LIMITS } from '@sabiobra/browser-tools';
-import { modelChoiceSchema, providerSettingsSchema, type GenerateRequest } from '@sabiobra/contracts';
 import { EXTRACT_PROMPT_VERSION, extractJob } from '@sabiobra/job-analyzer';
-import { AnthropicProvider, generateFor, OllamaProvider, OpenAICompatibleProvider } from '@sabiobra/llm';
+import { CHOICE, ensureProviderReady, MODEL_TEXT, printTokenTotals, Usage } from './eval-provider';
 import { parseExpected, scoreExtraction, type ExtractionScore } from './score-extraction';
-
-// Node types are not part of this workspace; the eval runs only under Node.
-const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
-// Compose passes unset variables as empty strings.
-const setting = (name: string) => (env[name] === '' ? undefined : env[name]);
-
-const CHOICE = modelChoiceSchema.parse({
-  provider: setting('SABIOBRA_EVAL_PROVIDER') ?? 'ollama',
-  model: setting('SABIOBRA_EVAL_MODEL') ?? 'qwen3:8b',
-  ...(setting('SABIOBRA_EVAL_EFFORT') === undefined ? {} : { effort: setting('SABIOBRA_EVAL_EFFORT') }),
-});
-// Keys come from the environment of this run only; they are never printed.
-const SETTINGS = providerSettingsSchema.parse({
-  ...(CHOICE.provider === 'anthropic' && { anthropic: { apiKey: setting('ANTHROPIC_API_KEY') } }),
-  ...(CHOICE.provider === 'openai-compatible' && {
-    openaiCompatible: { baseUrl: setting('SABIOBRA_EVAL_BASE_URL'), apiKey: setting('SABIOBRA_EVAL_API_KEY') },
-  }),
-});
-const MODEL_TEXT = `${CHOICE.provider} · ${CHOICE.model}${CHOICE.effort ? ` · effort ${CHOICE.effort}` : ''}`;
 
 const pages = import.meta.glob<string>('../../../tests/fixtures/job-postings/*.html', {
   query: '?raw',
@@ -46,16 +26,6 @@ const fixtures = Object.entries(pages).map(([path, html]) => {
   return { name, html, expected: parseExpected(JSON.parse(label)) };
 });
 
-const fetchFn = (url: string, init: RequestInit) => fetch(url, init);
-const ollama = new OllamaProvider(fetchFn);
-const generate = generateFor(CHOICE, {
-  ollama,
-  ...(SETTINGS.anthropic && { anthropic: new AnthropicProvider({ apiKey: SETTINGS.anthropic.apiKey }) }),
-  ...(SETTINGS.openaiCompatible && {
-    openaiCompatible: new OpenAICompatibleProvider({ ...SETTINGS.openaiCompatible, fetch: fetchFn }),
-  }),
-});
-
 type Row = ExtractionScore & {
   fixture: string;
   seconds: number;
@@ -72,14 +42,7 @@ function loadPage(html: string): void {
   document.replaceChild(document.adoptNode(parsed.documentElement), document.documentElement);
 }
 
-const sum = (values: (number | null)[]) =>
-  values.some((value) => value === null) ? null : values.reduce<number>((total, value) => total + (value ?? 0), 0);
-
-beforeAll(async () => {
-  if (CHOICE.provider !== 'ollama') return;
-  const health = await ollama.health();
-  if (health.status !== 'available') throw new Error(`Ollama is not ready: ${health.status}`);
-});
+beforeAll(ensureProviderReady);
 
 afterAll(() => {
   // Counts only: no page text or model output leaves the run.
@@ -99,10 +62,7 @@ afterAll(() => {
       seconds: row.seconds.toFixed(1),
     })),
   );
-  const inputTokens = sum(rows.map((row) => row.inputTokens));
-  const outputTokens = sum(rows.map((row) => row.outputTokens));
-  const cachedTokens = sum(rows.map((row) => row.cachedTokens));
-  console.log(`Total tokens: ${inputTokens ?? '?'} in (${cachedTokens ?? 'none reported'} of them from the cache), ${outputTokens ?? '?'} out`);
+  printTokenTotals(rows);
   // Labelled texts of the synthetic fixtures only.
   for (const row of rows) {
     if (row.missed.length > 0) console.log(`${row.fixture} · missed: ${row.missed.join(' | ')}`);
@@ -119,31 +79,14 @@ describe(`extraction with ${MODEL_TEXT}`, () => {
     const capture = capturePage(document, DEFAULT_CAPTURE_LIMITS);
     const started = performance.now();
     // A repair attempt counts too: it is part of what the extraction costs.
-    const usage: { input: (number | null)[]; output: (number | null)[]; cached: (number | null)[] } = {
-      input: [],
-      output: [],
-      cached: [],
-    };
+    const usage = new Usage();
 
-    const extraction = await extractJob(
-      async (request: GenerateRequest, signal: AbortSignal) => {
-        const result = await generate(request, signal);
-        usage.input.push(result.usage.promptTokens);
-        usage.output.push(result.usage.outputTokens);
-        usage.cached.push(result.usage.cacheReadTokens ?? null);
-        return result;
-      },
-      capture,
-      CHOICE.model,
-      new AbortController().signal,
-    );
+    const extraction = await extractJob(usage.generate, capture, CHOICE.model, new AbortController().signal);
 
     rows.push({
       fixture: name,
       seconds: (performance.now() - started) / 1000,
-      inputTokens: sum(usage.input),
-      outputTokens: sum(usage.output),
-      cachedTokens: sum(usage.cached),
+      ...usage.totals(),
       ...scoreExtraction(capture, extraction, expected),
     });
     expect(extraction).toBeDefined();

@@ -1,0 +1,48 @@
+{
+  "description": "Strong candidate outside the hiring countries: a dealbreaker not met by an eligibility condition, a salary above the minimum, a soft skill that facts cannot show, related industry experience, and an unmentioned condition.",
+  "posting": "full-stack-engineer",
+  "extraction": {
+    "title": { "text": "Full-Stack Engineer", "sourceBlockIds": ["b1"] },
+    "company": { "text": "Brightfold", "sourceBlockIds": ["b2"] },
+    "workMode": { "modes": ["remote"], "sourceBlockIds": ["b2"] },
+    "location": { "text": "Remote (United States or Canada)", "sourceBlockIds": ["b2"] },
+    "employmentType": { "text": "Full-time", "sourceBlockIds": ["b2"] },
+    "schedule": { "text": "Core hours are 11:00–15:00 Eastern Time.", "sourceBlockIds": ["b20"] },
+    "salary": { "text": "USD 110,000–135,000 per year", "sourceBlockIds": ["b21"] },
+    "eligibility": [
+      { "kind": "hiring_location", "text": "We hire only in the United States and Canada.", "sourceBlockIds": ["b18"] },
+      { "kind": "work_authorization", "text": "You must be legally authorized to work in your country of residence.", "sourceBlockIds": ["b19"] },
+      { "kind": "visa_sponsorship", "text": "We do not sponsor visas.", "sourceBlockIds": ["b19"] }
+    ],
+    "requirements": [
+      { "text": "3+ years of experience as a software engineer", "importance": "required", "category": "experience", "sourceBlockIds": ["b10"] },
+      { "text": "Experience shipping full-stack features to production", "importance": "required", "category": "experience", "sourceBlockIds": ["b11"] },
+      { "text": "A degree in Computer Science or equivalent practical experience", "importance": "required", "category": "education", "sourceBlockIds": ["b12"] },
+      { "text": "Clear written communication", "importance": "required", "category": "skill", "sourceBlockIds": ["b13"] },
+      { "text": "TypeScript and Node.js", "importance": "required", "category": "skill", "sourceBlockIds": ["b14"] },
+      { "text": "React or a similar frontend framework", "importance": "required", "category": "skill", "sourceBlockIds": ["b15"] },
+      { "text": "PostgreSQL, including schema migrations", "importance": "required", "category": "skill", "sourceBlockIds": ["b16"] },
+      { "text": "Event-driven systems such as Kafka", "importance": "preferred", "category": "skill", "sourceBlockIds": ["b17"] },
+      { "text": "Experience with healthcare software", "importance": "preferred", "category": "experience", "sourceBlockIds": ["b18"] }
+    ]
+  },
+  "aboutMe": "Location: Montevideo, Uruguay. Remote only.\nExperience: 5 years as a software engineer, building full-stack web apps used in production.\nFrontend: React and Next.js.\nBackend: Node.js with TypeScript; some Go.\nDatabases: PostgreSQL and MySQL; I wrote and reviewed schema migrations.\nEducation: self-taught, no degree.\nIndustry: two years at a telemedicine startup.",
+  "matches": [
+    { "expected": "matched", "why": "5 years as a software engineer" },
+    { "expected": "matched", "why": "Full-stack web apps used in production" },
+    { "expected": ["matched", "partial"], "why": "No degree, but 5 years of practical experience; the requirement accepts that" },
+    { "expected": "unknown", "why": "A soft skill that the facts cannot show" },
+    { "expected": "matched", "why": "Node.js with TypeScript" },
+    { "expected": "matched", "why": "React" },
+    { "expected": "matched", "why": "PostgreSQL and schema migrations" },
+    { "expected": "not_evidenced", "why": "No event-driven systems among the stated skills" },
+    { "expected": ["matched", "partial"], "why": "Telemedicine is healthcare software" }
+  ],
+  "criteria": [
+    { "text": "Remote work", "importance": "dealbreaker", "expected": "met", "why": "The work mode is remote" },
+    { "text": "I can work from Uruguay", "importance": "dealbreaker", "expected": "not_met", "why": "Hiring only in the United States and Canada" },
+    { "text": "Salary of at least USD 90,000 per year", "importance": "important", "expected": "met", "why": "The range starts at USD 110,000" },
+    { "text": "Visa sponsorship available", "importance": "nice_to_have", "expected": "not_met", "why": "We do not sponsor visas" },
+    { "text": "No on-call duty", "importance": "important", "expected": "unclear", "why": "The posting does not mention on-call" }
+  ]
+}

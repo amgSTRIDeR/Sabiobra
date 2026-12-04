@@ -1,0 +1,48 @@
+{
+  "description": "Candidate inside the hiring countries: a location criterion met by an eligibility condition, a criterion that rules a condition out, a conditional criterion whose case does not arise, a listed skill against shipped work, and a requirement met only in part.",
+  "posting": "linkedin-style",
+  "extraction": {
+    "title": { "text": "Software Engineer", "sourceBlockIds": ["b1"] },
+    "company": { "text": "Northwind Giving", "sourceBlockIds": ["b2"] },
+    "workMode": { "modes": ["remote"], "sourceBlockIds": ["b3"] },
+    "location": { "text": "Remote within our approved hiring locations: United States and Canada", "sourceBlockIds": ["b20"] },
+    "employmentType": { "text": "Full-time", "sourceBlockIds": ["b3"] },
+    "schedule": null,
+    "salary": { "text": "CAD 100,000–120,000 per year", "sourceBlockIds": ["b21"] },
+    "eligibility": [
+      { "kind": "hiring_location", "text": "Remote within our approved hiring locations: United States and Canada.", "sourceBlockIds": ["b20"] }
+    ],
+    "requirements": [
+      { "text": "2–3 years as a software engineer", "importance": "required", "category": "experience", "sourceBlockIds": ["b10"] },
+      { "text": "SaaS product experience", "importance": "preferred", "category": "experience", "sourceBlockIds": ["b10"] },
+      { "text": "Bachelor's degree in Computer Science or equivalent experience", "importance": "required", "category": "education", "sourceBlockIds": ["b11"] },
+      { "text": "Shipped full-stack features to production", "importance": "required", "category": "experience", "sourceBlockIds": ["b12"] },
+      { "text": "Proficiency in English", "importance": "required", "category": "language", "sourceBlockIds": ["b13"] },
+      { "text": "TypeScript and Node.js", "importance": "required", "category": "skill", "sourceBlockIds": ["b16"] },
+      { "text": "Python", "importance": "preferred", "category": "skill", "sourceBlockIds": ["b16"] },
+      { "text": "React or a similar frontend framework", "importance": "required", "category": "skill", "sourceBlockIds": ["b17"] },
+      { "text": "PostgreSQL, including versioned migrations", "importance": "required", "category": "skill", "sourceBlockIds": ["b18"] },
+      { "text": "Experience with nonprofit or CRM software", "importance": "preferred", "category": "experience", "sourceBlockIds": ["b19"] }
+    ]
+  },
+  "aboutMe": "Location: Toronto, Canada. Canadian citizen.\nExperience: 2 years as a software engineer at a B2B SaaS company.\nSkills: TypeScript, Node.js, React, PostgreSQL.\nPython for scripts and data analysis.\nEducation: Bachelor's degree in Computer Science.\nLanguages: English (native), French (B1).",
+  "matches": [
+    { "expected": "matched", "why": "2 years as a software engineer" },
+    { "expected": "matched", "why": "2 years at a B2B SaaS company" },
+    { "expected": "matched", "why": "Bachelor's degree in Computer Science" },
+    { "expected": ["not_evidenced", "partial"], "why": "Listed skills do not show shipped production work; the job at a SaaS company hints at it" },
+    { "expected": "matched", "why": "Native English" },
+    { "expected": "matched", "why": "TypeScript and Node.js are listed skills" },
+    { "expected": "matched", "why": "Python for scripts and data analysis" },
+    { "expected": "matched", "why": "React is a listed skill" },
+    { "expected": ["partial", "matched"], "why": "PostgreSQL is listed; migrations are not stated" },
+    { "expected": "not_evidenced", "why": "No nonprofit or CRM experience is stated" }
+  ],
+  "criteria": [
+    { "text": "Remote work", "importance": "dealbreaker", "expected": "met", "why": "The work mode is remote" },
+    { "text": "I can work from Canada", "importance": "dealbreaker", "expected": "met", "why": "Canada is an approved hiring location" },
+    { "text": "Salary of at least CAD 90,000 per year", "importance": "important", "expected": "met", "why": "The range starts at CAD 100,000" },
+    { "text": "No citizenship requirement", "importance": "dealbreaker", "expected": "met", "why": "No eligibility condition asks for citizenship" },
+    { "text": "On-site jobs must be in Toronto", "importance": "important", "expected": "met", "why": "The job is remote, so the case does not arise" }
+  ]
+}

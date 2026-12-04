@@ -75,3 +75,19 @@ Total: 31,008 input tokens, 22,035 of them read from the cache (71%), and 4,549 
 - **The two non-requirements on `linkedin-style` are traits**: "Outcome-focused: you own results, not just tasks." and "Curious: you question assumptions and look for better ways to work." The prompt excludes duties and team practices but does not name personal traits.
 
 Follow-up: `job-analyzer.extract` 0.5.1 names personality traits and attitudes among what requirements leave out. On `claude-haiku-5-5` (effort `low`) it scores every fixture in full with 0 non-requirements, against 2 on `linkedin-style` with 0.5.0; "Clear written communication" stays a requirement. Input 31,194 tokens (22,190 cached), output 4,250. Still to confirm on `qwen3:8b`.
+
+## Update: first fit eval (C2)
+
+The fit eval (`pnpm eval fit`, PROJECT.md §14.1) runs `job-analyzer.match` 0.1.1 and `job-analyzer.criteria` 0.3.1 on three hand-written scenarios: a correct extraction of a fixture posting, an About me and criteria, with labelled statuses (25 requirements, 15 criteria). Before these runs the citation check was made to read the same job item written as a path or in another case, to leave out cited About me facts, and to accept a quote from a job item the model did not cite, adding that item to the sources.
+
+| Model | Matches | Criteria | Verdicts | Rejected citations | Tokens in / cached / out | Time per scenario |
+| --- | --- | --- | --- | --- | --- | --- |
+| `claude-haiku-5-5`, effort `low` | 22 / 25 | 12 / 15 | 3 / 3 | 3 | 33,328 / 26,854 / 1,762 | 7.5 s |
+| `qwen3:8b` | 21 / 25 | 9 / 15 | 1 / 3 | 3 | 17,965 / — / 1,292 | 11.7 s |
+
+- **Claude matches conservatively.** Listed skills ("TypeScript and Node.js", "React") and stated SaaS experience got `partial` instead of `matched`; between two runs with the same prompt the canada scenario gave 6 and 7 of 10. The fit score was below the expected one in every scenario (64, 85, 63 against 75, 95, 77).
+- **Claude's rejected citations are all about remote work.** For "Remote work" it twice gave a quote with words that are in no job item, and for "On-site jobs must be in Toronto" (the job is remote) it answered met with no quote. The check turned each into unclear, which costs a correct answer but not a verdict here.
+- **qwen3:8b misreads criteria**: "Visa sponsorship available" met against "We do not sponsor visas", "No on-call duty" met though the posting does not mention on-call, "I can work from Uruguay" met for a job in EU time zones. Two answers in the canada scenario cite IDs that name no job item, which turned its "fits" verdict into "check first".
+- **Cost**: about $0.002 for the three scenarios on Claude at the list prices above, 81% of the input read from the cache.
+
+Next: `job-analyzer.criteria` 0.3.2, to quote the job's words rather than describe them, to answer a criterion whose case does not arise from the item that shows it, and to keep the no-condition rule to conditions on who can be hired; then the matching prompt, for listed skills and stated experience.

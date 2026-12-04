@@ -88,8 +88,16 @@ Each item is measured on the fixtures before and after (tokens in and out, cache
   - Finding: on the fixtures the page text is only 150–450 tokens of the ~5.2k input tokens per extraction (ADR 0002); the rest is the prompt and schema. Prompt caching therefore saves the most; cleanup matters on real pages, whose noise reaches the 12,000-character capture limit.
 - [x] **Low effort.** An `effort` per action in `ModelChoice` (C1). A new cloud choice for extraction or the criteria check starts at `low`; matching and the default row keep the provider's default until matching has an eval. Anthropic: `output_config.effort`; OpenAI-compatible: `reasoning_effort`; Ollama keeps `think: false`. Evidence so far: extraction on `claude-haiku-5-5` at `low` (ADR 0002). Input is ~8× output, so effort is the smallest of the cost levers.
 - **Local pre-filtering** — dropped (decided 2026-12-04). Rules or a local model that reject jobs before the cloud call would either reject suitable jobs or slow every run down. Every job runs the full check; the cost work relies on caching and cleanup instead. The language check of `PROJECT.md` §10.1 is separate and stays in S1.
+- [ ] **Fit eval follow-ups** (ADR 0002, "first fit eval"):
+  - `job-analyzer.criteria` 0.3.2: quote the job's own words, not a field name or a paraphrase; answer a criterion whose case does not arise ("On-site jobs must be in Toronto" for a remote job) from the item that shows it, with a quote; keep the "no such condition, so met" rule to conditions on who can be hired, so "No on-call duty" stays unclear when the posting is silent; read a stated refusal ("We do not sponsor visas") as not met.
+  - `job-analyzer.match`: a listed skill or stated experience is `matched`, not `partial` (Claude); "equivalent experience" counts for a degree requirement, and a list of skills does not show shipped production work (qwen3:8b).
+  - Find which unknown IDs qwen3:8b cites in the canada scenario; the eval now reports their kind.
+  - Label review: "I can work from Uruguay" against "Remote (EU time zones)" accepts `unclear` or `not_met`.
+  - Extraction on qwen3:8b misses preferred items on `backend-engineer` (4 of 6).
+  - Ollama's prompt token count looks like the uncached part only (about 1.8k against 5k for the same prompt); check before comparing costs.
+  - A clear error when the eval runs a cloud provider without its key, instead of a ZodError.
 
-Exit: tokens and cost per job on the fixtures are measured and published next to the eval scores, before and after C2. Extraction: done (ADR 0002, −60% input cost, no loss on the eval). Matching and the criteria check: still to do, they need a fit eval.
+Exit: tokens and cost per job on the fixtures are measured and published next to the eval scores, before and after C2. Extraction: done (ADR 0002, −60% input cost, no loss on the eval). Matching and the criteria check: the fit eval exists (three scenarios, 25 requirements, 15 criteria) and is measured on `claude-haiku-5-5` and `qwen3:8b` (ADR 0002); prompt fixes follow.
 
 ## S3 — Autofill
 
