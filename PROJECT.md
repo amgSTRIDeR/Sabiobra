@@ -303,6 +303,7 @@ Decided in ADR 0002.
 - **Access:** the exact provider origin is requested through `optional_host_permissions` when the provider is configured, listed in Options and revocable.
 - **Keys:** stored per provider in `chrome.storage.local`, never logged or exported, removed by full deletion.
 - **Requests:** JSON Schema structured output, an output limit per action and an optional `effort`. The output limit is sized for the answer; Claude thinking and OpenAI reasoning count against it, so cloud providers add a fixed allowance for reasoning (8192 tokens), billed only when used. Anthropic requests carry no sampling parameters. Timeouts and cancellation follow §8.1.
+- **Model advice:** Models suggests Claude models cheapest first and marks Claude Haiku 5.5 at low effort as recommended for Job Analyzer steps, the choice measured in ADR 0002. A more expensive model, an effort above low, or no effort on a model whose default is higher gets a note under the choice, with the price ratio to Haiku.
 - **Cost:** prompt caching, cleaned page text, low effort and local pre-filtering reduce tokens per job (`docs/implementation-plan.md`, "Cloud inference").
 
 ## 9. User profile
