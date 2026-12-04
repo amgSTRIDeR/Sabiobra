@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { capturePage, selectionOnly, type CaptureLimits } from './page-capture';
+import { capturePage, type CaptureLimits } from './page-capture';
 
 const roomyLimits: CaptureLimits = { maxBlocks: 100, maxBlockChars: 1000, maxTotalChars: 10_000 };
 
@@ -304,17 +304,79 @@ describe('capturePage selection', () => {
   });
 });
 
-describe('selectionOnly', () => {
-  it('keeps only the selected blocks with their original ids', () => {
-    setPage('<p>Alpha</p><p>Beta</p><p>Gamma</p>');
-    const capture = { ...capturePage(document, roomyLimits), selectedBlockIds: ['b2', 'b3'] };
+describe('capturePage of the selection only', () => {
+  function select(from: Text, to: Text): void {
+    const range = document.createRange();
+    range.setStart(from, 0);
+    range.setEnd(to, to.length);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(range);
+  }
 
-    expect(selectionOnly(capture)).toEqual({
-      ...capture,
-      blocks: [
-        { id: 'b2', kind: 'text', text: 'Beta' },
-        { id: 'b3', kind: 'text', text: 'Gamma' },
-      ],
-    });
+  const text = (selector: string) => document.querySelector(selector)?.firstChild as Text;
+
+  beforeEach(() => {
+    document.getSelection()?.removeAllRanges();
+  });
+
+  it('keeps only the selected blocks, numbered from b1 and all selected', () => {
+    setPage('<p>Alpha</p><p id="b">Beta</p><p id="c">Gamma</p><p>Delta</p>');
+    select(text('#b'), text('#c'));
+
+    const capture = capturePage(document, roomyLimits, 'selection');
+
+    expect(capture.blocks).toEqual([
+      { id: 'b1', kind: 'text', text: 'Beta' },
+      { id: 'b2', kind: 'text', text: 'Gamma' },
+    ]);
+    expect(capture.selectedBlockIds).toEqual(['b1', 'b2']);
+    expect(capture.truncated).toBe(false);
+  });
+
+  // A long page fills the limit before the job description; the selection must not lose it.
+  it('applies the limits to the selection, not to the page before it', () => {
+    setPage(`${'<p>Sidebar entry text</p>'.repeat(20)}<p id="job">Job description</p>`);
+    select(text('#job'), text('#job'));
+
+    const limits = { ...roomyLimits, maxTotalChars: 100 };
+
+    expect(capturePage(document, limits).selectedBlockIds).toEqual([]);
+    expect(capturePage(document, limits, 'selection').blocks).toEqual([
+      { id: 'b1', kind: 'text', text: 'Job description' },
+    ]);
+  });
+
+  it('marks a selection longer than the limit as truncated', () => {
+    setPage('<p id="a">Alpha alpha</p><p id="b">Beta beta</p>');
+    select(text('#a'), text('#b'));
+
+    const capture = capturePage(document, { ...roomyLimits, maxTotalChars: 12 }, 'selection');
+
+    expect(capture.blocks.map((block) => block.text)).toEqual(['Alpha alpha']);
+    expect(capture.truncated).toBe(true);
+  });
+
+  // The user chose this text; the guess about page chrome does not override that.
+  it('keeps selected text that the page capture leaves out as page chrome', () => {
+    setPage('<main><p>Posting</p></main><aside><p id="side">Full job description</p></aside>');
+    select(text('#side'), text('#side'));
+
+    expect(capturePage(document, roomyLimits).blocks.map((block) => block.text)).toEqual(['Posting']);
+    expect(capturePage(document, roomyLimits, 'selection').blocks.map((block) => block.text)).toEqual([
+      'Full job description',
+    ]);
+  });
+
+  it('still leaves out hidden text inside the selection', () => {
+    setPage('<p id="a">Alpha</p><p style="display:none">Hidden</p><p id="b">Beta</p>');
+    select(text('#a'), text('#b'));
+
+    expect(capturePage(document, roomyLimits, 'selection').blocks.map((block) => block.text)).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('has no blocks without a selection', () => {
+    setPage('<p>Alpha</p>');
+
+    expect(capturePage(document, roomyLimits, 'selection').blocks).toEqual([]);
   });
 });

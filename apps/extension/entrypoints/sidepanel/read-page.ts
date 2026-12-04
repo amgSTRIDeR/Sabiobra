@@ -4,13 +4,17 @@ import type { PageTarget } from './use-page-change';
 
 export class PageReadError extends Error {}
 
+export type ReadScope = 'page' | 'selection';
+
 export interface ActivePage {
   target: PageTarget;
+  /** The whole page, or only the text the user selected on it. */
+  scope: ReadScope;
   capture: PageCapture;
 }
 
-/** Captures the active tab. Access comes from activeTab, granted by clicking the extension action. */
-export async function readActivePage(): Promise<ActivePage> {
+/** Captures the active tab, or its selection. Access comes from activeTab, granted by clicking the extension action. */
+export async function readActivePage(scope: ReadScope = 'page'): Promise<ActivePage> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) throw new PageReadError('No active tab to read.');
   const target = { tabId: tab.id, windowId: tab.windowId };
@@ -19,7 +23,7 @@ export async function readActivePage(): Promise<ActivePage> {
   try {
     const [injection] = await browser.scripting.executeScript({
       target: { tabId: tab.id },
-      files: ['/page-content.js'],
+      files: [scope === 'page' ? '/page-content.js' : '/selection-content.js'],
     });
     result = injection?.result;
   } catch (cause) {
@@ -33,5 +37,5 @@ export async function readActivePage(): Promise<ActivePage> {
 
   const parsed = pageCaptureSchema.safeParse(result);
   if (!parsed.success) throw new PageReadError('The page returned unexpected data.');
-  return { target, capture: parsed.data };
+  return { target, scope, capture: parsed.data };
 }

@@ -133,6 +133,7 @@ sabiobra/
         sidepanel/
         options/
         page-content.ts        # unlisted, injected on demand
+        selection-content.ts   # unlisted, the selected text only
       wxt.config.ts
       public/
   packages/
@@ -235,7 +236,7 @@ User intent → validate input → capture context → build bounded prompt
 
 ### 7.2. Page context and messages
 
-`PageContext` contains URL, title, language, selected text, cleaned semantic blocks with IDs, optional JSON-LD, `tabId`, `frameId`, `documentId` (where available), snapshot revision and capture time. The model never receives full HTML, cookies, hidden-field contents or browser history. Block size and count are limited by the model's context budget, and truncation is reported.
+`PageContext` contains URL, title, language, selected text, cleaned semantic blocks with IDs, optional JSON-LD, `tabId`, `frameId`, `documentId` (where available), snapshot revision and capture time. The model never receives full HTML, cookies, hidden-field contents or browser history. Block size and count are limited by the model's context budget, and truncation is reported. When the user analyzes a selected fragment instead of the page, only the selected blocks are captured and the limits apply to them, so a long page cannot push the fragment out; page chrome filtering is skipped for them, hidden and form text is not. The Side Panel shows what will be analyzed (whole page or selection, language, block count, truncation) before any model runs.
 
 Every RPC message has `protocolVersion`, `requestId`, `taskId`, `type`, `payload`. Privileged actions check schema, sender, tab/frame/document, origin, command type and permission. Content scripts can never supply a URL for a network request.
 

@@ -96,6 +96,11 @@ Each item is measured on the fixtures before and after (tokens in and out, cache
   - Extraction on qwen3:8b misses preferred items on `backend-engineer` (4 of 6).
   - Ollama's prompt token count looks like the uncached part only (about 1.8k against 5k for the same prompt); check before comparing costs.
   - A clear error when the eval runs a cloud provider without its key, instead of a ZodError.
+- [ ] **Output limit on long postings.** A LinkedIn posting ("Forward Deployed Engineer (TypeScript + AI)") failed on `claude-haiku-5-5` with "The model returned an invalid result": the API answered `stop_reason: max_tokens` (2026-12-04). It was extraction: 3,072 output tokens, 1,621 of them thinking at effort `low`, with 13,737 input tokens (4,438 read from the cache). Limits: extract 3,072, match 2,048, criteria 512 output tokens; on Claude, thinking counts against `max_tokens`. To do:
+  - add a long-posting fixture that reproduces it;
+  - raise the extraction limit for cloud providers so thinking leaves room for the answer (a cloud call bills only the tokens used); Ollama runs without thinking, and its context limit needs checking for a posting this long;
+  - log the step and the fixed reason of a `SchemaInvalidError` to the console, not only `SCHEMA_INVALID`;
+  - show a separate message for an answer cut off by the output limit.
 
 Exit: tokens and cost per job on the fixtures are measured and published next to the eval scores, before and after C2. Extraction: done (ADR 0002, −60% input cost, no loss on the eval). Matching and the criteria check: the fit eval exists (three scenarios, 25 requirements, 15 criteria) and is measured on `claude-haiku-5-5` and `qwen3:8b` (ADR 0002); prompt fixes follow.
 
