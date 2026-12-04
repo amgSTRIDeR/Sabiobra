@@ -4,8 +4,10 @@ import {
   MAX_RUN_INSTRUCTION_LENGTH,
   userContextSchema,
   type CriterionImportance,
+  type CriterionRule,
   type UserContext,
 } from '@sabiobra/contracts';
+import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
 import type { UserContextState } from './use-user-context';
 
 const MAX_ABOUT_ME = 4_000;
@@ -22,6 +24,8 @@ interface CriterionRow {
   key: number;
   text: string;
   importance: CriterionImportance;
+  /** Set by a template; its text is fixed so that it keeps saying what the rule checks. */
+  rule?: CriterionRule;
 }
 
 let nextKey = 0;
@@ -53,7 +57,7 @@ export function UserContextPanel(props: { state: UserContextState; onSave: (cont
     aboutMe,
     criteria: rows
       .filter((row) => row.text.trim() !== '')
-      .map((row) => ({ text: row.text.trim(), importance: row.importance })),
+      .map((row) => ({ text: row.text.trim(), importance: row.importance, ...(row.rule && { rule: row.rule }) })),
     defaultRunInstruction: instruction,
   };
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || state.status === 'unreadable';
@@ -112,7 +116,10 @@ export function UserContextPanel(props: { state: UserContextState; onSave: (cont
               maxLength={MAX_CRITERION}
               placeholder="Remote work from Uruguay is allowed"
               aria-label="Criterion"
+              readOnly={row.rule !== undefined}
+              title={row.rule && 'Checked by a rule, without a model; its text cannot be changed.'}
             />{' '}
+            {row.rule && <small>checked by rule </small>}
             <select
               value={row.importance}
               onChange={(event) => updateRow(row.key, { importance: event.target.value as CriterionImportance })}
@@ -135,7 +142,20 @@ export function UserContextPanel(props: { state: UserContextState; onSave: (cont
           disabled={rows.length >= MAX_CRITERIA}
         >
           Add criterion
-        </button>
+        </button>{' '}
+        {CRITERION_TEMPLATES.filter(({ criterion }) => !rows.some((row) => row.text.trim() === criterion.text)).map(
+          ({ button, criterion }) => (
+            <button
+              key={button}
+              type="button"
+              onClick={() => setRows((current) => [...current, { key: nextKey++, ...criterion }])}
+              disabled={rows.length >= MAX_CRITERIA}
+              title={`Adds "${criterion.text}" as a dealbreaker checked without a model`}
+            >
+              + {button}
+            </button>
+          ),
+        )}
       </fieldset>
 
       <label>

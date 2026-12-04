@@ -17,6 +17,13 @@ describe('userContextSchema', () => {
     expect(userContextSchema.parse(EMPTY_USER_CONTEXT)).toEqual(EMPTY_USER_CONTEXT);
   });
 
+  it('accepts a criterion checked by a rule, and criteria saved without one', () => {
+    const rule = { noConditions: ['citizenship', 'residency'] };
+    const context = { ...valid, criteria: [{ text: 'No citizenship requirement', importance: 'dealbreaker', rule }, ...valid.criteria] };
+
+    expect(userContextSchema.parse(context).criteria[0]).toEqual({ text: 'No citizenship requirement', importance: 'dealbreaker', rule });
+  });
+
   it('trims criterion text', () => {
     const context = { ...valid, criteria: [{ text: '  Remote  ', importance: 'nice_to_have' }] };
 
@@ -32,6 +39,9 @@ describe('userContextSchema', () => {
     ['"about me" over 4000 characters', { ...valid, aboutMe: 'x'.repeat(4001) }],
     ['a run instruction over the limit', { ...valid, defaultRunInstruction: 'x'.repeat(MAX_RUN_INSTRUCTION_LENGTH + 1) }],
     ['an extra field', { ...valid, password: 'x' }],
+    ['a rule without conditions', { ...valid, criteria: [{ text: 'x', importance: 'important', rule: { noConditions: [] } }] }],
+    // Where the job hires needs judgement, so no rule decides it.
+    ['a rule on the hiring location', { ...valid, criteria: [{ text: 'x', importance: 'important', rule: { noConditions: ['hiring_location'] } }] }],
   ])('rejects %s', (_case, input) => {
     expect(userContextSchema.safeParse(input).success).toBe(false);
   });

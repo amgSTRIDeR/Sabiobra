@@ -364,6 +364,8 @@ Everything in the profile is authored by the user and therefore confirmed. The m
 
 **Order and early exit.** The criteria check runs before matching. Dealbreakers are checked first; at the first one that is `not_met` the check stops and the remaining criteria are `not_checked` (shown in the details, left out of the summary), and matching is skipped, since the verdict is "not a fit" whatever they say. LLM evals check every criterion.
 
+**Criteria checked by rule.** A criterion may carry a rule naming eligibility condition kinds the job must not state (`citizenship`, `residency`, `security_clearance`, `export_control`, `relocation`); Options adds such criteria from templates with fixed text. Code decides it without a model: `not_met` when the extraction holds a condition of one of these kinds, quoting it; `met` (citing "eligibility") when no condition or requirement mentions one; otherwise, when a requirement or a condition of another kind contains words of these kinds, the model decides as for any criterion, since extraction may have filed the condition there. Hiring location and work authorization need judgement and have no rule.
+
 **Tokens and cost.** Each result lists, per stage, the model, the number of requests (repair attempts included), input tokens with the cached part, output tokens (reasoning included) and an approximate cost at the Claude list prices kept in the extension: $0 for Ollama, tokens only for models without a known price. Stages reused from earlier results cost nothing. The figures stay in the panel; nothing is sent anywhere.
 
 ### 10.2. Smart Autofill (`autofill`)

@@ -14,11 +14,13 @@ export type {
 export { joinContinued } from './llm';
 export {
   criterionImportanceSchema,
+  criterionRuleSchema,
   EMPTY_USER_CONTEXT,
   MAX_RUN_INSTRUCTION_LENGTH,
+  ruleConditionSchema,
   userContextSchema,
 } from './user-context';
-export type { CriterionImportance, UserContext } from './user-context';
+export type { CriterionImportance, CriterionRule, RuleCondition, UserContext } from './user-context';
 export {
   effortSchema,
   modelChoiceKey,
