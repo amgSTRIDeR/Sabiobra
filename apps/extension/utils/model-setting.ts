@@ -61,3 +61,13 @@ export function resolveModels(settings: ModelSettings): ActionModels | null {
   }
   return resolved as ActionModels;
 }
+
+// Low effort where an eval shows it holds quality (ADR 0002: extraction on claude-haiku-5-5), and for
+// the criteria check, a short yes/no/unclear judgement per criterion. Matching keeps the provider's
+// default until it has an eval.
+const LOW_EFFORT_ROWS = new Set<ActionId | 'default'>(['job-analyzer.extract', 'job-analyzer.criteria']);
+
+/** The choice a row starts with when the user picks a provider; the model name is still to be entered. */
+export function newChoice(row: ActionId | 'default', provider: ModelChoice['provider']): ModelChoice {
+  return provider !== 'ollama' && LOW_EFFORT_ROWS.has(row) ? { provider, model: '', effort: 'low' } : { provider, model: '' };
+}

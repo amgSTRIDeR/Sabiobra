@@ -14,6 +14,7 @@ import {
   ACTIONS,
   EMPTY_MODEL_SETTINGS,
   loadModelSettings,
+  newChoice,
   resolveModels,
   saveModelSettings,
   type ActionId,
@@ -108,6 +109,7 @@ export function ModelsPanel(props: { localModels: ModelInfo[] | null; onReady: (
     <section aria-label="Models">
       <h2>Models</h2>
       <ChoiceRow
+        row="default"
         label="Default"
         value={draft.default}
         localModels={localModels}
@@ -116,6 +118,7 @@ export function ModelsPanel(props: { localModels: ModelInfo[] | null; onReady: (
       {ACTIONS.map((action) => (
         <ChoiceRow
           key={action}
+          row={action}
           label={ACTION_LABELS[action]}
           value={draft.actions[action] ?? null}
           inherits
@@ -203,16 +206,17 @@ function modelProblems(models: ActionModels, localModels: ModelInfo[] | null, pr
 }
 
 function ChoiceRow(props: {
+  row: ActionId | 'default';
   label: string;
   value: ModelChoice | null;
   inherits?: boolean;
   localModels: ModelInfo[] | null;
   onChange: (choice: ModelChoice | null) => void;
 }) {
-  const { label, value, inherits = false, localModels, onChange } = props;
+  const { row, label, value, inherits = false, localModels, onChange } = props;
   const setProvider = (provider: string) => {
     if (provider === '') onChange(null);
-    else onChange({ provider: provider as ProviderId, model: '' });
+    else onChange(newChoice(row, provider as ProviderId));
   };
   const setEffort = (effort: string) => {
     if (value === null) return;

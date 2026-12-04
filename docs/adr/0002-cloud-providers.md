@@ -53,3 +53,23 @@ Total: 26,152 input and 3,140 output tokens, about 5.2k input tokens per posting
 - On `linkedin-style` two labelled non-requirements (duties, practices or traits) were extracted as requirements. The eval now prints their labelled texts, so the next run shows which ones.
 - Five fixtures and one run per page give a smoke result, not an evaluation against `PROJECT.md` §15.2.
 - Input dominates the cost, about 8 : 1 against output, so the C2 work on input (page cleanup, prompt caching) matters more than lower effort.
+
+## Update: eval after page cleanup and prompt caching (C2)
+
+Same setup (`job-analyzer.extract` 0.5.0, `claude-haiku-5-5`, effort `low`), now six fixtures including `job-board-noise`, run one after another within a few seconds.
+
+| Fixture | Title | Requirements | Importance | Not requirements | Eligibility | Tokens in / cached / out | Time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| backend-engineer | correct | 6 / 6 | 6 / 6 | 0 | — | 5,039 / 0 / 498 | 3.4 s |
+| data-analyst | correct | 6 / 6 | 6 / 6 | 0 | — | 4,938 / 4,407 / 453 | 2.1 s |
+| full-stack-engineer | correct | 9 / 9 | 9 / 9 | 0 | 3 / 3 | 5,663 / 4,407 / 914 | 3.4 s |
+| job-board-noise | correct | 5 / 5 | 5 / 5 | 0 | 2 / 2 | 5,119 / 4,407 / 600 | 2.5 s |
+| linkedin-style | correct | 10 / 10 | 10 / 10 | 2 | 1 / 1 | 5,439 / 4,407 / 1,722 | 6.2 s |
+| product-designer | correct | 5 / 5 | 5 / 5 | 0 | — | 4,810 / 4,407 / 362 | 1.9 s |
+
+Total: 31,008 input tokens, 22,035 of them read from the cache (71%), and 4,549 output tokens.
+
+- **Caching works as designed.** The first extraction writes the 4,407-token stable prefix (rules, instructions, schema, contract reminder); every later one reads it. At list prices (input $0.10, cache write $0.125, cache read $0.01, output $0.50 per million tokens; November 2026), input for the six postings costs about $0.0012 instead of $0.0031 (−60%), and the whole run about $0.0035 instead of $0.0054 (−35%). The prefix expires 5 minutes after the last use, so the saving holds while jobs are checked one after another.
+- **Output now costs more than input**: about $0.0023 of the $0.0035. Output length is set by the answer schema and the posting, not by effort. `linkedin-style` gave 1,722 output tokens against 853 in the previous run with almost the same input (5,439 against 5,515 tokens), so output length varies between runs.
+- **Page cleanup lost nothing**: `job-board-noise` gave all requirements and both eligibility conditions, with nothing from the "people also viewed" sidebar.
+- **The two non-requirements on `linkedin-style` are traits**: "Outcome-focused: you own results, not just tasks." and "Curious: you question assumptions and look for better ways to work." The prompt excludes duties and team practices but does not name personal traits.

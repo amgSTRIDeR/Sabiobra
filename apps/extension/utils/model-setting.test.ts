@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_MODEL_SETTINGS,
   loadModelSettings,
+  newChoice,
   resolveModels,
   saveModelSettings,
   type ModelSettings,
@@ -71,5 +72,17 @@ describe('resolveModels', () => {
 
   it('is null while any action has no model', () => {
     expect(resolveModels({ default: null, actions: { 'job-analyzer.match': cloud } })).toBeNull();
+  });
+});
+
+describe('newChoice', () => {
+  it.each([
+    ['job-analyzer.extract', 'anthropic', { provider: 'anthropic', model: '', effort: 'low' }],
+    ['job-analyzer.criteria', 'openai-compatible', { provider: 'openai-compatible', model: '', effort: 'low' }],
+    ['job-analyzer.match', 'anthropic', { provider: 'anthropic', model: '' }],
+    ['default', 'anthropic', { provider: 'anthropic', model: '' }],
+    ['job-analyzer.extract', 'ollama', { provider: 'ollama', model: '' }],
+  ] as const)('starts %s on %s as %j', (row, provider, expected) => {
+    expect(newChoice(row, provider)).toEqual(expected);
   });
 });
