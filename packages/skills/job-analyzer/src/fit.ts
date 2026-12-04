@@ -1,4 +1,5 @@
 import type { CriterionImportance } from '@sabiobra/contracts';
+import type { EligibilityCheck } from './eligibility';
 import type { RequirementImportance } from './extraction';
 
 export type MatchStatus = 'matched' | 'partial' | 'not_evidenced' | 'unknown';
@@ -77,5 +78,31 @@ export function criteriaVerdict(
   if (failed.length > 0) return { verdict: 'not_a_fit', reasons: failed.map((result) => result.id) };
   const unclear = dealbreakers.filter((result) => result.status === 'unclear');
   if (unclear.length > 0) return { verdict: 'check_first', reasons: unclear.map((result) => result.id) };
+  return { verdict: 'fits', reasons: [] };
+}
+
+/**
+ * PROJECT.md §10.1: the verdict of the eligibility check and the criteria together. A failed
+ * condition or dealbreaker rules the job out; otherwise an unknown condition or an unclear
+ * dealbreaker asks the user to check first. `reasons` lists the deciding conditions, then the
+ * deciding criteria. Null with neither conditions checked nor criteria.
+ */
+export function fitVerdict(
+  eligibility: EligibilityCheck[],
+  criteria: { importance: CriterionImportance }[],
+  results: CriterionResult[],
+): { verdict: Verdict; reasons: string[] } | null {
+  const byCriteria = criteriaVerdict(criteria, results);
+  if (eligibility.length === 0) return byCriteria;
+  const idsWith = (status: EligibilityCheck['status']) => eligibility.filter((check) => check.status === status).map((check) => check.id);
+  const reasonsFor = (verdict: Verdict) => (byCriteria?.verdict === verdict ? byCriteria.reasons : []);
+  const failed = idsWith('fails');
+  if (failed.length > 0 || byCriteria?.verdict === 'not_a_fit') {
+    return { verdict: 'not_a_fit', reasons: [...failed, ...reasonsFor('not_a_fit')] };
+  }
+  const unknown = idsWith('unknown');
+  if (unknown.length > 0 || byCriteria?.verdict === 'check_first') {
+    return { verdict: 'check_first', reasons: [...unknown, ...reasonsFor('check_first')] };
+  }
   return { verdict: 'fits', reasons: [] };
 }

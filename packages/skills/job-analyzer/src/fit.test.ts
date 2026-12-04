@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { criteriaVerdict, fitScore, type CriterionResult, type RequirementMatch } from './fit';
+import { criteriaVerdict, fitScore, fitVerdict, type CriterionResult, type RequirementMatch } from './fit';
+import type { EligibilityCheck } from './eligibility';
 
 type Importance = 'required' | 'preferred' | 'unclear';
 type Status = RequirementMatch['status'];
@@ -103,5 +104,47 @@ describe('criteriaVerdict', () => {
 
   it('gives no verdict without criteria', () => {
     expect(verdictOf([])).toBeNull();
+  });
+});
+
+describe('fitVerdict', () => {
+  const check = (id: string, status: EligibilityCheck['status']): EligibilityCheck => ({ id, status, factIds: [] });
+  const dealbreaker = { text: 'Remote', importance: 'dealbreaker' as const };
+  const result = (status: CriterionResult['status']): CriterionResult => ({ id: 'c1', status, sources: [], quote: '', reason: '' });
+
+  it('is "not a fit" when the job seeker fails a condition, naming the failed conditions first', () => {
+    expect(fitVerdict([check('e1', 'fails'), check('e2', 'unknown')], [dealbreaker], [result('not_met')])).toEqual({
+      verdict: 'not_a_fit',
+      reasons: ['e1', 'c1'],
+    });
+  });
+
+  it('is "check before applying" when a condition is unknown, though every criterion fits', () => {
+    expect(fitVerdict([check('location', 'unknown')], [dealbreaker], [result('met')])).toEqual({
+      verdict: 'check_first',
+      reasons: ['location'],
+    });
+  });
+
+  it('lets a failed dealbreaker outweigh an unknown condition', () => {
+    expect(fitVerdict([check('e1', 'unknown')], [dealbreaker], [result('not_met')])).toEqual({
+      verdict: 'not_a_fit',
+      reasons: ['c1'],
+    });
+  });
+
+  it('follows the criteria when every condition is met', () => {
+    expect(fitVerdict([check('e1', 'meets')], [dealbreaker], [result('unclear')])).toEqual({
+      verdict: 'check_first',
+      reasons: ['c1'],
+    });
+  });
+
+  it('fits by the conditions alone when there are no criteria', () => {
+    expect(fitVerdict([check('e1', 'meets')], [], [])).toEqual({ verdict: 'fits', reasons: [] });
+  });
+
+  it('gives no verdict with neither conditions checked nor criteria', () => {
+    expect(fitVerdict([], [], [])).toBeNull();
   });
 });
