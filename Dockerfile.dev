@@ -22,6 +22,11 @@ RUN apt-get update \
 RUN npm install -g corepack \
     && corepack enable pnpm
 
+# Bake the pinned pnpm into the image, so one-off containers such as `eval`
+# do not download it on every run. Changing "packageManager" rebuilds this layer.
+COPY package.json /tmp/pnpm-version/package.json
+RUN cd /tmp/pnpm-version && corepack install && rm -rf /tmp/pnpm-version
+
 # RTK (Rust Token Killer): compresses shell command output for AI agents
 # (Claude Code, GitHub Copilot). Hooks are configured in .claude/settings.json
 # and .github/hooks/rtk-rewrite.json. The binary is copied to /usr/local/bin so
