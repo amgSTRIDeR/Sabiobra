@@ -57,6 +57,7 @@ const report: FitReport = {
   ],
   verdict: { verdict: 'not_a_fit', reasons: ['c3'] },
   matchSkipped: false,
+  usage: [],
 };
 
 describe('fitSummary', () => {

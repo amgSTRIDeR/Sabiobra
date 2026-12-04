@@ -363,6 +363,8 @@ Everything in the profile is authored by the user and therefore confirmed. The m
 
 **Order and early exit.** The criteria check runs before matching. Dealbreakers are checked first; at the first one that is `not_met` the check stops and the remaining criteria are `not_checked` (shown in the details, left out of the summary), and matching is skipped, since the verdict is "not a fit" whatever they say. LLM evals check every criterion.
 
+**Tokens and cost.** Each result lists, per stage, the model, the number of requests (repair attempts included), input tokens with the cached part, output tokens (reasoning included) and an approximate cost at the Claude list prices kept in the extension: $0 for Ollama, tokens only for models without a known price. Stages reused from earlier results cost nothing. The figures stay in the panel; nothing is sent anywhere.
+
 ### 10.2. Smart Autofill (`autofill`)
 
 **Goal:** propose and safely fill an application form on any site from approved profile data.

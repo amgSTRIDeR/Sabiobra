@@ -18,6 +18,7 @@ import {
   type RequirementMatch,
 } from '@sabiobra/job-analyzer';
 import type { ActionModels } from './model-setting';
+import { meter, type Stage, type StageUsage } from './usage';
 
 /** Results of each stage, kept separately so a later run reuses whatever is still valid. */
 export interface FitStages {
@@ -48,6 +49,8 @@ export interface FitReport {
   criteria: UserContext['criteria'];
   criteriaResults: CriterionResult[];
   verdict: ReturnType<typeof criteriaVerdict>;
+  /** Tokens of each stage that ran or was reused, in the order they ran. */
+  usage: StageUsage[];
 }
 
 /** Fingerprint of everything a fit report depends on. */
@@ -95,23 +98,36 @@ export async function checkFit(
     step += 1;
   };
   const stepDetail = (detail: string) => report(step - 1, ` (${detail})`);
+  const usage: StageUsage[] = [];
+  const metered = async <T>(
+    stage: Stage,
+    model: ModelChoice,
+    run: (generate: Generate) => Promise<{ value: T; reused: boolean }>,
+  ): Promise<T> => {
+    const counter = meter(stage, model, generateFor(model));
+    const { value, reused } = await run(counter.generate);
+    usage.push(counter.usage({ reused }));
+    return value;
+  };
 
   next();
-  const { value: extraction } = await stages.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(extract)), () =>
-    extractJob(generateFor(extract), capture, extract.model, signal),
+  const extraction = await metered('extract', extract, (generate) =>
+    stages.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(extract)), () =>
+      extractJob(generate, capture, extract.model, signal),
+    ),
   );
 
   let criteriaResults: CriterionResult[] = [];
   if (context.criteria.length > 0) {
     // Reported per criterion below.
     step += 1;
-    ({ value: criteriaResults } = await stages.criteria.getOrCompute(
-      criteriaKey(extraction, context.criteria, facts, modelChoiceKey(criteria), options),
-      () =>
-        checkCriteria(generateFor(criteria), extraction, context.criteria, facts, criteria.model, signal, options, (current, total) =>
+    criteriaResults = await metered('criteria', criteria, (generate) =>
+      stages.criteria.getOrCompute(criteriaKey(extraction, context.criteria, facts, modelChoiceKey(criteria), options), () =>
+        checkCriteria(generate, extraction, context.criteria, facts, criteria.model, signal, options, (current, total) =>
           stepDetail(`${current}/${total}`),
         ),
-    ));
+      ),
+    );
   }
   const verdict = criteriaVerdict(context.criteria, criteriaResults);
 
@@ -119,9 +135,11 @@ export async function checkFit(
   let matches: RequirementMatch[] | null = null;
   if (facts.length > 0 && !matchSkipped) {
     next();
-    ({ value: matches } = await stages.matches.getOrCompute(matchKey(extraction, facts, modelChoiceKey(match), options), () =>
-      matchRequirements(generateFor(match), extraction, facts, match.model, signal, options),
-    ));
+    matches = await metered('match', match, (generate) =>
+      stages.matches.getOrCompute(matchKey(extraction, facts, modelChoiceKey(match), options), () =>
+        matchRequirements(generate, extraction, facts, match.model, signal, options),
+      ),
+    );
   }
 
   return {
@@ -133,5 +151,6 @@ export async function checkFit(
     criteria: context.criteria,
     criteriaResults,
     verdict,
+    usage,
   };
 }

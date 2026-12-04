@@ -55,7 +55,7 @@ function fakeOllama(criterion: unknown = met) {
     return {
       content: JSON.stringify(answers[stage]),
       finishReason: 'stop',
-      usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+      usage: { promptTokens: 1000, outputTokens: 100, totalDurationMs: null },
     };
   });
 }
@@ -93,6 +93,38 @@ describe('checkFit', () => {
       verdict: { verdict: 'fits', reasons: [] },
     });
     expect(generate).toHaveBeenCalledTimes(4);
+  });
+
+  it('reports the tokens of each stage on its model, in the order the stages ran', async () => {
+    const generate = fakeOllama();
+    const cloud: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5' };
+
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      { ...input, models: { ...models, 'job-analyzer.match': cloud } },
+      new AbortController().signal,
+      () => {},
+    );
+
+    expect(report.usage).toEqual([
+      expect.objectContaining({ stage: 'extract', model: local, requests: 1, reused: false, inputTokens: 1000, outputTokens: 100 }),
+      expect.objectContaining({ stage: 'criteria', model: local, requests: 2, inputTokens: 2000, outputTokens: 200 }),
+      expect.objectContaining({ stage: 'match', model: cloud, requests: 1, inputTokens: 1000, outputTokens: 100 }),
+    ]);
+  });
+
+  it('reports a stage taken from earlier results as reused, and no stage for skipped matching', async () => {
+    const generate = fakeOllama(notMet);
+    const cached = stages();
+    await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(local)), async () => extraction);
+
+    const report = await checkFit(() => generate, cached, input, new AbortController().signal, () => {});
+
+    expect(report.usage).toEqual([
+      expect.objectContaining({ stage: 'extract', requests: 0, reused: true, inputTokens: 0 }),
+      expect.objectContaining({ stage: 'criteria', requests: 1, reused: false }),
+    ]);
   });
 
   it('skips matching when a dealbreaker is not met', async () => {

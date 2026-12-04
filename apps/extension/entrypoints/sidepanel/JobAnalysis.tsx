@@ -5,11 +5,13 @@ import { aboutMeFacts, extractionKey, extractJob, MAX_RUN_INSTRUCTION_LENGTH } f
 import { analysisRunner, fitStages, type AnalysisMeta, type PanelResult } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
+import { meter } from '@/utils/usage';
 import { generateFor } from '@sabiobra/llm';
 import { buildProviders, checkCloudAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from './ModelsPanel';
 import { ExtractionView } from './ExtractionView';
 import { FitReportView } from './FitReportView';
+import { UsageView } from './UsageView';
 import type { ActivePage } from './read-page';
 
 type Kind = AnalysisMeta['kind'];
@@ -135,10 +137,11 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           async (signal, setProgress) => {
             setProgress(`reading the job · ${modelLabel(extract, providers)}`);
             await checkCloudAccess([extract], providers, hasPermission);
-            const { value } = await fitStages.extraction.getOrCompute(key, () =>
-              extractJob(generator(extract), capture, extract.model, signal),
+            const counter = meter('extract', extract, generator(extract));
+            const { value, reused } = await fitStages.extraction.getOrCompute(key, () =>
+              extractJob(counter.generate, capture, extract.model, signal),
             );
-            return { kind: 'extraction', extraction: value };
+            return { kind: 'extraction', extraction: value, usage: [counter.usage({ reused })] };
           },
           meta,
         ),
@@ -227,6 +230,10 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           ) : (
             <ExtractionView extraction={state.result.extraction} />
           )}
+          <UsageView
+            usage={state.result.kind === 'fit' ? state.result.report.usage : state.result.usage}
+            earlierRun={state.durationMs === null}
+          />
         </>
       )}
     </section>
