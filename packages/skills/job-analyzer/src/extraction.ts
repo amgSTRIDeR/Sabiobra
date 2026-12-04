@@ -3,7 +3,7 @@ import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import { parseJson } from './parse-json';
 
-export const EXTRACT_PROMPT_VERSION = '0.5.0';
+export const EXTRACT_PROMPT_VERSION = '0.5.1';
 
 // Block ID format and blank text are checked in code, not in the schema sent to Ollama:
 // regex patterns are poorly supported by grammar-constrained decoding.
@@ -72,7 +72,7 @@ const INSTRUCTIONS = `- title: the job title of the posting, usually its main he
 - salary: the pay range with its currency and period, exactly as stated. Use null if the posting does not state pay.
 - eligibility: each legal or geographic condition on who can be hired: countries the company hires in (hiring_location), mandatory relocation (relocation), the right to work in a country (work_authorization), whether visas are sponsored (visa_sponsorship), citizenship (citizenship), permanent residency or residence (residency), security clearance or eligibility for it (security_clearance), export control rules such as ITAR (export_control). Use other for any further legal condition. Use an empty list if the posting states none.
 - requirements: every qualification a candidate must or should have: skills, tools, years of experience, languages, degrees, certificates. Include every item under a nice-to-have, preferred, bonus or plus heading, as "preferred".
-- Requirements describe the candidate, not the job. Leave out the duties of the role (what the person will do), how the team works (processes, meetings, deployment practices), company values, benefits and anything the posting says a candidate does not need, such as "no degree required". Do not repeat eligibility conditions as requirements.
+- Requirements describe the candidate, not the job. Leave out the duties of the role (what the person will do), how the team works (processes, meetings, deployment practices), company values, personality traits and attitudes (such as "curious", "outcome-focused" or "a team player"), benefits and anything the posting says a candidate does not need, such as "no degree required". Do not repeat eligibility conditions as requirements.
 - One requirement per item: split a sentence that combines several requirements. When a sentence has a required part and a preferred part, such as "TypeScript; Python is a plus", make separate requirements, each with its own importance.
 - text: a short, self-contained phrase in the posting's words, without lead-ins such as "You have" or "Bonus points if", and without qualifiers such as "is a plus" or "preferred".
 - importance: "preferred" when the posting marks it as nice to have, a plus, a bonus, preferred or ideal. "required" for everything else the posting asks for, including items listed without a qualifier under a requirements, qualifications, stack or tools heading. "unclear" only when the posting's wording conflicts.

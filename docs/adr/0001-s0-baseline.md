@@ -85,3 +85,21 @@ No duty, team practice or trait was extracted as a requirement, including the jo
 - 0.4.0 treats requirements listed without a qualifier, such as a tech stack, as `required` (an `unclear` requirement weighs nothing in the score, so the core stack would not count), and splits a sentence with a required and a preferred part. The fixtures were relabelled to match. Eval: importance 33 / 34; `backend-engineer` lost both nice-to-have items in two of three runs; `linkedin-style` kept "SaaS product experience preferred" inside a required item.
 - 0.5.0 makes nice-to-have items explicit and leaves out only what the posting says a candidate does not need; the old wording "anything the posting says is not required" let the model drop the whole nice-to-have list. Not yet measured.
 - Runs vary slightly even at temperature 0; judge a prompt change on repeated runs.
+
+## Update: prompt 0.5.1 on `qwen3:8b`
+
+One run, six fixtures (C2 page cleanup and prompt 0.5.1, which also leaves out personality traits):
+
+| Fixture | Title | Requirements | Importance | Not requirements | Unexpected | Eligibility | Time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| backend-engineer | correct | 4 / 6 | 4 / 4 | 0 | 0 | — | 17.5 s |
+| data-analyst | correct | 6 / 6 | 6 / 6 | 0 | 0 | — | 9.5 s |
+| full-stack-engineer | correct | 9 / 9 | 9 / 9 | 0 | 0 | 3 / 3 | 14.8 s |
+| job-board-noise | correct | 5 / 5 | 5 / 5 | 0 | 0 | 2 / 2 | 10.3 s |
+| linkedin-style | correct | 10 / 10 | 8 / 10 | 0 | 0 | 1 / 1 | 13.2 s |
+| product-designer | correct | 5 / 5 | 5 / 5 | 0 | 1 | — | 8.5 s |
+
+- The trait wording costs nothing here: no requirement is lost to it, and no duty, practice or trait is extracted.
+- `backend-engineer` still loses both nice-to-have items ("Experience with Kubernetes", "Background in time-series forecasting"), as with 0.3.0 and 0.4.0. The explicit nice-to-have wording of 0.5.0 does not fix this on `qwen3:8b`; `claude-haiku-5-5` extracts both.
+- `linkedin-style` importance: "SaaS product experience" marked required instead of preferred, and "TypeScript and Node.js" not marked required.
+- The input token counts (about 1.8k against about 5k on Claude) look like Ollama reporting only the prompt tokens it evaluated, without the part reused from its cache; `promptTokens` is meant to include cached tokens. To check.
