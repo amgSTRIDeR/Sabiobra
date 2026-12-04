@@ -1,12 +1,14 @@
 import {
+  eligibilityRefs,
   sourceBlockIdsOf,
   type CriterionStatus,
+  type EligibilityStatus,
   type MatchStatus,
   type RequirementImportance,
   type Verdict,
 } from '@sabiobra/job-analyzer';
 import type { FitReport } from '@/utils/check-fit';
-import { fitSummary, type CriterionLine } from '@/utils/fit-summary';
+import { ELIGIBILITY_LINE, fitSummary, type CriterionLine } from '@/utils/fit-summary';
 import { ExtractionView, Sources } from './ExtractionView';
 import './fit-report.css';
 
@@ -21,6 +23,12 @@ const CRITERION_STATUS_TEXT: Record<CriterionStatus, string> = {
   not_met: 'not met',
   unclear: 'unclear',
   not_checked: 'not checked',
+};
+
+const ELIGIBILITY_STATUS_TEXT: Record<EligibilityStatus, string> = {
+  meets: 'met',
+  fails: 'not met',
+  unknown: 'unclear',
 };
 
 // Groups in the order the user acts on them: gaps first.
@@ -42,7 +50,7 @@ export function FitReportView({ report }: { report: FitReport }) {
     <div>
       <h2>{extraction.title?.text ?? 'Job title not stated'}</h2>
       {verdictView === null ? (
-        <p className="fit-verdict fit-neutral">No verdict: add criteria above.</p>
+        <p className="fit-verdict fit-neutral">No verdict: add About me or criteria above.</p>
       ) : (
         <p role="status" className={`fit-verdict ${verdictView.tone}`}>
           {verdictView.text}
@@ -55,7 +63,7 @@ export function FitReportView({ report }: { report: FitReport }) {
           <h3>✗ Doesn't fit</h3>
           <ul>
             {summary.notMet.map((item) => (
-              <CriterionItem key={item.criterion} item={item} />
+              <CriterionItem key={`${item.criterion}|${item.quote}`} item={item} />
             ))}
             {summary.missingRequired.length > 0 && (
               <li className="fit-reason">
@@ -71,7 +79,7 @@ export function FitReportView({ report }: { report: FitReport }) {
           <h3>? Not stated or unclear</h3>
           <ul>
             {summary.unclear.map((item) => (
-              <CriterionItem key={item.criterion} item={item} />
+              <CriterionItem key={`${item.criterion}|${item.quote}`} item={item} />
             ))}
           </ul>
         </div>
@@ -86,6 +94,7 @@ export function FitReportView({ report }: { report: FitReport }) {
 
       <details>
         <summary>Details</summary>
+        <EligibilityDetails report={report} />
         <CriteriaDetails report={report} />
         <SkillsMatch report={report} />
         <h3>Job</h3>
@@ -106,7 +115,43 @@ function CriterionItem({ item }: { item: CriterionLine }) {
       )}
       {/* The job's own words when there are some: they were checked against the job, the reason was not. */}
       {item.quote !== '' ? `“${item.quote}”` : item.reason !== '' ? item.reason : item.criterion}
+      {/* For a condition the reason names About me facts, written by code, not by the model. */}
+      {item.criterion === ELIGIBILITY_LINE && item.quote !== '' && (
+        <>
+          {' '}
+          <small>— {item.reason}</small>
+        </>
+      )}
     </li>
+  );
+}
+
+function EligibilityDetails({ report }: { report: FitReport }) {
+  const { extraction, eligibility, facts } = report;
+  if (eligibility.length === 0) return null;
+  const conditions = new Map(eligibilityRefs(extraction).map((ref) => [ref.id, ref.text]));
+  const factText = new Map(facts.map((fact) => [fact.id, fact.text]));
+  return (
+    <>
+      <h3>Eligibility</h3>
+      <ul>
+        {eligibility.map((check) => {
+          const blocks = sourceBlockIdsOf(extraction, [check.id]);
+          return (
+            <li key={check.id}>
+              <strong>{ELIGIBILITY_STATUS_TEXT[check.status]}</strong> “{conditions.get(check.id)}”{' '}
+              {blocks.length > 0 && <Sources ids={blocks} />}
+              {check.factIds.length > 0 && (
+                <>
+                  <br />
+                  <small>About me: {check.factIds.map((id) => factText.get(id)).join(' · ')}</small>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -145,7 +190,7 @@ function SkillsMatch({ report }: { report: FitReport }) {
         <h3>Skills match</h3>
         <p>
           {report.matchSkipped
-            ? 'Not matched: a dealbreaker is not met.'
+            ? 'Not matched: an eligibility condition or a dealbreaker is not met.'
             : 'Fill in About me above to match the requirements.'}
         </p>
       </>

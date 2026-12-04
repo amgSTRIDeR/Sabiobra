@@ -3,15 +3,19 @@ import type { ResultCache } from '@sabiobra/core';
 import {
   aboutMeFacts,
   checkCriteria,
+  checkEligibility,
   criteriaKey,
-  criteriaVerdict,
+  eligibilityKey,
+  eligibilityRefs,
   extractionKey,
   extractJob,
   fitScore,
+  fitVerdict,
   matchKey,
   matchRequirements,
   type CandidateFact,
   type CriterionResult,
+  type EligibilityCheck,
   type FitScore,
   type Generate,
   type JobExtraction,
@@ -23,6 +27,7 @@ import { meter, type Stage, type StageUsage } from './usage';
 /** Results of each stage, kept separately so a later run reuses whatever is still valid. */
 export interface FitStages {
   extraction: ResultCache<JobExtraction>;
+  eligibility: ResultCache<EligibilityCheck[]>;
   matches: ResultCache<RequirementMatch[]>;
   criteria: ResultCache<CriterionResult[]>;
 }
@@ -32,7 +37,7 @@ export interface FitInput {
   /** The model of each step; steps may run on different providers (PROJECT.md §8.3). */
   models: ActionModels;
   context: UserContext;
-  /** Sent to matching and the criteria check only; extraction stays neutral. */
+  /** Sent to every step but extraction, which stays neutral. */
   runInstruction: string;
   /** Names a step's model in the progress, so the user sees which steps go to the cloud. */
   describeModel?: (choice: ModelChoice) => string;
@@ -41,14 +46,16 @@ export interface FitInput {
 export interface FitReport {
   extraction: JobExtraction;
   facts: CandidateFact[];
+  /** Legal and geographic conditions of the job checked against About me; empty without either. */
+  eligibility: EligibilityCheck[];
   /** Null without About me, or when matching was skipped. */
   matches: RequirementMatch[] | null;
-  /** Matching was skipped because a dealbreaker is not met. */
+  /** Matching was skipped because a condition or a dealbreaker rules the job out. */
   matchSkipped: boolean;
   score: FitScore | null;
   criteria: UserContext['criteria'];
   criteriaResults: CriterionResult[];
-  verdict: ReturnType<typeof criteriaVerdict>;
+  verdict: ReturnType<typeof fitVerdict>;
   /** Tokens of each stage that ran or was reused, in the order they ran. */
   usage: StageUsage[];
 }
@@ -67,8 +74,9 @@ export function fitKey(input: FitInput): string {
 }
 
 /**
- * Extraction → criteria check → matching, each stage taken from its cache when already done.
- * Matching, the longest answer, is skipped when a dealbreaker rules the job out.
+ * Extraction → eligibility check → criteria check → matching, each stage taken from its cache when
+ * already done. The eligibility check runs on the criteria model. A failed condition skips the
+ * criteria check and matching; a failed dealbreaker skips matching, the longest answer.
  */
 export async function checkFit(
   generateFor: (choice: ModelChoice) => Generate,
@@ -84,6 +92,7 @@ export async function checkFit(
   const options = { runInstruction: input.runInstruction };
   const facts = aboutMeFacts(context.aboutMe);
   const steps = [{ name: 'reading the job', model: extract }];
+  if (facts.length > 0) steps.push({ name: 'checking eligibility', model: criteria });
   if (context.criteria.length > 0) steps.push({ name: 'checking your criteria', model: criteria });
   if (facts.length > 0) steps.push({ name: 'matching your About me', model: match });
   let step = 0;
@@ -117,8 +126,27 @@ export async function checkFit(
     ),
   );
 
-  let criteriaResults: CriterionResult[] = [];
-  if (context.criteria.length > 0) {
+  let eligibility: EligibilityCheck[] = [];
+  if (facts.length > 0) {
+    next();
+    if (eligibilityRefs(extraction).length > 0) {
+      eligibility = await metered('eligibility', criteria, (generate) =>
+        stages.eligibility.getOrCompute(eligibilityKey(extraction, facts, modelChoiceKey(criteria), options), () =>
+          checkEligibility(generate, extraction, facts, criteria.model, signal, options),
+        ),
+      );
+    }
+  }
+  const ruledOut = eligibility.some((check) => check.status === 'fails');
+
+  let criteriaResults: CriterionResult[] = context.criteria.map((_, index) => ({
+    id: `c${index + 1}`,
+    status: 'not_checked',
+    sources: [],
+    quote: '',
+    reason: '',
+  }));
+  if (context.criteria.length > 0 && !ruledOut) {
     // Reported per criterion below.
     step += 1;
     criteriaResults = await metered('criteria', criteria, (generate) =>
@@ -129,7 +157,7 @@ export async function checkFit(
       ),
     );
   }
-  const verdict = criteriaVerdict(context.criteria, criteriaResults);
+  const verdict = fitVerdict(eligibility, context.criteria, criteriaResults);
 
   const matchSkipped = facts.length > 0 && verdict?.verdict === 'not_a_fit';
   let matches: RequirementMatch[] | null = null;
@@ -145,6 +173,7 @@ export async function checkFit(
   return {
     extraction,
     facts,
+    eligibility,
     matches,
     matchSkipped,
     score: matches === null ? null : fitScore(extraction.requirements, matches),

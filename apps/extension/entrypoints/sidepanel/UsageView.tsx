@@ -3,6 +3,7 @@ import { estimateCostUsd, PRICES_AS_OF, usageTotals, type Stage, type StageUsage
 
 const STAGE_NAMES: Record<Stage, string> = {
   extract: 'Reading the job',
+  eligibility: 'Eligibility',
   criteria: 'Criteria',
   match: 'About me match',
 };

@@ -1,5 +1,5 @@
 import { ResultCache, SingleTaskRunner } from '@sabiobra/core';
-import type { CriterionResult, JobExtraction, RequirementMatch } from '@sabiobra/job-analyzer';
+import type { CriterionResult, EligibilityCheck, JobExtraction, RequirementMatch } from '@sabiobra/job-analyzer';
 import type { FitReport, FitStages } from './check-fit';
 import type { StageUsage } from './usage';
 
@@ -19,6 +19,7 @@ export interface AnalysisMeta {
 /** Results of each stage in this panel session, shared by "Analyze job" and "Check fit". */
 export const fitStages: FitStages = {
   extraction: new ResultCache<JobExtraction>(20),
+  eligibility: new ResultCache<EligibilityCheck[]>(20),
   matches: new ResultCache<RequirementMatch[]>(20),
   criteria: new ResultCache<CriterionResult[]>(20),
 };

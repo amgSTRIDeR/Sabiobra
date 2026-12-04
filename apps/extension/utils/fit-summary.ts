@@ -1,4 +1,4 @@
-import type { CriterionStatus, MatchStatus } from '@sabiobra/job-analyzer';
+import { eligibilityRefs, type CriterionStatus, type EligibilityStatus, type MatchStatus } from '@sabiobra/job-analyzer';
 import type { FitReport } from './check-fit';
 
 export interface CriterionLine {
@@ -9,6 +9,9 @@ export interface CriterionLine {
   reason: string;
   dealbreaker: boolean;
 }
+
+/** The `criterion` of a line about an eligibility condition; its reason names About me facts, not model text. */
+export const ELIGIBILITY_LINE = 'Eligibility condition';
 
 /** The few lines a user needs to decide at a glance; everything else stays in the details. */
 export interface FitSummary {
@@ -37,6 +40,21 @@ export function fitSummary(report: FitReport): FitSummary {
     reason,
     dealbreaker,
   });
+  const conditionTexts = new Map(eligibilityRefs(report.extraction).map((ref) => [ref.id, ref.text]));
+  const factTexts = new Map(report.facts.map((fact) => [fact.id, fact.text]));
+  // Conditions decide the verdict before any criterion, so they come first.
+  const conditionsWith = (status: EligibilityStatus): CriterionLine[] =>
+    report.eligibility
+      .filter((check) => check.status === status)
+      .map((check) => ({
+        criterion: ELIGIBILITY_LINE,
+        quote: conditionTexts.get(check.id) ?? '',
+        reason:
+          check.factIds.length === 0
+            ? 'About me does not show it'
+            : `About me: ${check.factIds.map((id) => factTexts.get(id) ?? '').join(' · ')}`,
+        dealbreaker: true,
+      }));
   const dealbreakersFirst = (a: CriterionLine, b: CriterionLine) => Number(b.dealbreaker) - Number(a.dealbreaker);
 
   const requiredWith = (status: MatchStatus) =>
@@ -47,12 +65,15 @@ export function fitSummary(report: FitReport): FitSummary {
           .map((requirement) => requirement.text);
 
   return {
-    notMet: criteriaWith('not_met').map(line).sort(dealbreakersFirst),
+    notMet: [...conditionsWith('fails'), ...criteriaWith('not_met').map(line).sort(dealbreakersFirst)],
     missingRequired: requiredWith('not_evidenced'),
-    unclear: criteriaWith('unclear')
-      .filter((item) => item.importance !== 'nice_to_have')
-      .map(line)
-      .sort(dealbreakersFirst),
-    met: criteriaWith('met').map((item) => item.criterion),
+    unclear: [
+      ...conditionsWith('unknown'),
+      ...criteriaWith('unclear')
+        .filter((item) => item.importance !== 'nice_to_have')
+        .map(line)
+        .sort(dealbreakersFirst),
+    ],
+    met: [...conditionsWith('meets').map((item) => item.quote), ...criteriaWith('met').map((item) => item.criterion)],
   };
 }

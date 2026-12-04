@@ -57,6 +57,7 @@ const report: FitReport = {
   ],
   verdict: { verdict: 'not_a_fit', reasons: ['c3'] },
   matchSkipped: false,
+  eligibility: [],
   usage: [],
 };
 
@@ -97,5 +98,49 @@ describe('fitSummary', () => {
 
   it('has no missing skills without a match', () => {
     expect(fitSummary({ ...report, matches: null, score: null }).missingRequired).toEqual([]);
+  });
+});
+
+describe('fitSummary with the eligibility check', () => {
+  const job: JobExtraction = {
+    ...extraction,
+    location: { text: 'Remote', sourceBlockIds: ['b2'] },
+    eligibility: [{ kind: 'citizenship', text: 'US citizens only', sourceBlockIds: ['b3'] }],
+  };
+  const summary = fitSummary({
+    ...report,
+    extraction: job,
+    facts: [
+      { id: 'f1', text: 'Location: Montevideo, Uruguay.' },
+      { id: 'f2', text: 'Citizenship: Russian.' },
+    ],
+    eligibility: [
+      { id: 'e1', status: 'fails', factIds: ['f1', 'f2'] },
+      { id: 'location', status: 'unknown', factIds: [] },
+    ],
+  });
+
+  it('lists a failed condition first, in the job words, with the About me facts that decide it', () => {
+    expect(summary.notMet[0]).toEqual({
+      criterion: 'Eligibility condition',
+      quote: 'US citizens only',
+      reason: 'About me: Location: Montevideo, Uruguay. · Citizenship: Russian.',
+      dealbreaker: true,
+    });
+  });
+
+  it('lists an unknown condition first among the unclear ones', () => {
+    expect(summary.unclear[0]).toEqual({
+      criterion: 'Eligibility condition',
+      quote: 'Remote',
+      reason: 'About me does not show it',
+      dealbreaker: true,
+    });
+  });
+
+  it('lists the conditions met by their words', () => {
+    const met = fitSummary({ ...report, extraction: job, eligibility: [{ id: 'e1', status: 'meets', factIds: ['f1'] }] }).met;
+
+    expect(met[0]).toBe('US citizens only');
   });
 });

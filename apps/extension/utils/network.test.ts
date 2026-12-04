@@ -41,6 +41,7 @@ const ANSWERS = {
     requirements: [{ text: '5+ years of TypeScript', importance: 'required', category: 'experience', sourceBlockIds: ['b3'] }],
   },
   matches: { matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }] },
+  eligibility: { checks: [{ id: 'e1', status: 'meets', factIds: ['f1'] }] },
   // Met, so that no step is skipped.
   criterion: { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not stated.' },
 };
@@ -52,7 +53,13 @@ const providerSettings = {
 
 function answerFor(schema: unknown): string {
   const fields = Object.keys((schema as { properties: object }).properties);
-  const stage = fields.includes('matches') ? 'matches' : fields.includes('quote') ? 'criterion' : 'extract';
+  const stage = fields.includes('matches')
+    ? 'matches'
+    : fields.includes('checks')
+      ? 'eligibility'
+      : fields.includes('quote')
+        ? 'criterion'
+        : 'extract';
   return JSON.stringify(ANSWERS[stage]);
 }
 
@@ -90,7 +97,7 @@ function recordingFetch() {
 }
 
 function stages(): FitStages {
-  return { extraction: new ResultCache(5), matches: new ResultCache(5), criteria: new ResultCache(5) };
+  return { extraction: new ResultCache(5), eligibility: new ResultCache(5), matches: new ResultCache(5), criteria: new ResultCache(5) };
 }
 
 async function hostsOfRun(models: Record<'extract' | 'match' | 'criteria', ModelChoice>): Promise<string[]> {
@@ -128,12 +135,13 @@ describe('network locality', () => {
   it('contacts only local Ollama when every step is local, even with cloud providers configured', async () => {
     const hosts = await hostsOfRun({ extract: local, match: local, criteria: local });
 
-    expect(hosts).toEqual(['127.0.0.1:11434', '127.0.0.1:11434', '127.0.0.1:11434']);
+    expect(hosts).toEqual(['127.0.0.1:11434', '127.0.0.1:11434', '127.0.0.1:11434', '127.0.0.1:11434']);
   });
 
   it('sends each step only to the provider chosen for it', async () => {
     const hosts = await hostsOfRun({ extract: local, match: claude, criteria: compat });
 
-    expect(hosts).toEqual(['127.0.0.1:11434', 'openrouter.ai', 'api.anthropic.com']);
+    // The eligibility check runs on the criteria model.
+    expect(hosts).toEqual(['127.0.0.1:11434', 'openrouter.ai', 'openrouter.ai', 'api.anthropic.com']);
   });
 });

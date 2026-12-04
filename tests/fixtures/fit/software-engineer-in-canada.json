@@ -38,6 +38,9 @@
     { "expected": ["partial", "matched"], "why": "PostgreSQL is listed; migrations are not stated" },
     { "expected": "not_evidenced", "why": "No nonprofit or CRM experience is stated" }
   ],
+  "eligibility": [
+    { "expected": "meets", "why": "Lives in Toronto and is a Canadian citizen" }
+  ],
   "criteria": [
     { "text": "Remote work", "importance": "dealbreaker", "expected": "met", "why": "The work mode is remote" },
     { "text": "I can work from Canada", "importance": "dealbreaker", "expected": "met", "why": "Canada is an approved hiring location" },
