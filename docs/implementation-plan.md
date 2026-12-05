@@ -92,15 +92,24 @@ Each item is measured on the fixtures before and after (tokens in and out, cache
   - `job-analyzer.criteria` 0.3.2: quote the job's own words, not a field name or a paraphrase; answer a criterion whose case does not arise ("On-site jobs must be in Toronto" for a remote job) from the item that shows it, with a quote; keep the "no such condition, so met" rule to conditions on who can be hired, so "No on-call duty" stays unclear when the posting is silent; read a stated refusal ("We do not sponsor visas") as not met.
   - `job-analyzer.match`: a listed skill or stated experience is `matched`, not `partial` (Claude); "equivalent experience" counts for a degree requirement, and a list of skills does not show shipped production work (qwen3:8b).
   - Find which unknown IDs qwen3:8b cites in the canada scenario; the eval now reports their kind.
-  - Label review: "I can work from Uruguay" against "Remote (EU time zones)" accepts `unclear` or `not_met`.
+  - Label review: "I can work from Uruguay" against "Remote (EU time zones)" accepts `unclear` or `not_met`; the eligibility label for the same location accepts `unknown` only.
+  - Accept a quote found in the job even when the model also cites an unknown source (the "I can work from Uruguay" answer was right but rejected for an `other` source); this changes `PROJECT.md` §10.1.
+  - Matching on `claude-haiku-5-5` at `low` varies between runs: the canada scenario fell from most to 5 of 10 with the same prompt ("2–3 years" against 2 years given as `partial`). Run it again before changing the prompt.
   - Extraction on qwen3:8b misses preferred items on `backend-engineer` (4 of 6).
   - Ollama's prompt token count looks like the uncached part only (about 1.8k against 5k for the same prompt); check before comparing costs.
   - A clear error when the eval runs a cloud provider without its key, instead of a ZodError.
-- [ ] **Output limit on long postings.** A LinkedIn posting ("Forward Deployed Engineer (TypeScript + AI)") failed on `claude-haiku-5-5` with "The model returned an invalid result": the API answered `stop_reason: max_tokens` (2026-12-04). It was extraction: 3,072 output tokens, 1,621 of them thinking at effort `low`, with 13,737 input tokens (4,438 read from the cache). Limits: extract 3,072, match 2,048, criteria 512 output tokens; on Claude, thinking counts against `max_tokens`. To do:
-  - add a long-posting fixture that reproduces it;
-  - raise the extraction limit for cloud providers so thinking leaves room for the answer (a cloud call bills only the tokens used); Ollama runs without thinking, and its context limit needs checking for a posting this long;
-  - log the step and the fixed reason of a `SchemaInvalidError` to the console, not only `SCHEMA_INVALID`;
-  - show a separate message for an answer cut off by the output limit.
+- [ ] **Output limit on long postings.** A LinkedIn posting ("Forward Deployed Engineer (TypeScript + AI)") failed on `claude-haiku-5-5` with "The model returned an invalid result": the API answered `stop_reason: max_tokens` (2026-12-04). It was extraction: 3,072 output tokens, 1,621 of them thinking at effort `low`, with 13,737 input tokens (4,438 read from the cache). Limits: extract 3,072, match 2,048, criteria 512 output tokens; on Claude, thinking counts against `max_tokens`.
+  - [x] Cloud providers add 8,192 tokens for reasoning on top of each limit (`REASONING_ALLOWANCE_TOKENS`); the fit and extraction evals on Haiku showed no cut-off answers since.
+  - [x] A cut-off answer is `OUTPUT_TRUNCATED` with its own message.
+  - [ ] Add a long-posting fixture that reproduces it; check Ollama's context limit for a posting this long.
+  - [ ] Log the step and the fixed reason of a `SchemaInvalidError` to the console, not only `SCHEMA_INVALID`.
+- [x] **Order and early exit, rule criteria, usage report** (2026-12-04): criteria before matching, dealbreakers first with early exit; criteria with a rule decided by code; tokens and approximate cost per stage in the panel; model advice in Models (`PROJECT.md` §8.3, §10.1).
+- [ ] **Eligibility check** (`PROJECT.md` §10.1, 2026-12-05): one request compares the job's conditions with About me; a failed condition skips the criteria check and matching. Done: prompt `job-analyzer.eligibility` 0.1.1, verdict, panel, fit eval labels. First run on `claude-haiku-5-5` at `low` (prompt 0.1.0): 5 of 5 conditions, 3 of 3 verdicts. To do:
+  - Run the fit eval on 0.1.1: the new scenario `frontend-in-candidate-city` (a user report: "open to candidates currently living in Montevideo or Buenos Aires" failed for a Montevideo resident who will not relocate) and `unknown` for "Remote (EU time zones)". If Haiku at `low` still fails them, measure `medium` effort on the criteria row.
+  - Run the extraction eval for the new posting `frontend-engineer-montevideo`.
+  - Rule criteria: any `relocation` condition rules "No mandatory relocation" out, so a stated "relocation assistance available" or "relocation is not offered" may be filed as one and give a false `not_met`. Add a fixture and decide whether the rule needs the model there.
+  - Add an eligibility-only eval set: more conditions per request is cheap, and the three fit scenarios cover few wordings (regions such as LATAM, "US persons", on-site offices, country-of-residence work authorization).
+- [ ] **Later:** send the criteria requests of a cloud provider in parallel; report usage of a cancelled or failed run.
 
 Exit: tokens and cost per job on the fixtures are measured and published next to the eval scores, before and after C2. Extraction: done (ADR 0002, −60% input cost, no loss on the eval). Matching and the criteria check: the fit eval exists (three scenarios, 25 requirements, 15 criteria) and is measured on `claude-haiku-5-5` and `qwen3:8b` (ADR 0002); prompt fixes follow.
 
