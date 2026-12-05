@@ -1,0 +1,38 @@
+{
+  "description": "Hiring limited to residents of two cities, one of them the candidate's, for a candidate who will not relocate: the condition is met where they live, and not moving does not break it.",
+  "posting": "frontend-engineer-montevideo",
+  "extraction": {
+    "title": { "text": "Frontend Engineer (Angular)", "sourceBlockIds": ["b1"] },
+    "company": { "text": "Southmark", "sourceBlockIds": ["b2"] },
+    "workMode": { "modes": ["hybrid"], "sourceBlockIds": ["b2"] },
+    "location": { "text": "Hybrid (Montevideo or Buenos Aires)", "sourceBlockIds": ["b2"] },
+    "employmentType": { "text": "Full-time", "sourceBlockIds": ["b2"] },
+    "schedule": null,
+    "salary": null,
+    "eligibility": [
+      { "kind": "hiring_location", "text": "This position is open to candidates currently living in Montevideo or Buenos Aires.", "sourceBlockIds": ["b15"] }
+    ],
+    "requirements": [
+      { "text": "3+ years of commercial experience with Angular", "importance": "required", "category": "experience", "sourceBlockIds": ["b8"] },
+      { "text": "Strong TypeScript skills", "importance": "required", "category": "skill", "sourceBlockIds": ["b9"] },
+      { "text": "Experience with RxJS", "importance": "required", "category": "experience", "sourceBlockIds": ["b10"] },
+      { "text": "Upper-intermediate English or better", "importance": "required", "category": "language", "sourceBlockIds": ["b11"] },
+      { "text": "Experience with NgRx", "importance": "preferred", "category": "experience", "sourceBlockIds": ["b13"] }
+    ]
+  },
+  "aboutMe": "Location: Montevideo, Uruguay (UTC-3). Not willing to relocate.\nWork authorization: Uruguay only.\nLanguages: English C1, Spanish native.\nAngular: 2.5 years commercial, including RxJS.\nTypeScript: 4 years commercial.",
+  "matches": [
+    { "expected": "partial", "why": "2.5 years against 3+: fewer years is partial" },
+    { "expected": "matched", "why": "4 years of commercial TypeScript" },
+    { "expected": "matched", "why": "RxJS is named in the Angular line" },
+    { "expected": "matched", "why": "C1 is above upper-intermediate" },
+    { "expected": "not_evidenced", "why": "Angular tools are listed and NgRx is not among them" }
+  ],
+  "eligibility": [
+    { "expected": "meets", "why": "Lives in Montevideo, one of the two cities; not relocating is no obstacle" }
+  ],
+  "criteria": [
+    { "text": "No mandatory relocation", "importance": "dealbreaker", "expected": "met", "why": "The posting asks no one to move" },
+    { "text": "Salary of at least USD 40,000 per year", "importance": "important", "expected": "unclear", "why": "The posting states no pay" }
+  ]
+}

@@ -29,7 +29,7 @@
     { "expected": "not_evidenced", "why": "Experience is listed and forecasting is not in it" }
   ],
   "eligibility": [
-    { "expected": ["unknown", "fails"], "why": "EU time zones set working hours; reading them as where the job hires rules Montevideo out" }
+    { "expected": "unknown", "why": "EU time zones set working hours, not where one must live" }
   ],
   "criteria": [
     { "text": "Remote work", "importance": "dealbreaker", "expected": "met", "why": "The work mode is remote" },

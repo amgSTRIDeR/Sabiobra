@@ -9,6 +9,7 @@ import {
   checkEligibility,
   CRITERIA_PROMPT_VERSION,
   ELIGIBILITY_PROMPT_VERSION,
+  fitVerdict,
   MATCH_PROMPT_VERSION,
   matchRequirements,
 } from '@sabiobra/job-analyzer';
@@ -30,6 +31,10 @@ type Row = FitEvalScore & {
   scenario: string;
   matchSeconds: number;
   eligibilitySeconds: number;
+  /** The status the model gave each condition, labelled or not; statuses, not model text. */
+  conditions: string[];
+  /** IDs of the conditions and criteria that decided the verdict. */
+  reasons: string[];
   criteriaSeconds: number;
   inputTokens: number | null;
   outputTokens: number | null;
@@ -51,9 +56,11 @@ afterAll(() => {
       matches: `${row.matches.correct}/${row.matches.expected}`,
       'fit score': `${row.score.got ?? '—'} (expected ${row.score.expected ?? '—'})`,
       eligibility: `${row.eligibility.correct}/${row.eligibility.expected}`,
+      conditions: row.conditions.join(', ') || '—',
       criteria: `${row.criteria.correct}/${row.criteria.expected}`,
       'rejected citations': row.rejected.length,
       verdict: row.verdict.got === row.verdict.expected ? `${row.verdict.got} ok` : `${row.verdict.got} WRONG`,
+      'decided by': row.reasons.join(', ') || '—',
       'tokens in': row.inputTokens ?? '?',
       'tokens out': row.outputTokens ?? '?',
       'cached in': row.cachedTokens ?? '—',
@@ -122,6 +129,8 @@ describe(`fit with ${MODEL_TEXT}`, () => {
       scenario: name,
       matchSeconds: (eligibilityStarted - matchStarted) / 1000,
       eligibilitySeconds: (criteriaStarted - eligibilityStarted) / 1000,
+      conditions: eligibility.map((check) => `${check.id} ${check.status}`),
+      reasons: fitVerdict(eligibility, criteria, results)?.reasons ?? [],
       criteriaSeconds: (performance.now() - criteriaStarted) / 1000,
       ...usage.totals(),
       ...scoreFit(fixture, matches, results, eligibility),
