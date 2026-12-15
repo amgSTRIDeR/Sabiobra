@@ -1,6 +1,6 @@
 # ADR 0003: CV library, instructions and tailoring of the user's own documents
 
-- Status: Accepted
+- Status: Accepted; decisions 1, 5 and 6 (tracks, track selection, the general instruction) superseded by ADR 0004
 - Date: 2026-12-15
 
 ## Context

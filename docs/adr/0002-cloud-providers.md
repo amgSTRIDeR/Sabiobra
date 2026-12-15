@@ -1,6 +1,6 @@
 # ADR 0002: Opt-in cloud providers with a model per action
 
-- Status: Accepted
+- Status: Accepted; decisions 1–3 (local runtime, a model per action) superseded by ADR 0004
 - Date: 2026-12-03
 
 ## Context
