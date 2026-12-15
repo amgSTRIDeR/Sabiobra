@@ -1,0 +1,117 @@
+import {
+  CAPABILITIES,
+  MAX_SKILL_INSTRUCTION_LENGTH,
+  MAX_SKILLS,
+  skillsSchema,
+  EMPTY_SKILLS,
+  type Capability,
+  type DocumentLibrary,
+  type Skill,
+  type Skills,
+} from '@sabiobra/contracts';
+import type { SettingsStorage } from './model-setting';
+import type { SkillTemplate } from './skill-templates';
+import { claudePrice } from './usage';
+
+const SKILLS_KEY = 'skills';
+const MAX_NAME = 60;
+
+export type LoadedSkills = { status: 'loaded'; skills: Skills } | { status: 'unreadable' };
+
+export async function loadSkills(storage: SettingsStorage): Promise<LoadedSkills> {
+  const stored = (await storage.get(SKILLS_KEY))[SKILLS_KEY];
+  if (stored === undefined) return { status: 'loaded', skills: EMPTY_SKILLS };
+  const parsed = skillsSchema.safeParse(stored);
+  // The user's own instructions: report it and leave it as it is.
+  return parsed.success ? { status: 'loaded', skills: parsed.data } : { status: 'unreadable' };
+}
+
+export async function saveSkills(storage: SettingsStorage, skills: Skills): Promise<void> {
+  await storage.set({ [SKILLS_KEY]: skillsSchema.parse(skills) });
+}
+
+/** A change the user asked for that skills do not allow; the message is shown as is. */
+export class SkillEditError extends Error {}
+
+/** Adds a copy of a template, or a blank skill for `null`. */
+export function addSkill(skills: Skills, template: SkillTemplate | null): Skills {
+  if (skills.skills.length >= MAX_SKILLS) throw new SkillEditError(`At most ${MAX_SKILLS} skills.`);
+  const base = template ?? { id: null, name: 'New skill', capabilities: ['analyze'], instruction: '', stopWhenNotFit: true };
+  const skill: Skill = {
+    id: crypto.randomUUID(),
+    name: freeName(skills, base.name),
+    capabilities: [...base.capabilities],
+    fileIds: [],
+    instruction: base.instruction,
+    stopWhenNotFit: base.stopWhenNotFit,
+    templateId: base.id,
+  };
+  return { ...skills, skills: [...skills.skills, skill] };
+}
+
+export function updateSkill(skills: Skills, id: string, change: Partial<Omit<Skill, 'id'>>): Skills {
+  const current = skills.skills.find((skill) => skill.id === id);
+  if (!current) throw new Error(`No skill ${id}`);
+  const next = { ...current, ...change, name: (change.name ?? current.name).trim() };
+  if (next.name === '') throw new SkillEditError('Enter a skill name.');
+  if (next.name.length > MAX_NAME) throw new SkillEditError(`A skill name has at most ${MAX_NAME} characters.`);
+  if (skills.skills.some((skill) => skill.id !== id && skill.name.toLowerCase() === next.name.toLowerCase())) {
+    throw new SkillEditError(`A skill named "${next.name}" already exists.`);
+  }
+  if (next.capabilities.length === 0) throw new SkillEditError('Choose at least one thing the skill does.');
+  if (next.instruction.length > MAX_SKILL_INSTRUCTION_LENGTH) {
+    throw new SkillEditError(`The instruction has at most ${MAX_SKILL_INSTRUCTION_LENGTH} characters.`);
+  }
+  return { ...skills, skills: skills.skills.map((skill) => (skill.id === id ? next : skill)) };
+}
+
+export function removeSkill(skills: Skills, id: string): Skills {
+  if (!skills.skills.some((skill) => skill.id === id)) throw new Error(`No skill ${id}`);
+  return { ...skills, skills: skills.skills.filter((skill) => skill.id !== id) };
+}
+
+/** Turns a capability on or off, keeping the run order; "stop when not a fit" follows analyze. */
+export function toggleCapability(skill: Skill, capability: Capability): Skill {
+  const on = skill.capabilities.includes(capability);
+  const capabilities = CAPABILITIES.filter((c) => (c === capability ? !on : skill.capabilities.includes(c)));
+  const stopWhenNotFit = capability === 'analyze' ? !on : skill.stopWhenNotFit;
+  return { ...skill, capabilities, stopWhenNotFit };
+}
+
+/** What stops the skill from running with this library, for the user to fix; empty when it can run. */
+export function skillProblems(skill: Skill, library: DocumentLibrary): string[] {
+  const files = skill.fileIds.map((id) => library.files.find((file) => file.id === id));
+  const kinds = new Set(files.flatMap((file) => (file ? [file.kind] : [])));
+  const problems: string[] = [];
+  if (files.includes(undefined)) problems.push('A file of this skill was deleted from the library.');
+  if (skill.capabilities.includes('cv') && !kinds.has('cv'))
+    problems.push('Choose a CV from the library: the skill writes a CV.');
+  if (skill.capabilities.includes('cover-letter') && !kinds.has('letter')) {
+    problems.push('Choose a cover letter from the library: the skill writes a cover letter.');
+  }
+  return problems;
+}
+
+/** Requests of one run that carry the skill instruction: analyze has up to four steps. */
+const REQUESTS: Record<Capability, number> = { analyze: 4, cv: 1, 'cover-letter': 1, text: 1 };
+
+/**
+ * What the instruction adds to one run: about four characters a token, sent with each request,
+ * at the uncached input price. Prompt caching makes repeated runs cheaper than this.
+ */
+export function instructionCost(
+  instruction: string,
+  capabilities: readonly Capability[],
+  model: string,
+): { tokens: number; requests: number; usd: number | null } {
+  const tokens = Math.ceil(instruction.length / 4);
+  const requests = capabilities.reduce((sum, capability) => sum + REQUESTS[capability], 0);
+  const price = claudePrice(model);
+  return { tokens, requests, usd: price === undefined ? null : (tokens * requests * price.input) / 1_000_000 };
+}
+
+function freeName(skills: Skills, name: string): string {
+  const taken = new Set(skills.skills.map((skill) => skill.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  for (let n = 2; ; n++) if (!taken.has(`${name} (${n})`.toLowerCase())) return `${name} (${n})`;
+}

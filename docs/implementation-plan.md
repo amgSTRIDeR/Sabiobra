@@ -44,7 +44,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [x] Library: one list of CV and letter files instead of tracks, Options → Library with upload, preview and delete. No migration (ADR 0004): a library of the old version starts empty with a notice, and the first save replaces it.
 - [x] Form card: its own storage key, never part of a prompt; editor in Options → Profile with field checks.
 - [ ] Options → Profile: move About me and criteria there from the Side Panel, which keeps a summary and a link.
-- [ ] Options → Skills with templates, instruction editor, length limit and the approximate prompt size and cost per run.
+- [x] Options → Skills with templates, instruction editor, length limit and the approximate prompt size and cost per run; checks before a run (missing CV, letter or deleted file).
 - [ ] Prompt assembly with the layers of `PROJECT.md` §7.3: capability instruction and general analysis instruction as app layers, the skill instruction as a user layer. Tests: layer order, locked rules always present, user text never after the contract reminder.
 - [ ] Side Panel: skill buttons, run instruction, results per capability; after an analysis, the skills that apply (code, no model call).
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.

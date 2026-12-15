@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import {
+  EMPTY_DOCUMENT_LIBRARY,
+  EMPTY_SKILLS,
+  skillSchema,
+  type DocumentLibrary,
+  type LibraryFile,
+  type Skill,
+} from '@sabiobra/contracts';
+import type { SettingsStorage } from './model-setting';
+import { SKILL_TEMPLATES } from './skill-templates';
+import {
+  addSkill,
+  instructionCost,
+  loadSkills,
+  removeSkill,
+  saveSkills,
+  SkillEditError,
+  skillProblems,
+  toggleCapability,
+  updateSkill,
+} from './skills';
+
+function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage & { data: Record<string, unknown> } {
+  const data = { ...initial };
+  return {
+    data,
+    get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((key) => [key, data[key]])),
+    set: async (items) => {
+      Object.assign(data, items);
+    },
+  };
+}
+
+const template = (id: string) => {
+  const found = SKILL_TEMPLATES.find((t) => t.id === id);
+  if (!found) throw new Error(`No template ${id}`);
+  return found;
+};
+
+const file = (kind: 'cv' | 'letter', fileName: string) => ({ id: crypto.randomUUID(), kind, fileName }) as unknown as LibraryFile;
+
+describe('skill templates', () => {
+  it('are valid skills with unique IDs and names', () => {
+    expect(new Set(SKILL_TEMPLATES.map((t) => t.id)).size).toBe(SKILL_TEMPLATES.length);
+    expect(new Set(SKILL_TEMPLATES.map((t) => t.name)).size).toBe(SKILL_TEMPLATES.length);
+    for (const t of SKILL_TEMPLATES) {
+      const skill = addSkill(EMPTY_SKILLS, t).skills[0];
+      expect(skillSchema.safeParse(skill).success).toBe(true);
+      expect(skill?.templateId).toBe(t.id);
+    }
+    expect(SKILL_TEMPLATES.map((t) => t.id)).toEqual(['check-fit', 'cv-for-job', 'cv-and-letter', 'recruiter-message']);
+  });
+});
+
+describe('skill edits', () => {
+  it('adds a skill from a template with a new ID, and numbers a repeated name', () => {
+    const once = addSkill(EMPTY_SKILLS, template('cv-for-job'));
+    const twice = addSkill(once, template('cv-for-job'));
+
+    expect(twice.skills.map((s) => s.name)).toEqual(['CV for this job', 'CV for this job (2)']);
+    expect(twice.skills[0]?.id).not.toBe(twice.skills[1]?.id);
+    expect(twice.skills[1]).toMatchObject({ capabilities: ['analyze', 'cv'], fileIds: [], stopWhenNotFit: true });
+  });
+
+  it('adds a blank skill', () => {
+    const skills = addSkill(EMPTY_SKILLS, null);
+
+    expect(skills.skills[0]).toMatchObject({
+      name: 'New skill',
+      capabilities: ['analyze'],
+      fileIds: [],
+      instruction: '',
+      stopWhenNotFit: true,
+      templateId: null,
+    });
+  });
+
+  it('updates a skill, trimming the name', () => {
+    const skills = addSkill(EMPTY_SKILLS, null);
+    const id = skills.skills[0]!.id;
+
+    expect(updateSkill(skills, id, { name: ' Data roles ', instruction: 'Short.' }).skills[0]).toMatchObject({
+      name: 'Data roles',
+      instruction: 'Short.',
+    });
+  });
+
+  it.each<[string, Partial<Skill>, string]>([
+    ['a blank name', { name: '  ' }, 'Enter a skill name.'],
+    ['a taken name in another case', { name: 'check FIT' }, 'A skill named "check FIT" already exists.'],
+    ['a long instruction', { instruction: 'x'.repeat(8_001) }, 'The instruction has at most 8000 characters.'],
+    ['no capabilities', { capabilities: [] }, 'Choose at least one thing the skill does.'],
+  ])('refuses %s with a message for the user', (_case, change, message) => {
+    const skills = addSkill(addSkill(EMPTY_SKILLS, template('check-fit')), null);
+    const id = skills.skills[1]!.id;
+
+    expect(() => updateSkill(skills, id, change)).toThrow(new SkillEditError(message));
+  });
+
+  it(`refuses more skills than the limit`, () => {
+    let skills = EMPTY_SKILLS;
+    for (let i = 0; i < 20; i++) skills = addSkill(skills, null);
+
+    expect(() => addSkill(skills, null)).toThrow(new SkillEditError('At most 20 skills.'));
+  });
+
+  it('removes a skill, and fails on an unknown ID', () => {
+    const skills = addSkill(addSkill(EMPTY_SKILLS, template('check-fit')), template('cv-for-job'));
+
+    expect(removeSkill(skills, skills.skills[0]!.id).skills.map((s) => s.name)).toEqual(['CV for this job']);
+    expect(() => removeSkill(skills, crypto.randomUUID())).toThrow(/No skill/);
+  });
+});
+
+describe('toggleCapability', () => {
+  it('keeps the run order and turns "stop when not a fit" off without analyze', () => {
+    const skill = addSkill(EMPTY_SKILLS, template('cv-for-job')).skills[0]!;
+
+    expect(toggleCapability(skill, 'cover-letter')).toMatchObject({ capabilities: ['analyze', 'cv', 'cover-letter'] });
+    expect(toggleCapability(skill, 'analyze')).toMatchObject({ capabilities: ['cv'], stopWhenNotFit: false });
+    expect(toggleCapability({ ...skill, capabilities: ['cv'], stopWhenNotFit: false }, 'analyze')).toMatchObject({
+      capabilities: ['analyze', 'cv'],
+      stopWhenNotFit: true,
+    });
+  });
+});
+
+describe('skillProblems', () => {
+  const cv = file('cv', 'CV.pdf');
+  const letter = file('letter', 'Letter.pdf');
+  const library: DocumentLibrary = { ...EMPTY_DOCUMENT_LIBRARY, files: [cv, letter] };
+  const skill = (change: Partial<Skill>): Skill => ({
+    ...addSkill(EMPTY_SKILLS, template('cv-and-letter')).skills[0]!,
+    ...change,
+  });
+
+  it('finds none when each document capability has its file', () => {
+    expect(skillProblems(skill({ fileIds: [cv.id, letter.id] }), library)).toEqual([]);
+    expect(skillProblems(skill({ capabilities: ['analyze', 'text'], fileIds: [] }), library)).toEqual([]);
+  });
+
+  it('names a missing CV, a missing letter and a file deleted from the library', () => {
+    expect(skillProblems(skill({ fileIds: [crypto.randomUUID()] }), library)).toEqual([
+      'A file of this skill was deleted from the library.',
+      'Choose a CV from the library: the skill writes a CV.',
+      'Choose a cover letter from the library: the skill writes a cover letter.',
+    ]);
+  });
+});
+
+describe('instructionCost', () => {
+  it('estimates the tokens of the instruction across the requests of a run, at the input price', () => {
+    // 4,000 characters ≈ 1,000 tokens; analyze makes up to 4 requests and cv one: 5,000 tokens.
+    expect(instructionCost('x'.repeat(4_000), ['analyze', 'cv'], 'claude-haiku-5-5')).toEqual({
+      tokens: 1_000,
+      requests: 5,
+      usd: 0.0005,
+    });
+  });
+
+  it('has no price for a model without a known one, and no cost without an instruction', () => {
+    expect(instructionCost('x'.repeat(400), ['text'], 'claude-future')).toEqual({ tokens: 100, requests: 1, usd: null });
+    expect(instructionCost('', ['analyze'], 'claude-haiku-5-5')).toEqual({ tokens: 0, requests: 4, usd: 0 });
+  });
+});
+
+describe('skills storage', () => {
+  it('round-trips saved skills and starts empty', async () => {
+    const storage = memoryStorage();
+    await expect(loadSkills(storage)).resolves.toEqual({ status: 'loaded', skills: EMPTY_SKILLS });
+
+    const skills = addSkill(EMPTY_SKILLS, template('check-fit'));
+    await saveSkills(storage, skills);
+
+    await expect(loadSkills(storage)).resolves.toEqual({ status: 'loaded', skills });
+  });
+
+  it('reports unreadable skills and leaves them untouched', async () => {
+    const stored = { version: 7, skills: [] };
+    const storage = memoryStorage({ skills: stored });
+
+    await expect(loadSkills(storage)).resolves.toEqual({ status: 'unreadable' });
+    expect(storage.data.skills).toEqual(stored);
+  });
+});

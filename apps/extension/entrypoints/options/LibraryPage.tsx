@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { MAX_LIBRARY_FILES, type LibraryFile } from '@sabiobra/contracts';
+import { MAX_LIBRARY_FILES, type DocumentLibrary, type LibraryFile } from '@sabiobra/contracts';
 import { importDocument, importLetter, renderDocument, renderLetter } from '@sabiobra/documents';
 import { browserPdfJs, loadFonts } from '@sabiobra/documents/browser';
 import { addFile, LibraryEditError, removeFile } from '@/utils/library-edit';
 import { DocumentPreview, LetterPreview } from './DocumentPreview';
-import { useDocumentLibrary } from './use-document-library';
+import type { DocumentLibraryState } from './use-document-library';
 
 type Kind = LibraryFile['kind'];
 type NewFile = Parameters<typeof addFile>[1];
@@ -15,8 +15,8 @@ const KINDS: { kind: Kind; title: string; noun: string; empty: string }[] = [
 ];
 
 /** Options → Library: the user's CV and cover letter PDFs, shared by all skills (ADR 0004, decision 5). */
-export function LibraryPage() {
-  const { state, save } = useDocumentLibrary();
+export function LibraryPage(props: { state: DocumentLibraryState; save: (library: DocumentLibrary) => Promise<void> }) {
+  const { state, save } = props;
 
   if (state.status === 'loading') return <p role="status">Loading the library…</p>;
   if (state.status === 'unreadable') {
