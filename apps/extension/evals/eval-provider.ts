@@ -16,7 +16,8 @@ export const CHOICE = modelChoiceSchema.parse({
 });
 export const MODEL_TEXT = `${CHOICE.provider} · ${CHOICE.model}${CHOICE.effort ? ` · effort ${CHOICE.effort}` : ''}`;
 
-const KEY_VARIABLES = CHOICE.provider === 'anthropic' ? ['ANTHROPIC_API_KEY'] : ['SABIOBRA_EVAL_BASE_URL', 'SABIOBRA_EVAL_API_KEY'];
+const KEY_VARIABLES =
+  CHOICE.provider === 'anthropic' ? ['ANTHROPIC_API_KEY'] : ['SABIOBRA_EVAL_BASE_URL', 'SABIOBRA_EVAL_API_KEY'];
 
 let providers: Providers | null = null;
 
@@ -64,9 +65,13 @@ export class Usage {
 const sum = (values: (number | null)[]) =>
   values.some((value) => value === null) ? null : values.reduce<number>((total, value) => total + (value ?? 0), 0);
 
-export function printTokenTotals(rows: { inputTokens: number | null; outputTokens: number | null; cachedTokens: number | null }[]): void {
+export function printTokenTotals(
+  rows: { inputTokens: number | null; outputTokens: number | null; cachedTokens: number | null }[],
+): void {
   const inputTokens = sum(rows.map((row) => row.inputTokens));
   const outputTokens = sum(rows.map((row) => row.outputTokens));
   const cachedTokens = sum(rows.map((row) => row.cachedTokens));
-  console.log(`Total tokens: ${inputTokens ?? '?'} in (${cachedTokens ?? 'none reported'} of them from the cache), ${outputTokens ?? '?'} out`);
+  console.log(
+    `Total tokens: ${inputTokens ?? '?'} in (${cachedTokens ?? 'none reported'} of them from the cache), ${outputTokens ?? '?'} out`,
+  );
 }

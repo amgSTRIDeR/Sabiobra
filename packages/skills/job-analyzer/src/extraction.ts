@@ -120,8 +120,7 @@ export function parseExtraction(result: GenerateResult, capture: PageCapture): J
   const data = parseJson(result, jobExtractionSchema);
 
   const blockIds = new Set(capture.blocks.map((block) => block.id));
-  const { title, company, workMode, location, employmentType, schedule, salary, eligibility, requirements } =
-    data;
+  const { title, company, workMode, location, employmentType, schedule, salary, eligibility, requirements } = data;
   const facts = [title, company, location, employmentType, schedule, salary].filter((fact) => fact !== null);
   const items = [...facts, ...eligibility, ...requirements];
   if (workMode !== null && !workMode.sourceBlockIds.every((id) => blockIds.has(id))) {
@@ -139,8 +138,7 @@ export function parseExtraction(result: GenerateResult, capture: PageCapture): J
   // A title is copied from the page, so its citation is checkable; requirements may be reworded.
   const blockTexts = new Map(capture.blocks.map((block) => [block.id, normalizeForMatch(block.text)]));
   const titleIsCited =
-    title !== null &&
-    title.sourceBlockIds.some((id) => blockTexts.get(id)?.includes(normalizeForMatch(title.text)) === true);
+    title !== null && title.sourceBlockIds.some((id) => blockTexts.get(id)?.includes(normalizeForMatch(title.text)) === true);
   return titleIsCited ? data : { ...data, title: null };
 }
 

@@ -10,9 +10,7 @@ describe('probePageAccess', () => {
   });
 
   it('reports no access when Chrome refuses the injection', async () => {
-    const executeScript = vi
-      .fn<ExecuteScript>()
-      .mockRejectedValue(new Error('Cannot access contents of the page.'));
+    const executeScript = vi.fn<ExecuteScript>().mockRejectedValue(new Error('Cannot access contents of the page.'));
 
     await expect(probePageAccess(executeScript, 42)).resolves.toBe(false);
   });

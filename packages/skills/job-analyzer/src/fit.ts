@@ -94,7 +94,8 @@ export function fitVerdict(
 ): { verdict: Verdict; reasons: string[] } | null {
   const byCriteria = criteriaVerdict(criteria, results);
   if (eligibility.length === 0) return byCriteria;
-  const idsWith = (status: EligibilityCheck['status']) => eligibility.filter((check) => check.status === status).map((check) => check.id);
+  const idsWith = (status: EligibilityCheck['status']) =>
+    eligibility.filter((check) => check.status === status).map((check) => check.id);
   const reasonsFor = (verdict: Verdict) => (byCriteria?.verdict === verdict ? byCriteria.reasons : []);
   const failed = idsWith('fails');
   if (failed.length > 0 || byCriteria?.verdict === 'not_a_fit') {

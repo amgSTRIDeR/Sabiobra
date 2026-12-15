@@ -19,7 +19,9 @@ export async function loadDocumentLibrary(storage: SettingsStorage): Promise<Loa
   if (stored === undefined) return { status: 'loaded', library: EMPTY_DOCUMENT_LIBRARY };
   const v1 = libraryV1Schema.safeParse(stored);
   // The old text goes into the shared part whole; the user splits it on the Documents page.
-  const current = v1.success ? { version: 2, instructions: { shared: v1.data.generalInstruction, cv: '', letter: '' }, tracks: v1.data.tracks } : stored;
+  const current = v1.success
+    ? { version: 2, instructions: { shared: v1.data.generalInstruction, cv: '', letter: '' }, tracks: v1.data.tracks }
+    : stored;
   const parsed = documentLibrarySchema.safeParse(current);
   // The user's own documents and instructions: report it and never overwrite it silently.
   return parsed.success ? { status: 'loaded', library: parsed.data } : { status: 'unreadable' };

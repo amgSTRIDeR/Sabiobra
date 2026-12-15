@@ -38,7 +38,9 @@ export function App() {
       if (scope === 'selection' && page.capture.blocks.length === 0) {
         // Keep what was read before: nothing is lost, and no model has run.
         setState((current) =>
-          current.status === 'reading' && current.previous !== null ? { status: 'done', page: current.previous } : { status: 'idle' },
+          current.status === 'reading' && current.previous !== null
+            ? { status: 'done', page: current.previous }
+            : { status: 'idle' },
         );
         setNotice('Nothing is selected on the page. Select the job description with the mouse, then use the selection.');
         return;
@@ -83,8 +85,8 @@ export function App() {
         <section aria-label="Text to analyze">
           <h2>{page.capture.title || 'Untitled page'}</h2>
           <p>
-            {page.scope === 'selection' ? 'Selected text' : 'Whole page'} · Language:{' '}
-            {page.capture.language ?? 'not declared'} · Blocks: {page.capture.blocks.length}
+            {page.scope === 'selection' ? 'Selected text' : 'Whole page'} · Language: {page.capture.language ?? 'not declared'} ·
+            Blocks: {page.capture.blocks.length}
             {page.capture.truncated && ' · Truncated to fit the limit'}
           </p>
           {/* Re-reading also serves pages that change their content without navigating, such as single-page apps. */}

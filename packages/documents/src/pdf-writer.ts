@@ -83,7 +83,13 @@ export class PdfWriter {
       });
       if (segment.link) {
         if (this.style.link.underline) {
-          this.page.drawRectangle({ x: cursor, y: this.y - UNDERLINE_DROP, width: segment.width, height: UNDERLINE_THICKNESS, color: linkColor });
+          this.page.drawRectangle({
+            x: cursor,
+            y: this.y - UNDERLINE_DROP,
+            width: segment.width,
+            height: UNDERLINE_THICKNESS,
+            color: linkColor,
+          });
         }
         this.addLink([cursor, this.y - size * 0.25, cursor + segment.width, this.y + size * 0.9], segment.link);
       }

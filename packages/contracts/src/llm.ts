@@ -51,7 +51,9 @@ export function joinContinued(messages: Message[]): Message[] {
   const joined: Message[] = [];
   let pending: Message | null = null;
   for (const message of messages) {
-    const merged: Message = pending ? { role: pending.role, content: pending.content + message.content } : { role: message.role, content: message.content };
+    const merged: Message = pending
+      ? { role: pending.role, content: pending.content + message.content }
+      : { role: message.role, content: message.content };
     if (message.cacheBreakpoint) pending = merged;
     else {
       joined.push(merged);

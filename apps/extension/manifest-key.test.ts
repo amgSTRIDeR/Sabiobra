@@ -6,9 +6,7 @@ async function extensionIdOf(base64Key: string): Promise<string> {
   const der = Uint8Array.from(atob(base64Key), (char) => char.charCodeAt(0));
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', der));
   const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return hex
-    .slice(0, 32)
-    .replace(/[0-9a-f]/g, (digit) => String.fromCharCode('a'.charCodeAt(0) + Number.parseInt(digit, 16)));
+  return hex.slice(0, 32).replace(/[0-9a-f]/g, (digit) => String.fromCharCode('a'.charCodeAt(0) + Number.parseInt(digit, 16)));
 }
 
 describe('development manifest key', () => {

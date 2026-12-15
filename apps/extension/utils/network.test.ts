@@ -91,7 +91,12 @@ function recordingFetch() {
 }
 
 function stages(): FitStages {
-  return { extraction: new ResultCache(5), eligibility: new ResultCache(5), matches: new ResultCache(5), criteria: new ResultCache(5) };
+  return {
+    extraction: new ResultCache(5),
+    eligibility: new ResultCache(5),
+    matches: new ResultCache(5),
+    criteria: new ResultCache(5),
+  };
 }
 
 async function hostsOfRun(model: ModelChoice): Promise<string[]> {

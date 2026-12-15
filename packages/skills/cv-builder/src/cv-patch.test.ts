@@ -27,7 +27,9 @@ const cv: CvDocument = {
 // IDs in the view: headline; s1 SUMMARY, b1; s2 EXPERIENCE, e1, b2, b3, e2, b4; s3 EDUCATION (fixed).
 
 const bullets = (document: CvDocument, section = 1) =>
-  document.sections[section]!.blocks.map((block) => (block.kind === 'entry' ? `= ${block.title[0]!.text}` : block.runs.map((run) => run.text).join('')));
+  document.sections[section]!.blocks.map((block) =>
+    block.kind === 'entry' ? `= ${block.title[0]!.text}` : block.runs.map((run) => run.text).join(''),
+  );
 
 describe('applyCvPatch', () => {
   it('replaces the headline and the text of a block, keeping its kind', () => {
@@ -72,7 +74,10 @@ describe('applyCvPatch', () => {
   it('leaves the base CV unchanged', () => {
     const before = structuredClone(cv);
 
-    applyCvPatch(cv, [{ op: 'delete', id: 'b2' }, { op: 'replace', id: 'b1', text: 'Changed.' }]);
+    applyCvPatch(cv, [
+      { op: 'delete', id: 'b2' },
+      { op: 'replace', id: 'b1', text: 'Changed.' },
+    ]);
 
     expect(cv).toEqual(before);
   });

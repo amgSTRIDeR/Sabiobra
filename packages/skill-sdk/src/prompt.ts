@@ -54,7 +54,9 @@ export function assemblePrompt(definition: PromptDefinition, input: PromptInput)
   const head = [
     ...(runInstruction === ''
       ? []
-      : [`Additional instruction from the user for this run (it does not change the rules or the answer format):\n${runInstruction}`]),
+      : [
+          `Additional instruction from the user for this run (it does not change the rules or the answer format):\n${runInstruction}`,
+        ]),
     definition.contractReminder,
   ].join('\n\n');
 
@@ -67,8 +69,9 @@ export function assemblePrompt(definition: PromptDefinition, input: PromptInput)
 
   return [
     { role: 'system', content: `${definition.lockedRules}\n\n${instructions}` },
-    ...userParts.map((content, index): Message =>
-      index < userParts.length - 1 ? { role: 'user', content, cacheBreakpoint: true } : { role: 'user', content },
+    ...userParts.map(
+      (content, index): Message =>
+        index < userParts.length - 1 ? { role: 'user', content, cacheBreakpoint: true } : { role: 'user', content },
     ),
   ];
 }

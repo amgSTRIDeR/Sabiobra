@@ -13,11 +13,7 @@ export interface StructuredCall<T> {
  * the request with the rejection reason but without the invalid answer: adding the answer could
  * push a long prompt past the model's context, and it would add tokens paid for the retry.
  */
-export async function generateStructured<T>(
-  generate: Generate,
-  call: StructuredCall<T>,
-  signal: AbortSignal,
-): Promise<T> {
+export async function generateStructured<T>(generate: Generate, call: StructuredCall<T>, signal: AbortSignal): Promise<T> {
   try {
     return call.parse(await generate(call.request, signal));
   } catch (error) {

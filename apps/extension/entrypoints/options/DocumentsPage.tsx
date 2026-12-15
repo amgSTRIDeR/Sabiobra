@@ -1,5 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { MAX_GENERAL_INSTRUCTION_LENGTH, MAX_TRACK_INSTRUCTIONS_LENGTH, type DocumentLibrary, type Track } from '@sabiobra/contracts';
+import {
+  MAX_GENERAL_INSTRUCTION_LENGTH,
+  MAX_TRACK_INSTRUCTIONS_LENGTH,
+  type DocumentLibrary,
+  type Track,
+} from '@sabiobra/contracts';
 import { importDocument, importLetter, renderDocument, renderLetter, type ImportResult } from '@sabiobra/documents';
 import { browserPdfJs, loadFonts } from '@sabiobra/documents/browser';
 import { addTrack, removeTrack, renameTrack, TrackEditError, updateTrack } from '@/utils/track-edit';
@@ -48,17 +53,20 @@ export function DocumentsPage() {
     <section aria-labelledby="documents-heading">
       <h2 id="documents-heading">Documents</h2>
       <p>
-        Your base CVs by track (the kind of role you apply for) and your instructions for adapting them. Everything stays on
-        this computer.
+        Your base CVs by track (the kind of role you apply for) and your instructions for adapting them. Everything stays on this
+        computer.
       </p>
 
       <h3>General instructions — apply to every track</h3>
       <p>
-        Each part is sent only to the steps that need it, which keeps every model request short. Steps the app does itself, such as
-        analysing the job and naming the files, need no instruction.
+        Each part is sent only to the steps that need it, which keeps every model request short. Steps the app does itself, such
+        as analysing the job and naming the files, need no instruction.
       </p>
       {INSTRUCTION_PARTS.map(({ part, label, rows }) => {
-        const others = Object.entries(library.instructions).reduce((sum, [name, text]) => (name === part ? sum : sum + text.length), 0);
+        const others = Object.entries(library.instructions).reduce(
+          (sum, [name, text]) => (name === part ? sum : sum + text.length),
+          0,
+        );
         return (
           <InstructionEditor
             key={part}
@@ -70,9 +78,7 @@ export function DocumentsPage() {
           />
         );
       })}
-      <small>
-        Together at most {MAX_GENERAL_INSTRUCTION_LENGTH} characters.
-      </small>
+      <small>Together at most {MAX_GENERAL_INSTRUCTION_LENGTH} characters.</small>
 
       <h3>Tracks</h3>
       {library.tracks.length === 0 && <p>No tracks yet. Add one per kind of role, for example "Backend Engineer (Python)".</p>}
@@ -101,7 +107,13 @@ export function DocumentsPage() {
   );
 }
 
-function InstructionEditor(props: { label: string; saved: string; max: number; rows: number; onSave: (text: string) => Promise<void> }) {
+function InstructionEditor(props: {
+  label: string;
+  saved: string;
+  max: number;
+  rows: number;
+  onSave: (text: string) => Promise<void>;
+}) {
   const [text, setText] = useState(props.saved);
   const dirty = text !== props.saved;
   // The other parts may have grown since this one was typed: the limit is for all of them together.
@@ -123,12 +135,18 @@ function InstructionEditor(props: { label: string; saved: string; max: number; r
   );
 }
 
-function TrackCard(props: { track: Track; library: DocumentLibrary; save: Save; apply: (change: () => DocumentLibrary) => Promise<boolean> }) {
+function TrackCard(props: {
+  track: Track;
+  library: DocumentLibrary;
+  save: Save;
+  apply: (change: () => DocumentLibrary) => Promise<boolean>;
+}) {
   const { track, library, save, apply } = props;
   const [name, setName] = useState(track.name);
 
   const remove = () => {
-    if (window.confirm(`Delete the track "${track.name}" with its documents and instructions?`)) void save(removeTrack(library, track.id));
+    if (window.confirm(`Delete the track "${track.name}" with its documents and instructions?`))
+      void save(removeTrack(library, track.id));
   };
 
   return (
@@ -139,7 +157,13 @@ function TrackCard(props: { track: Track; library: DocumentLibrary; save: Save; 
           void apply(() => renameTrack(library, track.id, name));
         }}
       >
-        <input type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} aria-label="Track name" />{' '}
+        <input
+          type="text"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={100}
+          aria-label="Track name"
+        />{' '}
         <button type="submit" disabled={name === track.name}>
           Rename
         </button>{' '}
@@ -178,7 +202,11 @@ function TrackCard(props: { track: Track; library: DocumentLibrary; save: Save; 
   );
 }
 
-type Upload<T> = { status: 'idle' } | { status: 'reading' } | { status: 'read'; document: T; pages: number } | { status: 'failed'; reason: string };
+type Upload<T> =
+  | { status: 'idle' }
+  | { status: 'reading' }
+  | { status: 'read'; document: T; pages: number }
+  | { status: 'failed'; reason: string };
 
 /** One base document of a track: what is kept, and an upload that is checked before it replaces it. */
 function DocumentSlot<T extends { fileName: string }>(props: {
@@ -196,7 +224,11 @@ function DocumentSlot<T extends { fileName: string }>(props: {
   const readFile = async (file: File) => {
     setUpload({ status: 'reading' });
     const result = await read(new Uint8Array(await file.arrayBuffer()), file.name);
-    setUpload(result.ok ? { status: 'read', document: result.document, pages: result.pages } : { status: 'failed', reason: result.reason });
+    setUpload(
+      result.ok
+        ? { status: 'read', document: result.document, pages: result.pages }
+        : { status: 'failed', reason: result.reason },
+    );
   };
 
   return (

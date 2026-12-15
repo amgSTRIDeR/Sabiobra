@@ -3,7 +3,11 @@ import type { GenerateRequest, GenerateResult } from '@sabiobra/contracts';
 import { LlmError } from './llm-error';
 import { generateFor } from './router';
 
-const result: GenerateResult = { content: '{}', finishReason: 'stop', usage: { promptTokens: null, outputTokens: null, totalDurationMs: null } };
+const result: GenerateResult = {
+  content: '{}',
+  finishReason: 'stop',
+  usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+};
 const request: GenerateRequest = {
   model: 'ignored',
   messages: [{ role: 'user', content: 'x' }],
@@ -35,14 +39,19 @@ describe('generateFor', () => {
   it('drops an effort the request carries when the choice has none', async () => {
     const all = providers();
 
-    await generateFor({ provider: 'anthropic', model: 'claude-haiku-5-5' }, all)({ ...request, effort: 'high' }, new AbortController().signal);
+    await generateFor({ provider: 'anthropic', model: 'claude-haiku-5-5' }, all)(
+      { ...request, effort: 'high' },
+      new AbortController().signal,
+    );
 
     expect(all.anthropic.generate.mock.calls[0]?.[0]).not.toHaveProperty('effort');
   });
 
   it('never falls back to another provider when the chosen one fails', async () => {
     const all = providers();
-    all.openaiCompatible.generate.mockRejectedValue(new LlmError('RUNTIME_UNAVAILABLE', 'down', { provider: 'openai-compatible' }));
+    all.openaiCompatible.generate.mockRejectedValue(
+      new LlmError('RUNTIME_UNAVAILABLE', 'down', { provider: 'openai-compatible' }),
+    );
 
     await expect(
       generateFor({ provider: 'openai-compatible', model: 'm' }, all)(request, new AbortController().signal),

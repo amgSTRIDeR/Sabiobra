@@ -17,7 +17,15 @@ function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage &
 const library: DocumentLibrary = {
   version: 2,
   instructions: { shared: 'Never change dates or employers.', cv: '', letter: '' },
-  tracks: [{ id: '6f1d2c1e-2b7a-4c1e-9d55-6a0b8f3e2c11', name: 'Backend Engineer (Go)', instructions: 'Lead with APIs.', cv: null, letter: null }],
+  tracks: [
+    {
+      id: '6f1d2c1e-2b7a-4c1e-9d55-6a0b8f3e2c11',
+      name: 'Backend Engineer (Go)',
+      instructions: 'Lead with APIs.',
+      cv: null,
+      letter: null,
+    },
+  ],
 };
 
 describe('document library storage', () => {

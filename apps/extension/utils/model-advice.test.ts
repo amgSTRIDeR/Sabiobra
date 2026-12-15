@@ -6,7 +6,9 @@ const claude = (model: string): ModelChoice => ({ provider: 'anthropic', model }
 
 describe('modelAdvice', () => {
   it('confirms the recommended choice: Claude Haiku 5.5', () => {
-    expect(modelAdvice(claude('claude-haiku-5-5'))).toEqual([{ tone: 'recommended', text: expect.stringMatching(/recommended/i) }]);
+    expect(modelAdvice(claude('claude-haiku-5-5'))).toEqual([
+      { tone: 'recommended', text: expect.stringMatching(/recommended/i) },
+    ]);
   });
 
   it.each([

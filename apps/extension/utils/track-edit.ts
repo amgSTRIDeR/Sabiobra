@@ -8,7 +8,13 @@ export class TrackEditError extends Error {}
 
 export function addTrack(library: DocumentLibrary, name: string): DocumentLibrary {
   if (library.tracks.length >= MAX_TRACKS) throw new TrackEditError(`At most ${MAX_TRACKS} tracks.`);
-  const track: Track = { id: crypto.randomUUID(), name: checkName(library, name, null), instructions: '', cv: null, letter: null };
+  const track: Track = {
+    id: crypto.randomUUID(),
+    name: checkName(library, name, null),
+    instructions: '',
+    cv: null,
+    letter: null,
+  };
   return { ...library, tracks: [...library.tracks, track] };
 }
 

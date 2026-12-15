@@ -152,8 +152,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
 
   const noText = page.capture.blocks.length === 0;
   const cannotStart = ready === null || noText || busyElsewhere;
-  const hasProfile =
-    userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
+  const hasProfile = userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
   const start = (kind: Kind) => {
     if (ready !== null) void analyze(ready, kind);
   };
@@ -163,10 +162,8 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
       {state.status === 'analyzing' ? (
         <>
           <p role="status">
-            {state.kind === 'fit' ? 'Checking fit' : 'Analyzing'}{' '}
-            {state.scope === 'selection' ? 'the selection' : 'the page'}
-            {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… this can take a few minutes. You can switch
-            tabs meanwhile.
+            {state.kind === 'fit' ? 'Checking fit' : 'Analyzing'} {state.scope === 'selection' ? 'the selection' : 'the page'}
+            {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… this can take a few minutes. You can switch tabs meanwhile.
           </p>
           <button type="button" onClick={() => analysisRunner.cancel()}>
             Cancel
@@ -210,7 +207,9 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           </button>
         </p>
       )}
-      {ready === null && state.status !== 'analyzing' && <p>Add a Claude API key and choose a model above to analyze this page.</p>}
+      {ready === null && state.status !== 'analyzing' && (
+        <p>Add a Claude API key and choose a model above to analyze this page.</p>
+      )}
       {noText && <p>This page has no readable text to analyze.</p>}
 
       {state.status === 'cancelled' && <p role="status">Analysis cancelled.</p>}
@@ -220,9 +219,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           <p>
             <small>
               {state.scope === 'selection' ? `Selection of ${state.blockCount} block(s)` : 'Whole page'} ·{' '}
-              {state.durationMs === null
-                ? 'from earlier in this session'
-                : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
+              {state.durationMs === null ? 'from earlier in this session' : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
             </small>
           </p>
           {state.result.kind === 'fit' ? (

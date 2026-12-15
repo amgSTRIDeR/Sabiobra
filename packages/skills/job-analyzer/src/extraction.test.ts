@@ -172,8 +172,14 @@ describe('parseExtraction', () => {
     ['a blank eligibility condition', result({ ...extraction, eligibility: [{ ...condition, text: ' ' }] })],
     ['a requirement without sources', result({ ...extraction, requirements: [{ ...requirement, sourceBlockIds: [] }] })],
     ['a blank requirement', result({ ...extraction, requirements: [{ ...requirement, text: '  ' }] })],
-    ['a requirement citing a missing block', result({ ...extraction, requirements: [{ ...requirement, sourceBlockIds: ['b2', 'b9'] }] })],
-    ['an eligibility condition citing a missing block', result({ ...extraction, eligibility: [{ ...condition, sourceBlockIds: ['b9'] }] })],
+    [
+      'a requirement citing a missing block',
+      result({ ...extraction, requirements: [{ ...requirement, sourceBlockIds: ['b2', 'b9'] }] }),
+    ],
+    [
+      'an eligibility condition citing a missing block',
+      result({ ...extraction, eligibility: [{ ...condition, sourceBlockIds: ['b9'] }] }),
+    ],
     ['a fact citing a missing block', result({ ...extraction, salary: { text: '$120k', sourceBlockIds: ['b0'] } })],
     ['a work mode citing a missing block', result({ ...extraction, workMode: { modes: ['remote'], sourceBlockIds: ['b9'] } })],
   ])('rejects %s with SCHEMA_INVALID', (_case, invalid) => {

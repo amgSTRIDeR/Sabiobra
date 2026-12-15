@@ -69,14 +69,29 @@ describe('generateStructured', () => {
     const cutOff = new SchemaInvalidError('The answer was cut off', { repairable: false });
 
     await expect(
-      generateStructured(generate, { request, parse: () => { throw cutOff; } }, signal),
+      generateStructured(
+        generate,
+        {
+          request,
+          parse: () => {
+            throw cutOff;
+          },
+        },
+        signal,
+      ),
     ).rejects.toBe(cutOff);
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
   it.each([
     ['a runtime error from the request', () => vi.fn().mockRejectedValue(new Error('runtime')), parse],
-    ['an unexpected error from the check', () => vi.fn().mockResolvedValue(answer('ok')), () => { throw new TypeError('bug'); }],
+    [
+      'an unexpected error from the check',
+      () => vi.fn().mockResolvedValue(answer('ok')),
+      () => {
+        throw new TypeError('bug');
+      },
+    ],
   ])('passes %s through without repeating', async (_case, makeGenerate, parseFn) => {
     const generate = makeGenerate();
 
@@ -91,9 +106,7 @@ describe('generateStructured', () => {
       return answer('bad');
     });
 
-    await expect(generateStructured(generate, { request, parse }, controller.signal)).rejects.toBeInstanceOf(
-      SchemaInvalidError,
-    );
+    await expect(generateStructured(generate, { request, parse }, controller.signal)).rejects.toBeInstanceOf(SchemaInvalidError);
     expect(generate).toHaveBeenCalledTimes(1);
   });
 });

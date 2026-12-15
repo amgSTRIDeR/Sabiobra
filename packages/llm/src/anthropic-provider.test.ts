@@ -103,9 +103,7 @@ describe('AnthropicProvider.generate', () => {
   });
 
   it('throws PROVIDER_REFUSED when the model declines, instead of a repairable invalid answer', async () => {
-    const fetchFn = vi.fn<Fetch>().mockResolvedValue(
-      jsonResponse({ ...message, content: [], stop_reason: 'refusal' }),
-    );
+    const fetchFn = vi.fn<Fetch>().mockResolvedValue(jsonResponse({ ...message, content: [], stop_reason: 'refusal' }));
 
     await expect(providerWith(fetchFn).generate(request)).rejects.toMatchObject({
       name: 'LlmError',
@@ -122,11 +120,11 @@ describe('AnthropicProvider.generate', () => {
     [500, 'RUNTIME_UNAVAILABLE'],
     [529, 'RUNTIME_UNAVAILABLE'],
   ])('maps HTTP %i to %s without retrying', async (status, code) => {
-    const fetchFn = vi.fn<Fetch>(async () =>
-      jsonResponse({ type: 'error', error: { type: 'error', message: 'no' } }, status),
-    );
+    const fetchFn = vi.fn<Fetch>(async () => jsonResponse({ type: 'error', error: { type: 'error', message: 'no' } }, status));
 
-    const error = await providerWith(fetchFn).generate(request).catch((caught: unknown) => caught);
+    const error = await providerWith(fetchFn)
+      .generate(request)
+      .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(LlmError);
     expect(error).toMatchObject({ code, httpStatus: status, provider: 'anthropic' });
@@ -166,7 +164,9 @@ describe('AnthropicProvider.generate', () => {
         }),
     );
 
-    const result = providerWith(fetchFn).generate(request).catch((caught: unknown) => caught);
+    const result = providerWith(fetchFn)
+      .generate(request)
+      .catch((caught: unknown) => caught);
     await vi.advanceTimersByTimeAsync(300_000);
 
     await expect(result).resolves.toMatchObject({ code: 'MODEL_TIMEOUT' });

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { modelChoiceKey, type GenerateRequest, type GenerateResult, type ModelChoice, type PageCapture, type UserContext } from '@sabiobra/contracts';
+import {
+  modelChoiceKey,
+  type GenerateRequest,
+  type GenerateResult,
+  type ModelChoice,
+  type PageCapture,
+  type UserContext,
+} from '@sabiobra/contracts';
 import { ResultCache } from '@sabiobra/core';
 import { extractionKey, type JobExtraction } from '@sabiobra/job-analyzer';
 import { checkFit, fitKey, type FitStages } from './check-fit';
@@ -87,7 +94,13 @@ describe('checkFit', () => {
     const generate = fakeModel();
     const progress: string[] = [];
 
-    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      input,
+      new AbortController().signal,
+      (text) => progress.push(text),
+    );
 
     expect(progress).toEqual([
       'Step 1/4: reading the job',
@@ -115,7 +128,13 @@ describe('checkFit', () => {
     const generate = fakeModel(met, fails);
     const progress: string[] = [];
 
-    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      input,
+      new AbortController().signal,
+      (text) => progress.push(text),
+    );
 
     expect(progress).toEqual(['Step 1/4: reading the job', 'Step 2/4: checking eligibility']);
     expect(report).toMatchObject({
@@ -144,7 +163,14 @@ describe('checkFit', () => {
     );
 
     expect(report.usage).toEqual([
-      expect.objectContaining({ stage: 'extract', model: haiku, requests: 1, reused: false, inputTokens: 1000, outputTokens: 100 }),
+      expect.objectContaining({
+        stage: 'extract',
+        model: haiku,
+        requests: 1,
+        reused: false,
+        inputTokens: 1000,
+        outputTokens: 100,
+      }),
       expect.objectContaining({ stage: 'eligibility', model: haiku, requests: 1, inputTokens: 1000, outputTokens: 100 }),
       expect.objectContaining({ stage: 'criteria', model: haiku, requests: 2, inputTokens: 2000, outputTokens: 200 }),
       expect.objectContaining({ stage: 'match', model: cloud, requests: 1, inputTokens: 1000, outputTokens: 100 }),
@@ -156,7 +182,13 @@ describe('checkFit', () => {
     const cached = stages();
     await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(haiku)), async () => extraction);
 
-    const report = await checkFit(() => generate, cached, input, new AbortController().signal, () => {});
+    const report = await checkFit(
+      () => generate,
+      cached,
+      input,
+      new AbortController().signal,
+      () => {},
+    );
 
     expect(report.usage).toEqual([
       expect.objectContaining({ stage: 'extract', requests: 0, reused: true, inputTokens: 0 }),
@@ -169,7 +201,13 @@ describe('checkFit', () => {
     const generate = fakeModel(notMet);
     const progress: string[] = [];
 
-    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      input,
+      new AbortController().signal,
+      (text) => progress.push(text),
+    );
 
     expect(progress).toEqual([
       'Step 1/4: reading the job',
@@ -214,7 +252,13 @@ describe('checkFit', () => {
   it('sends the run instruction to every step but extraction', async () => {
     const generate = fakeModel();
 
-    await checkFit(() => generate, stages(), input, new AbortController().signal, () => {});
+    await checkFit(
+      () => generate,
+      stages(),
+      input,
+      new AbortController().signal,
+      () => {},
+    );
 
     const withInstruction = generate.mock.calls.map(([request]) =>
       request.messages.some((message) => message.content.includes('Answer in Russian.')),
@@ -250,7 +294,13 @@ describe('checkFit', () => {
     const cached = stages();
     await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(haiku)), async () => extraction);
 
-    await checkFit(() => generate, cached, input, new AbortController().signal, () => {});
+    await checkFit(
+      () => generate,
+      cached,
+      input,
+      new AbortController().signal,
+      () => {},
+    );
 
     expect(generate).toHaveBeenCalledTimes(4);
   });
@@ -296,8 +346,19 @@ describe('fitKey', () => {
 
   it.each([
     ['page', () => fitKey({ ...input, capture: { ...capture, blocks: capture.blocks.slice(1) } })],
-    ['model of a step', () => fitKey({ ...input, models: { ...models, 'job-analyzer.criteria': { provider: 'anthropic', model: 'claude-opus-5-5' } } })],
-    ['provider of a step', () => fitKey({ ...input, models: { ...models, 'job-analyzer.match': { provider: 'openai-compatible', model: 'claude-haiku-5-5' } } })],
+    [
+      'model of a step',
+      () =>
+        fitKey({ ...input, models: { ...models, 'job-analyzer.criteria': { provider: 'anthropic', model: 'claude-opus-5-5' } } }),
+    ],
+    [
+      'provider of a step',
+      () =>
+        fitKey({
+          ...input,
+          models: { ...models, 'job-analyzer.match': { provider: 'openai-compatible', model: 'claude-haiku-5-5' } },
+        }),
+    ],
     ['About me', () => fitKey({ ...input, context: { ...context, aboutMe: 'Other' } })],
     ['criteria', () => fitKey({ ...input, context: { ...context, criteria: [] } })],
     ['run instruction', () => fitKey({ ...input, runInstruction: '' })],

@@ -38,8 +38,16 @@ describe('the one model', () => {
   });
 
   it.each([
-    ['the default when it is a Claude model', { default: { ...sonnet, effort: 'low' }, actions: { 'job-analyzer.match': haiku } }, sonnet],
-    ['the first Claude step when the default is local', { default: local, actions: { 'job-analyzer.criteria': { ...haiku, effort: 'low' } } }, haiku],
+    [
+      'the default when it is a Claude model',
+      { default: { ...sonnet, effort: 'low' }, actions: { 'job-analyzer.match': haiku } },
+      sonnet,
+    ],
+    [
+      'the first Claude step when the default is local',
+      { default: local, actions: { 'job-analyzer.criteria': { ...haiku, effort: 'low' } } },
+      haiku,
+    ],
     ['nothing when every choice is local', { default: local, actions: {} }, null],
     [
       'nothing for an OpenAI-compatible choice',

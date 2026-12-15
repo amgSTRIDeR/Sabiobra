@@ -54,12 +54,7 @@ const extraction: JobExtraction = {
     { kind: 'hiring_location', text: 'US only', sourceBlockIds: ['b5'] },
     { kind: 'citizenship', text: 'no visas', sourceBlockIds: ['b5'] },
   ],
-  requirements: [
-    requirement(['b3']),
-    requirement(['b4'], 'required'),
-    requirement(['b2']),
-    requirement(['b1']),
-  ],
+  requirements: [requirement(['b3']), requirement(['b4'], 'required'), requirement(['b2']), requirement(['b1'])],
 };
 
 describe('scoreExtraction', () => {

@@ -12,15 +12,60 @@ export const DEFAULT_CAPTURE_LIMITS: CaptureLimits = { maxBlocks: 300, maxBlockC
 
 // Not page content, or holds form values that must never reach the model (PROJECT.md §7.2).
 const SKIPPED_TAGS = new Set([
-  'script', 'style', 'noscript', 'template', 'textarea', 'select', 'input',
-  'svg', 'canvas', 'iframe', 'object',
+  'script',
+  'style',
+  'noscript',
+  'template',
+  'textarea',
+  'select',
+  'input',
+  'svg',
+  'canvas',
+  'iframe',
+  'object',
 ]);
 
 const BLOCK_TAGS = new Set([
-  'address', 'article', 'aside', 'blockquote', 'body', 'caption', 'dd', 'details', 'div', 'dl',
-  'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'header', 'legend', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'summary', 'table',
-  'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'body',
+  'caption',
+  'dd',
+  'details',
+  'div',
+  'dl',
+  'dt',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'legend',
+  'li',
+  'main',
+  'nav',
+  'ol',
+  'p',
+  'pre',
+  'section',
+  'summary',
+  'table',
+  'tbody',
+  'td',
+  'tfoot',
+  'th',
+  'thead',
+  'tr',
+  'ul',
 ]);
 
 const HEADING_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
@@ -70,7 +115,11 @@ export function capturePage(document: Document, limits: CaptureLimits, scope: 'p
         const tag = childElement.localName;
         if (tag === 'br') {
           append(blockElement, ' ');
-        } else if (!SKIPPED_TAGS.has(tag) && !isHidden(childElement, view) && (scope === 'selection' || !isNoise(childElement, inPosting, noise))) {
+        } else if (
+          !SKIPPED_TAGS.has(tag) &&
+          !isHidden(childElement, view) &&
+          (scope === 'selection' || !isNoise(childElement, inPosting, noise))
+        ) {
           const isBlock = BLOCK_TAGS.has(tag);
           if (isBlock) openBlocks.delete(blockElement);
           walk(childElement, isBlock ? childElement : blockElement, inPosting || isPosting(childElement));
@@ -159,15 +208,41 @@ function normalizeWhitespace(text: string): string {
 
 /** Class and id tokens of cookie banners and ads; matched as whole tokens, so `address` or `header` stay. */
 const NOISE_TOKENS = new Set([
-  'cookie', 'cookies', 'consent', 'gdpr', 'onetrust',
-  'ad', 'ads', 'advert', 'adverts', 'advertisement', 'sponsored', 'promoted',
+  'cookie',
+  'cookies',
+  'consent',
+  'gdpr',
+  'onetrust',
+  'ad',
+  'ads',
+  'advert',
+  'adverts',
+  'advertisement',
+  'sponsored',
+  'promoted',
 ]);
 
 /** Whole accessible names of ad and consent regions. */
-const NOISE_LABELS = new Set(['ad', 'ads', 'advertisement', 'advertisements', 'sponsored', 'promoted', 'cookie consent', 'cookie banner']);
+const NOISE_LABELS = new Set([
+  'ad',
+  'ads',
+  'advertisement',
+  'advertisements',
+  'sponsored',
+  'promoted',
+  'cookie consent',
+  'cookie banner',
+]);
 
 const SOCIAL_NETWORKS = [
-  'linkedin.com', 'x.com', 'twitter.com', 'facebook.com', 'instagram.com', 'youtube.com', 'tiktok.com', 'threads.net',
+  'linkedin.com',
+  'x.com',
+  'twitter.com',
+  'facebook.com',
+  'instagram.com',
+  'youtube.com',
+  'tiktok.com',
+  'threads.net',
 ];
 
 interface NoiseContext {

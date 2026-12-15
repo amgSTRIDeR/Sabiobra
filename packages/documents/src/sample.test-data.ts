@@ -40,7 +40,9 @@ export const SAMPLE_CV: CvDocument = {
           kind: 'paragraph',
           runs: [
             { text: 'Infrastructure:', bold: true },
-            { text: ' PostgreSQL, Kafka, Redis, Docker, Kubernetes, Terraform, AWS, GitHub Actions, OpenTelemetry, Prometheus, Grafana, gRPC' },
+            {
+              text: ' PostgreSQL, Kafka, Redis, Docker, Kubernetes, Terraform, AWS, GitHub Actions, OpenTelemetry, Prometheus, Grafana, gRPC',
+            },
           ],
         },
       ],
@@ -48,24 +50,37 @@ export const SAMPLE_CV: CvDocument = {
     {
       heading: 'PROFESSIONAL EXPERIENCE',
       blocks: [
-        { kind: 'entry', title: [{ text: 'Software Engineer | Example Payments', bold: true }], dates: [{ text: 'Jan 2021 - Present', bold: true }] },
+        {
+          kind: 'entry',
+          title: [{ text: 'Software Engineer | Example Payments', bold: true }],
+          dates: [{ text: 'Jan 2021 - Present', bold: true }],
+        },
         {
           kind: 'bullet',
           runs: [
             { text: 'Built ' },
             { text: 'Ledgerline', link: 'https://github.com/jrivera-example/ledgerline' },
-            { text: ', a double-entry ledger service in Go with PostgreSQL, serving all card and bank transfer flows of the platform.' },
+            {
+              text: ', a double-entry ledger service in Go with PostgreSQL, serving all card and bank transfer flows of the platform.',
+            },
           ],
         },
         { kind: 'bullet', runs: [{ text: 'Cut p99 latency of the payment API by 35% by removing N+1 queries.' }] },
-        { kind: 'entry', title: [{ text: 'Junior Developer | Example Studio', bold: true }], dates: [{ text: 'Mar 2019 - Dec 2020', bold: true }] },
+        {
+          kind: 'entry',
+          title: [{ text: 'Junior Developer | Example Studio', bold: true }],
+          dates: [{ text: 'Mar 2019 - Dec 2020', bold: true }],
+        },
         { kind: 'bullet', runs: [{ text: 'Maintained Django services and wrote integration tests with pytest.' }] },
       ],
     },
     {
       heading: 'CERTIFICATIONS',
       blocks: [
-        { kind: 'paragraph', runs: [{ text: '• ' }, { text: 'Example Cloud Developer (2024)', link: 'https://example.com/cert' }] },
+        {
+          kind: 'paragraph',
+          runs: [{ text: '• ' }, { text: 'Example Cloud Developer (2024)', link: 'https://example.com/cert' }],
+        },
         { kind: 'paragraph', runs: [{ text: '• Example Database Specialist (2023)' }] },
       ],
     },
@@ -83,7 +98,14 @@ export const SAMPLE_STYLE: DocumentStyle = {
   margins: { top: 44, right: 36, bottom: 36, left: 36 },
   colors: { text: '#111111', link: '#1a56a6', rule: '#555555' },
   name: { size: 21, align: 'center' },
-  headerLines: { align: 'center', lines: [{ size: 11, gap: 16.5 }, { size: 9.6, gap: 13.5 }, { size: 9.6, gap: 12 }] },
+  headerLines: {
+    align: 'center',
+    lines: [
+      { size: 11, gap: 16.5 },
+      { size: 9.6, gap: 13.5 },
+      { size: 9.6, gap: 12 },
+    ],
+  },
   afterHeader: 16.5,
   heading: { size: 10.6, gapBefore: 17, gapAfter: 15, rule: { offset: 3, thickness: 0.75 } },
   body: { size: 9.8, lineGap: 12 },

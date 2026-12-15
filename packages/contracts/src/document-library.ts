@@ -40,7 +40,8 @@ export const documentLibrarySchema = z
     tracks: z.array(trackSchema).max(20),
   })
   .refine(
-    ({ instructions }) => instructions.shared.length + instructions.cv.length + instructions.letter.length <= MAX_GENERAL_INSTRUCTION_LENGTH,
+    ({ instructions }) =>
+      instructions.shared.length + instructions.cv.length + instructions.letter.length <= MAX_GENERAL_INSTRUCTION_LENGTH,
     `General instructions exceed ${MAX_GENERAL_INSTRUCTION_LENGTH} characters together`,
   )
   .refine((library) => new Set(library.tracks.map((track) => track.id)).size === library.tracks.length, 'Track IDs repeat')
@@ -54,4 +55,8 @@ export type LibraryLetter = z.infer<typeof libraryLetterSchema>;
 export type Track = z.infer<typeof trackSchema>;
 export type DocumentLibrary = z.infer<typeof documentLibrarySchema>;
 
-export const EMPTY_DOCUMENT_LIBRARY: DocumentLibrary = { version: 2, instructions: { shared: '', cv: '', letter: '' }, tracks: [] };
+export const EMPTY_DOCUMENT_LIBRARY: DocumentLibrary = {
+  version: 2,
+  instructions: { shared: '', cv: '', letter: '' },
+  tracks: [],
+};

@@ -135,7 +135,11 @@ function toAnthropicMessages(messages: GenerateRequest['messages']): AnthropicMe
     blocks ??= [];
     const marked = message.cacheBreakpoint === true && breakpoints < MAX_CACHE_BREAKPOINTS;
     if (marked) breakpoints += 1;
-    blocks.push(marked ? { type: 'text', text: message.content, cache_control: { type: 'ephemeral' } } : { type: 'text', text: message.content });
+    blocks.push(
+      marked
+        ? { type: 'text', text: message.content, cache_control: { type: 'ephemeral' } }
+        : { type: 'text', text: message.content },
+    );
     if (!message.cacheBreakpoint) {
       result.push({ role: message.role, content: blocks });
       blocks = null;

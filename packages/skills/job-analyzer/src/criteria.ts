@@ -213,7 +213,9 @@ function ruleResult(extraction: JobExtraction, criterion: Criteria[number], id: 
   const rule = criterion.rule;
   if (rule === undefined) return null;
   const kinds = new Set<string>(rule.noConditions);
-  const stated = extraction.eligibility.flatMap((item, index) => (kinds.has(item.kind) ? [{ id: `e${index + 1}`, text: item.text }] : []));
+  const stated = extraction.eligibility.flatMap((item, index) =>
+    kinds.has(item.kind) ? [{ id: `e${index + 1}`, text: item.text }] : [],
+  );
   if (stated.length > 0) {
     return {
       id,

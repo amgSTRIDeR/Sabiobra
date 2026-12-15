@@ -29,8 +29,12 @@ describe('meter', () => {
   it('adds up the tokens of every request of a stage, a repair attempt included', async () => {
     const generate = vi
       .fn()
-      .mockResolvedValueOnce(result({ promptTokens: 5000, outputTokens: 120, totalDurationMs: null, cacheReadTokens: 4400, cacheWriteTokens: 0 }))
-      .mockResolvedValueOnce(result({ promptTokens: 5100, outputTokens: 90, totalDurationMs: null, cacheReadTokens: 4400, cacheWriteTokens: 600 }));
+      .mockResolvedValueOnce(
+        result({ promptTokens: 5000, outputTokens: 120, totalDurationMs: null, cacheReadTokens: 4400, cacheWriteTokens: 0 }),
+      )
+      .mockResolvedValueOnce(
+        result({ promptTokens: 5100, outputTokens: 90, totalDurationMs: null, cacheReadTokens: 4400, cacheWriteTokens: 600 }),
+      );
     const stage = meter('criteria', haiku, generate);
 
     await stage.generate(request, signal);
@@ -71,7 +75,12 @@ describe('estimateCostUsd', () => {
   it('prices uncached input, cache reads, cache writes and output separately', () => {
     // Haiku 5.5 per million tokens: input $0.10, cache read $0.01, cache write $0.125, output $0.50.
     const cost = estimateCostUsd(
-      usage({ inputTokens: 1_000_000 + 2_000_000 + 400_000, cacheReadTokens: 2_000_000, cacheWriteTokens: 400_000, outputTokens: 1_000_000 }),
+      usage({
+        inputTokens: 1_000_000 + 2_000_000 + 400_000,
+        cacheReadTokens: 2_000_000,
+        cacheWriteTokens: 400_000,
+        outputTokens: 1_000_000,
+      }),
     );
 
     expect(cost).toBeCloseTo(0.1 + 0.02 + 0.05 + 0.5, 10);
@@ -87,7 +96,6 @@ describe('estimateCostUsd', () => {
 
     expect(cost).toBeCloseTo(expected, 10);
   });
-
 
   it.each([
     ['a Claude model without a known price', usage({ model: { provider: 'anthropic', model: 'claude-future-9' } })],
@@ -105,7 +113,12 @@ describe('usageTotals', () => {
       usage({ inputTokens: 1_000_000, outputTokens: 1_000_000 }),
     ]);
 
-    expect(totals).toEqual({ inputTokens: 1_005_000, cacheReadTokens: 0, outputTokens: 1_000_500, costUsd: expect.closeTo(0.60075, 10) });
+    expect(totals).toEqual({
+      inputTokens: 1_005_000,
+      cacheReadTokens: 0,
+      outputTokens: 1_000_500,
+      costUsd: expect.closeTo(0.60075, 10),
+    });
   });
 
   it('leaves a total unknown when any stage is unknown', () => {

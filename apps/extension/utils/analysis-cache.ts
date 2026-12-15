@@ -4,8 +4,7 @@ import type { FitReport, FitStages } from './check-fit';
 import type { StageUsage } from './usage';
 
 export type PanelResult =
-  | { kind: 'extraction'; extraction: JobExtraction; usage: StageUsage[] }
-  | { kind: 'fit'; report: FitReport };
+  { kind: 'extraction'; extraction: JobExtraction; usage: StageUsage[] } | { kind: 'fit'; report: FitReport };
 
 export interface AnalysisMeta {
   tabId: number;

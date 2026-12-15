@@ -28,7 +28,8 @@ const extraction: JobExtraction = {
   ],
 };
 
-const aboutMe = 'Location: Montevideo, Uruguay.\n\n  Programming: TypeScript, Python.  \nExperience: ~4 years in web development.\n';
+const aboutMe =
+  'Location: Montevideo, Uruguay.\n\n  Programming: TypeScript, Python.  \nExperience: ~4 years in web development.\n';
 const facts = aboutMeFacts(aboutMe);
 
 const answer = {
@@ -101,7 +102,10 @@ describe('matchKey', () => {
   });
 
   it.each([
-    ['requirements', () => matchKey({ ...extraction, requirements: [] }, facts, 'qwen3:8b', { runInstruction: 'Skip soft skills.' })],
+    [
+      'requirements',
+      () => matchKey({ ...extraction, requirements: [] }, facts, 'qwen3:8b', { runInstruction: 'Skip soft skills.' }),
+    ],
     ['facts', () => matchKey(extraction, facts.slice(1), 'qwen3:8b', { runInstruction: 'Skip soft skills.' })],
     ['model', () => matchKey(extraction, facts, 'qwen3:4b', { runInstruction: 'Skip soft skills.' })],
     ['run instruction', () => matchKey(extraction, facts, 'qwen3:8b')],

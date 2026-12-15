@@ -22,8 +22,19 @@ const cv: CvDocument = {
     {
       heading: 'PROFESSIONAL EXPERIENCE',
       blocks: [
-        { kind: 'entry', title: [{ text: 'Software Engineer | Example Corp', bold: true }], dates: [{ text: 'Jan 2021 - Present', bold: true }] },
-        { kind: 'bullet', runs: [{ text: 'Built payment APIs, see ' }, { text: 'example.com/api', link: 'https://example.com/api' }, { text: '.' }] },
+        {
+          kind: 'entry',
+          title: [{ text: 'Software Engineer | Example Corp', bold: true }],
+          dates: [{ text: 'Jan 2021 - Present', bold: true }],
+        },
+        {
+          kind: 'bullet',
+          runs: [
+            { text: 'Built payment APIs, see ' },
+            { text: 'example.com/api', link: 'https://example.com/api' },
+            { text: '.' },
+          ],
+        },
       ],
     },
     { heading: 'EDUCATION', blocks: [{ kind: 'paragraph', runs: [{ text: 'BSc Computer Science, Example University, 2016' }] }] },

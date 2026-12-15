@@ -20,7 +20,11 @@ export function wrapRuns(runs: readonly TextRun[], width: number, measure: Measu
   // Words keep their trailing spaces; a line break drops the spaces at its end. A hyphen inside
   // a word ends a token too, since browsers break there ("LLM-" / "powered").
   const tokens = runs.flatMap((run) =>
-    (run.text.match(/\S+?-(?=[\p{L}\p{N}])|\S+\s*|\s+/gu) ?? []).map((text) => ({ text, bold: run.bold === true, link: run.link })),
+    (run.text.match(/\S+?-(?=[\p{L}\p{N}])|\S+\s*|\s+/gu) ?? []).map((text) => ({
+      text,
+      bold: run.bold === true,
+      link: run.link,
+    })),
   );
   const lines: Segment[][] = [];
   let line: Segment[] = [];
