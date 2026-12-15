@@ -11,7 +11,7 @@ Estimates assume one full-time developer experienced in TypeScript.
 | S2 — Profile + matching | 1–2 weeks | Profile editor, import/export, matching, scoring — **job analysis done** |
 | C — Cloud inference | 1–2 weeks | Opt-in Anthropic and OpenAI-compatible providers, a model per action, cost work (ADR 0002) |
 | S3 — Autofill | 2–3 weeks | Generic form engine with frames and grants — **autofill done** |
-| S4 — CV Builder | 1–2 weeks | Tailored CV and PDF export — **CV done** |
+| S4 — CV Builder | 1–2 weeks | Document library, tailored CV in the user's design (ADR 0003) — **CV done** |
 | S5 — Cover Letter | 1 week | Letter and free-text answers — **cover letter done** |
 | S6 — Hardening | 1–2 weeks | E2E, evals, security tests, docs, pilot |
 
@@ -126,24 +126,33 @@ Exit: tokens and cost per job on the fixtures are measured and published next to
 
 Exit: 0 writes without approval, 0 Submits, 0 fills in frames without a grant; mapping precision and coverage measured against `PROJECT.md` §15.2.
 
-## S4 — CV Builder
+## S4 — CV Builder (ADR 0003)
 
-- [ ] Decide whether "Save job" (`PROJECT.md` §10.1, §11) is needed: results are reused only in memory for the open tab, and the user does not reopen jobs. Keep it only if CV and letter drafts must outlive the Side Panel.
-- [ ] Spike: pdfmake under the MV3 CSP with a bundled licensed font; text extraction from the output. Fall back to pdf-lib + fontkit if it fails.
-- [ ] `CvDraft` schema and fact checks (existing IDs; numbers, dates, names, technologies present in cited items).
-- [ ] Tailoring prompt; trusted rendering of contacts, employers, titles and dates from the profile.
-- [ ] Editor: accept / edit / reject per item, quick add for flagged claims, draft history, outdated-draft detection.
-- [ ] ATS template and PDF export. Property test: every draft item is present in the text extracted from the PDF.
+Built on the user's own documents instead of the profile, so it does not wait for S2 and S3.
 
-Exit: 0 unsupported claims in reviewed final documents; PDFs open and extract correctly.
+- [x] `contracts`: `CvDocument` (header, sections, entries with dates, bullets, paragraphs, runs with weight and link), `DocumentStyle` (page, margins, colours, sizes, baseline distances, heading rule, list marker, link underline), `DocumentLibrary` (tracks with base CV, letter and instructions; general instruction up to 20,000 characters) — Zod schemas with rejection tests.
+- [x] `documents`: `renderDocument` on pdf-lib with bundled Liberation Sans: wrapping at spaces and in-word hyphens, link annotations, page breaks.
+- [x] `documents`: `readDocument` on pdf.js: lines, bold, links cut out of joined text by glyph widths, right-aligned dates, vector list markers, heading rules, colours; style measured with mean distances. Rejects PDFs without text or with columns. Roundtrip tests (content equal, style within 0.6 pt) on synthetic CVs in two designs and over two pages.
+- [x] Checked locally on the first user's five CVs (`private/`, not committed): all read, re-rendered on one page, baselines within ~1 pt of the original, content read back unchanged.
+  - Known difference: the 4.5 pt indent of skill lines is not kept.
+- [ ] Spike: pdf.js worker and pdf-lib in the extension under the MV3 CSP; fonts loaded with `?url`.
+- [ ] Storage for the library (`chrome.storage.local` for now; Dexie with S1 storage), included in full export and deletion.
+- [ ] Options → Documents: tracks (add, rename, delete), upload CV and letter PDFs with a preview of what was read, track instructions, general instruction. First run imports the user's files from there.
+- [ ] Cover letters: read and render a letter (header, rule, paragraphs, sign-off) with the same engine.
+- [ ] `cv-builder.select`: propose a track for the analysed job; the user can change it.
+- [ ] `cv-builder.tailor`: base CV + job + instructions → tailored `CvDocument`; fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
+- [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instructions.
+- [ ] Evals on synthetic tracks and postings.
+- [ ] Property tests for the roundtrip with fast-check (dependency to approve).
+
+Exit: 0 changed fixed facts in exported documents; exported PDFs keep the base design, open and extract correctly.
 
 ## S5 — Cover Letter
 
-- [ ] `cover-letter` Skill: paragraphs with `factIds` and job block citations; placeholders instead of invented motivation; save answers to `notes`.
-- [ ] Reuse the S4 checks and template; copy, `.txt`, PDF.
+- [ ] `cover-letter.letter` under the general and track instructions; text for copying and PDF in the base letter design.
 - [ ] Autofill hand-off: free-text question → proposed value → normal approval cycle.
 
-Exit: 0 unsupported claims on the eval set; an answer reaches a field only after approval.
+Exit: an answer reaches a field only after approval.
 
 ## S6 — Hardening
 

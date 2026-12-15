@@ -8,8 +8,8 @@ The assistant covers one job application end to end, in this order:
 
 1. **Job analysis** — extract the requirements of a job posting and match them against the user's profile.
 2. **Form autofill** — fill application forms on different sites from approved profile data.
-3. **CV** — generate a tailored English CV as a PDF from one ATS-friendly template.
-4. **Cover letter** — write a cover letter or answers to free-text application questions.
+3. **CV** — pick the user's own CV for the job's direction and tailor it, keeping its format and design (ADR 0003).
+4. **Cover letter** — write a cover letter or answers to free-text application questions in the user's own letter design.
 
 All four rely on one **user profile**: a structured description of the user's experience, skills, certificates and preferences that the user writes and edits in the app (§9). The profile is the only source of facts; the model never invents experience.
 
@@ -33,8 +33,9 @@ All four rely on one **user profile**: a structured description of the user's ex
 | Profile | Structured profile editor, quick add from any Skill, JSON import/export |
 | Job Analyzer | Requirement extraction with sources, saved jobs, evidence matching, explainable score |
 | Autofill | Generic form engine for any site, including cross-origin iframes after a per-origin grant |
-| CV Builder | Tailored CV from profile facts, review editor, PDF export |
-| Cover Letter | Letter and free-text answers with evidence, copy / `.txt` / PDF, hand-off to Autofill |
+| Document library | Tracks (directions) with the user's base CV and cover letter PDFs and their instructions, one general instruction (ADR 0003) |
+| CV Builder | Track selection, tailored CV in the base CV's design, review editor with a diff, PDF export |
+| Cover Letter | Letter and free-text answers in the base letter's design, copy / `.txt` / PDF, hand-off to Autofill |
 | Data | Local storage, full export and deletion |
 
 ### 2.2. Language
@@ -43,7 +44,7 @@ English only: UI, job postings, profile, CV and cover letter. Non-English postin
 
 ### 2.3. Out of scope
 
-Automatic form submission, bulk or autonomous applications, CAPTCHA or anti-bot bypass, CV parsing/import from PDF or DOCX, DOCX output, editing the user's own CV file, OCR, languages other than English, page translation, generic Q&A about pages, cloud sync, multiple users, third-party plugins, arbitrary JavaScript from the LLM, MCP, RAG, in-browser LLM execution, browsers other than Chrome desktop.
+Automatic form submission, bulk or autonomous applications, CAPTCHA or anti-bot bypass, CV import from DOCX or from PDFs with several columns, images or no text layer, DOCX output, editing the user's PDF in place (a new file is rendered), OCR, languages other than English, page translation, generic Q&A about pages, cloud sync, multiple users, third-party plugins, arbitrary JavaScript from the LLM, MCP, RAG, in-browser LLM execution, browsers other than Chrome desktop.
 
 ## 3. Key decisions
 
@@ -59,7 +60,7 @@ Automatic form submission, bulk or autonomous applications, CAPTCHA or anti-bot 
 | User-authored structured profile as the only source of facts | More accurate than CV parsing, quick to correct, every fact has a stable ID |
 | DOM-first field mapping; LLM only for ambiguous fields | Cheaper, faster and more reliable than model-driven page control |
 | No automatic Submit; `click`/`navigate` not available to Skills | Limits the consequences of errors |
-| CV generated as a new PDF from one template (pdfmake) | Simplest reliable path to a readable, ATS-parsable document |
+| The user's own CV and letter PDFs read into structure and style, rendered anew with pdf.js + pdf-lib | Keeps the user's format and design; absolute layout from measured values (ADR 0003) |
 | Cross-origin form frames via `optional_host_permissions` per exact origin | Many forms are embedded iframes; narrow, user-approved access instead of `<all_urls>` |
 | Development in a Node.js dev container; browser and Ollama on the host | Reproducible toolchain, Ollama stays on host loopback |
 
@@ -107,13 +108,13 @@ Ollama requests run from the Side Panel (a trusted extension page), not from con
 | Inference | Ollama HTTP API, fetch, AbortController, NDJSON; `@anthropic-ai/sdk` and OpenAI-compatible HTTP for opt-in cloud models |
 | Page analysis | DOM APIs, JSON-LD, Mozilla Readability, MutationObserver |
 | Storage | Dexie / IndexedDB; `chrome.storage.local` for small settings |
-| Documents | pdfmake with a bundled OFL/Apache-licensed Unicode font |
+| Documents | pdfjs-dist (reading), pdf-lib + @pdf-lib/fontkit (writing), bundled Liberation Sans (SIL OFL 1.1) |
 | UI strings | Plain English strings, one module per app |
 | Quality | Vitest, fast-check, Playwright, fixture-based LLM evals, ESLint, Prettier |
 | CI | GitHub Actions or equivalent, without user data |
 | Dev environment | Dev container: Node.js LTS, pnpm via Corepack, Playwright Chromium |
 
-Versions are pinned by the lockfile and checked against the registry and an audit (`pnpm audit`, `osv-scanner`) when added. pdfmake must work under the MV3 extension CSP (no `eval`); if it does not, use pdf-lib + fontkit with an own layout. Not used: LangChain, a Python backend, vector databases, WebLLM, a custom plugin system. Docker is used only for development.
+Versions are pinned by the lockfile and checked against the registry and an audit (`pnpm audit`, `osv-scanner`) when added. pdf.js runs with `isEvalSupported: false` and a bundled worker under the MV3 CSP. Not used: LangChain, a Python backend, vector databases, WebLLM, a custom plugin system. Docker is used only for development.
 
 ## 6. Repository
 
@@ -251,7 +252,8 @@ Every LLM call of a Skill uses a registered prompt. The user can adjust each pro
 | `job-analyzer.criteria` | Check the job against the user's criteria (`preferences`) |
 | `job-analyzer.eligibility` | Check the job's legal and geographic conditions against the profile |
 | `autofill.map` | Map ambiguous form fields to allowed profile keys |
-| `cv-builder.tailor` | Select, order and reword profile items for a job |
+| `cv-builder.select` | Propose the track whose base CV fits the job best |
+| `cv-builder.tailor` | Adapt the base CV of a track to a job under the general and track instructions |
 | `cover-letter.letter` | Write a cover letter |
 | `cover-letter.answer` | Answer a free-text application question |
 
@@ -410,6 +412,8 @@ There is no Submit and no `click`/`navigate` tool. Filling a field can trigger t
 
 ### 10.3. CV Builder (`cv-builder`)
 
+> ADR 0003 changes this section: the source of facts is the base CV of the chosen track with the general and track instructions, not the profile; code checks that sections, employers, titles, dates, education, certificates and language levels stay as in the base CV, and the rest is reviewed as a diff; the PDF keeps the base CV's measured design. The text below is updated when the Skill is built.
+
 **Goal:** generate a tailored English CV for a saved job as a new PDF, using only profile facts.
 
 **Tailoring.** The LLM selects relevant profile items, orders them and proposes the summary and bullet wording. It must not create experience, dates, employers, titles, skills, numbers or certificates.
@@ -431,6 +435,8 @@ interface CvDraft {
 
 ### 10.4. Cover Letter (`cover-letter`)
 
+> ADR 0003 applies here as for CV Builder: the letter follows the general and track instructions and is rendered in the design of the track's base letter.
+
 **Goal:** write an English cover letter or an answer to a free-text application question for a saved job.
 
 Input: the analysed job, the profile (including `notes`), tone, length limit and, optionally, the question text from Autofill. Output: paragraphs in which every claim about the candidate has `factIds` and every claim about the company or role cites a job block. The checks of §10.3 apply; unsupported claims block finalisation. The model does not invent motivation: it asks clarifying questions or inserts marked placeholders that block finalisation until filled; the user can save the answers to `notes` for reuse.
@@ -444,6 +450,7 @@ Output: copy, `.txt`, PDF from the same template engine, or hand-off to Autofill
 | Profile | id, revision, schemaVersion, basics, work, education, certificates, skills, projects, languages, notes, applicationAnswers, preferences, updatedAt |
 | Job | id, url, capturedAt, normalizedData, evidenceBlocks, analysis, profileRevision |
 | CvDraft | id, jobId, profileRevision, citedItemsSnapshot, content, reviewStatus, history, updatedAt |
+| DocumentLibrary | version, generalInstruction, tracks (id, name, instructions, cv and letter: file name, document structure, measured style) |
 | CoverLetterDraft | id, jobId, profileRevision, citedItemsSnapshot, paragraphs, reviewStatus, updatedAt |
 | Task | id, skillId, skillVersion, status, stage, timestamps, errorCode, resultRef |
 | PromptOverride | promptId, baseVersion, instructions, updatedAt |
@@ -557,7 +564,7 @@ This section is the authorization referenced by `AGENTS.md`.
 | Requirement extraction | Recall ≥ 95%, precision ≥ 90% on labelled requirements |
 | Requirement matching | Precision ≥ 90% of `matched`/`partial` against labelled evidence |
 | Autofill mapping | Precision ≥ 95% among proposed supported fields; coverage ≥ 80% of eligible fields with a known value |
-| Fact errors in CV and letter | 0 unsupported claims in reviewed final documents |
+| Fact errors in CV and letter | 0 changed fixed facts (sections, employers, titles, dates, education, certificates, language levels) in exported documents (ADR 0003) |
 | Unapproved writes | 0 writes without approval, 0 Submits, 0 fills in frames without a grant |
 | External AI traffic | 0 requests to external AI services in local scenarios (network test) |
 | PDF export | Opens in common viewers; extracted text matches the draft |

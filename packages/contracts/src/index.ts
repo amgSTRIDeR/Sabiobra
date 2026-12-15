@@ -29,3 +29,21 @@ export {
   providerSettingsSchema,
 } from './model-choice';
 export type { Effort, ModelChoice, ProviderId, ProviderSettings } from './model-choice';
+export {
+  cvBlockSchema,
+  cvDocumentSchema,
+  cvSectionSchema,
+  documentStyleSchema,
+  plainText,
+  textRunSchema,
+} from './cv-document';
+export type { CvBlock, CvDocument, CvSection, DocumentStyle, TextRun } from './cv-document';
+export {
+  documentLibrarySchema,
+  EMPTY_DOCUMENT_LIBRARY,
+  libraryDocumentSchema,
+  MAX_GENERAL_INSTRUCTION_LENGTH,
+  MAX_TRACK_INSTRUCTIONS_LENGTH,
+  trackSchema,
+} from './document-library';
+export type { DocumentLibrary, LibraryDocument, Track } from './document-library';
