@@ -141,8 +141,10 @@ Built on the user's own documents instead of the profile, so it does not wait fo
 - [x] Options → Documents: tracks (add, rename, delete), CV upload with a preview of what was read and a re-rendered PDF before it is kept, track instructions, general instruction. Opened from the Side Panel.
 - [x] Letter upload on the same page, with a preview and a re-rendered PDF.
 - [x] Cover letters: `LetterDocument` and `LetterStyle` (header shared with the CV, rule under the header, paragraphs of hard lines, line and paragraph distances); `readLetter` and `renderLetter` on the same engine, roundtrip tests in two designs. Checked locally on the five letters of the first user: all read and re-rendered on one page, baselines within 0.5 pt, content read back unchanged.
-- [ ] `cv-builder.select`: propose a track for the analysed job; the user can change it.
-- [ ] `cv-builder.tailor`: base CV + job + instructions → tailored `CvDocument`; fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
+- [x] Token budget (ADR 0003 §8): general instructions in three parts (shared, CV, letter; together at most 20,000 characters; version 1 libraries move their text into the shared part on load).
+- [x] `cv-builder`: compact CV text with block IDs (no contact lines or name, links as IDs, fixed sections without IDs) and `applyCvPatch` for replace / insert / delete / move operations, rejecting edits of entries, headings and fixed sections, moves across entries and unknown links.
+- [ ] `cv-builder.select`: propose a track for the analysed job without the general instructions; skip the model when skill overlap gives a clear winner; the user can change it.
+- [ ] `cv-builder.tailor`: compact base CV + job + shared and CV instructions → operations applied with `applyCvPatch`; repeated parts first for the prompt cache; fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
 - [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instructions.
 - [ ] Evals on synthetic tracks and postings.
 - [ ] Property tests for the roundtrip with fast-check (dependency to approve).

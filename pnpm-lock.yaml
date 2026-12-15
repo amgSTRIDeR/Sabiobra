@@ -282,6 +282,15 @@ importers:
         specifier: workspace:*
         version: link:../contracts
 
+  packages/skills/cv-builder:
+    dependencies:
+      '@sabiobra/contracts':
+        specifier: workspace:*
+        version: link:../../contracts
+      '@sabiobra/skill-sdk':
+        specifier: workspace:*
+        version: link:../../skill-sdk
+
   packages/skills/job-analyzer:
     dependencies:
       '@sabiobra/contracts':

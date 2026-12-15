@@ -2,7 +2,7 @@ import { cvDocumentSchema, documentStyleSchema } from './cv-document';
 import { letterDocumentSchema, letterStyleSchema } from './letter-document';
 import { z } from './zod';
 
-/** The general instruction holds the user's whole CV and letter policy (ADR 0003). */
+/** The general instructions hold the user's whole CV and letter policy, all three parts together (ADR 0003). */
 export const MAX_GENERAL_INSTRUCTION_LENGTH = 20_000;
 export const MAX_TRACK_INSTRUCTIONS_LENGTH = 10_000;
 
@@ -29,10 +29,20 @@ export const trackSchema = z.strictObject({
 
 export const documentLibrarySchema = z
   .strictObject({
-    version: z.literal(1),
-    generalInstruction: z.string().max(MAX_GENERAL_INSTRUCTION_LENGTH),
+    version: z.literal(2),
+    /** Split by the prompts that need them, so that each sends only its part (ADR 0003, token budget). */
+    instructions: z.strictObject({
+      /** Facts and allowed embellishment: for the CV and the letter. */
+      shared: z.string(),
+      cv: z.string(),
+      letter: z.string(),
+    }),
     tracks: z.array(trackSchema).max(20),
   })
+  .refine(
+    ({ instructions }) => instructions.shared.length + instructions.cv.length + instructions.letter.length <= MAX_GENERAL_INSTRUCTION_LENGTH,
+    `General instructions exceed ${MAX_GENERAL_INSTRUCTION_LENGTH} characters together`,
+  )
   .refine((library) => new Set(library.tracks.map((track) => track.id)).size === library.tracks.length, 'Track IDs repeat')
   .refine(
     (library) => new Set(library.tracks.map((track) => track.name.toLowerCase())).size === library.tracks.length,
@@ -44,4 +54,4 @@ export type LibraryLetter = z.infer<typeof libraryLetterSchema>;
 export type Track = z.infer<typeof trackSchema>;
 export type DocumentLibrary = z.infer<typeof documentLibrarySchema>;
 
-export const EMPTY_DOCUMENT_LIBRARY: DocumentLibrary = { version: 1, generalInstruction: '', tracks: [] };
+export const EMPTY_DOCUMENT_LIBRARY: DocumentLibrary = { version: 2, instructions: { shared: '', cv: '', letter: '' }, tracks: [] };
