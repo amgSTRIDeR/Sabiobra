@@ -54,7 +54,7 @@ export function UsageView({ usage, earlierRun }: { usage: StageUsage[]; earlierR
         </tbody>
       </table>
       <small>
-        Approximate, at Claude list prices of {PRICES_AS_OF}; local models cost $0, other cloud models show tokens only.
+        Approximate, at Claude list prices of {PRICES_AS_OF}; models without a known price show tokens only.
         Output includes the model's reasoning. Reused stages cost nothing.
         {earlierRun && ' These are the tokens of the earlier run that gave this result.'}
       </small>

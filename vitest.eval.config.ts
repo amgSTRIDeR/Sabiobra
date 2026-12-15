@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-// LLM evals against a real local model; kept out of `pnpm test`, which never calls Ollama.
+// LLM evals against a real model provider; kept out of `pnpm test`, which never calls a model.
 export default defineConfig({
   test: {
     include: ['apps/extension/evals/**/*.eval.ts'],

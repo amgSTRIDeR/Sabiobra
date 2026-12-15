@@ -117,7 +117,7 @@ export function criteriaKey(
   ]);
 }
 
-/** One criterion per request: the criterion comes last, so Ollama and the prompt cache reuse the rest. */
+/** One criterion per request: the criterion comes last, so the prompt cache reuses the rest. */
 export function buildCriterionRequest(
   extraction: JobExtraction,
   criterion: Criteria[number],

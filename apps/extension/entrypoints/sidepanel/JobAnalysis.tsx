@@ -7,7 +7,7 @@ import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
 import { meter } from '@/utils/usage';
 import { generateFor } from '@sabiobra/llm';
-import { buildProviders, checkCloudAccess, modelLabel } from '@/utils/providers';
+import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from './ModelsPanel';
 import { ExtractionView } from './ExtractionView';
 import { FitReportView } from './FitReportView';
@@ -68,7 +68,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         setState({ status: 'failed', message: 'Another analysis is running in this panel. Cancel it or wait.' });
         return;
       }
-      const failure = analysisFailure(error, browser.runtime.id);
+      const failure = analysisFailure(error);
       if (failure.kind === 'cancelled') {
         setState({ status: 'cancelled' });
       } else {
@@ -112,7 +112,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         models,
         context: userContext,
         runInstruction,
-        describeModel: (choice: ModelChoice) => modelLabel(choice, providers),
+        describeModel: modelLabel,
       };
       await follow(
         analysisRunner.run(
@@ -120,7 +120,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           async (signal, setProgress) => ({
             kind: 'fit',
             report: await (async () => {
-              await checkCloudAccess(Object.values(models), providers, hasPermission);
+              await checkProviderAccess(Object.values(models), providers, hasPermission);
               return checkFit(generator, fitStages, input, signal, setProgress);
             })(),
           }),
@@ -135,8 +135,8 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         analysisRunner.run(
           key,
           async (signal, setProgress) => {
-            setProgress(`reading the job · ${modelLabel(extract, providers)}`);
-            await checkCloudAccess([extract], providers, hasPermission);
+            setProgress(`reading the job · ${modelLabel(extract)}`);
+            await checkProviderAccess([extract], providers, hasPermission);
             const counter = meter('extract', extract, generator(extract));
             const { value, reused } = await fitStages.extraction.getOrCompute(key, () =>
               extractJob(counter.generate, capture, extract.model, signal),
@@ -210,7 +210,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           </button>
         </p>
       )}
-      {ready === null && state.status !== 'analyzing' && <p>Choose models above to analyze this page.</p>}
+      {ready === null && state.status !== 'analyzing' && <p>Add a Claude API key and choose a model above to analyze this page.</p>}
       {noText && <p>This page has no readable text to analyze.</p>}
 
       {state.status === 'cancelled' && <p role="status">Analysis cancelled.</p>}

@@ -3,7 +3,7 @@ import { modelChoiceKey, modelChoiceSchema, providerSettingsSchema } from './mod
 
 describe('modelChoiceSchema', () => {
   it.each([
-    { provider: 'ollama', model: 'qwen3:8b' },
+    { provider: 'anthropic', model: 'claude-haiku-5-5' },
     { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'low' },
     { provider: 'openai-compatible', model: 'gpt-5-mini', effort: 'medium' },
   ])('accepts %j', (choice) => {
@@ -12,9 +12,10 @@ describe('modelChoiceSchema', () => {
 
   it.each([
     ['an unknown provider', { provider: 'gemini', model: 'x' }],
+    ['the removed local provider', { provider: 'ollama', model: 'qwen3:8b' }],
     ['an empty model', { provider: 'anthropic', model: '' }],
     ['an unknown effort', { provider: 'anthropic', model: 'x', effort: 'max' }],
-    ['an extra field', { provider: 'ollama', model: 'x', endpoint: 'http://evil' }],
+    ['an extra field', { provider: 'anthropic', model: 'x', endpoint: 'http://evil' }],
   ])('rejects %s', (_case, choice) => {
     expect(modelChoiceSchema.safeParse(choice).success).toBe(false);
   });
@@ -23,7 +24,7 @@ describe('modelChoiceSchema', () => {
 describe('modelChoiceKey', () => {
   it('differs by provider, model and effort, so a cached result never crosses them', () => {
     const keys = [
-      modelChoiceKey({ provider: 'ollama', model: 'm' }),
+      modelChoiceKey({ provider: 'anthropic', model: 'm' }),
       modelChoiceKey({ provider: 'openai-compatible', model: 'm' }),
       modelChoiceKey({ provider: 'openai-compatible', model: 'n' }),
       modelChoiceKey({ provider: 'openai-compatible', model: 'n', effort: 'low' }),

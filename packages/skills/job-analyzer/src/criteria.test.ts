@@ -81,7 +81,7 @@ describe('buildCriterionRequest', () => {
     expect(user).toContain('Answer in Russian.');
   });
 
-  // Ollama reuses the evaluated prompt prefix, so only the criterion differs between requests.
+  // The prompt cache reuses the prefix, so only the criterion differs between requests.
   it('puts the criterion last, after everything that is the same for every criterion', () => {
     const other = buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b', { runInstruction: 'Answer in Russian.' });
     const otherUser = joinContinued(other.messages)[1]?.content ?? '';

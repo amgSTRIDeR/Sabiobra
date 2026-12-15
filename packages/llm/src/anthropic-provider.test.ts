@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnthropicProvider } from './anthropic-provider';
-import { LlmError } from './ollama-provider';
+import { LlmError } from './llm-error';
 
 type Fetch = (url: string | URL | Request, init?: RequestInit) => Promise<Response>;
 

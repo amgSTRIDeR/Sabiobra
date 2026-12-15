@@ -3,7 +3,6 @@ import type { GenerateResult, ModelChoice } from '@sabiobra/contracts';
 import { estimateCostUsd, meter, usageTotals, type StageUsage } from './usage';
 
 const haiku: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5', effort: 'low' };
-const local: ModelChoice = { provider: 'ollama', model: 'qwen3:8b' };
 
 function result(usage: GenerateResult['usage']): GenerateResult {
   return { content: '{}', finishReason: 'stop', usage };
@@ -51,7 +50,7 @@ describe('meter', () => {
 
   it('leaves token totals unknown when a provider does not report them', async () => {
     const generate = vi.fn().mockResolvedValue(result({ promptTokens: null, outputTokens: 50, totalDurationMs: null }));
-    const stage = meter('extract', local, generate);
+    const stage = meter('extract', haiku, generate);
 
     await stage.generate(request, signal);
 
@@ -89,9 +88,6 @@ describe('estimateCostUsd', () => {
     expect(cost).toBeCloseTo(expected, 10);
   });
 
-  it('costs nothing for a local model', () => {
-    expect(estimateCostUsd(usage({ model: local, inputTokens: 5000, outputTokens: 500 }))).toBe(0);
-  });
 
   it.each([
     ['a Claude model without a known price', usage({ model: { provider: 'anthropic', model: 'claude-future-9' } })],
@@ -105,11 +101,11 @@ describe('estimateCostUsd', () => {
 describe('usageTotals', () => {
   it('adds up tokens and costs of all stages', () => {
     const totals = usageTotals([
-      usage({ model: local, inputTokens: 5000, outputTokens: 500 }),
+      usage({ inputTokens: 5000, outputTokens: 500 }),
       usage({ inputTokens: 1_000_000, outputTokens: 1_000_000 }),
     ]);
 
-    expect(totals).toEqual({ inputTokens: 1_005_000, cacheReadTokens: 0, outputTokens: 1_000_500, costUsd: expect.closeTo(0.6, 10) });
+    expect(totals).toEqual({ inputTokens: 1_005_000, cacheReadTokens: 0, outputTokens: 1_000_500, costUsd: expect.closeTo(0.60075, 10) });
   });
 
   it('leaves a total unknown when any stage is unknown', () => {

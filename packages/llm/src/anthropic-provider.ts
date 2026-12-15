@@ -1,12 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { ErrorCode, GenerateRequest, GenerateResult, LLMProvider } from '@sabiobra/contracts';
-import { LlmError } from './ollama-provider';
+import { LlmError } from './llm-error';
 import { REASONING_ALLOWANCE_TOKENS } from './reasoning-allowance';
 
 /** The only Claude API origin; requested as an exact host permission (ADR 0002). */
 export const ANTHROPIC_ORIGIN = 'https://api.anthropic.com';
 
-// Same overall limit as local generation (PROJECT.md §8.1).
+// Overall limit for one request.
 const GENERATE_TIMEOUT_MS = 300_000;
 
 export interface AnthropicProviderOptions {
@@ -15,7 +15,7 @@ export interface AnthropicProviderOptions {
   fetch?: (url: string | URL | Request, init?: RequestInit) => Promise<Response>;
 }
 
-/** Opt-in cloud generation through the Claude API (PROJECT.md §8.3). */
+/** Generation through the Claude API with the user's own key (ADR 0004). */
 export class AnthropicProvider implements Pick<LLMProvider, 'id' | 'generate'> {
   readonly id = 'anthropic';
   private readonly client: Anthropic;

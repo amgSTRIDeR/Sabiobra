@@ -75,7 +75,7 @@ describe('buildExtractionRequest', () => {
     expect(JSON.parse(data ?? '')).toEqual({ pageTitle: capture.title, blocks: capture.blocks });
   });
 
-  // Ollama turns `format` into a grammar only; the model learns what the fields mean from the prompt.
+  // Structured output constrains the form only; the model learns what the fields mean from the prompt.
   it('shows the model the JSON Schema it must follow, before the data', () => {
     const request = buildExtractionRequest(capture, 'qwen3:8b');
     const user = joinContinued(request.messages)[1]?.content ?? '';
@@ -203,7 +203,7 @@ describe('extractJob', () => {
   });
 
   it('passes runtime errors through unchanged', async () => {
-    const failure = Object.assign(new Error('Ollama is not reachable'), { code: 'RUNTIME_UNAVAILABLE' });
+    const failure = Object.assign(new Error('The model provider is not reachable'), { code: 'RUNTIME_UNAVAILABLE' });
     const generate = vi.fn().mockRejectedValue(failure);
 
     await expect(extractJob(generate, capture, 'qwen3:8b', new AbortController().signal)).rejects.toBe(failure);

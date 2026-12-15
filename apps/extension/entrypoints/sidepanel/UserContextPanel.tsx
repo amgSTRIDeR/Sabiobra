@@ -32,7 +32,7 @@ let nextKey = 0;
 const toRows = (context: UserContext): CriterionRow[] =>
   context.criteria.map((criterion) => ({ key: nextKey++, ...criterion }));
 
-/** Collapsible editor for what the user tells the app about themselves; saved locally only. */
+/** Collapsible editor for what the user tells the app about themselves; saved in this browser only. */
 export function UserContextPanel(props: { state: UserContextState; onSave: (context: UserContext) => Promise<void> }) {
   const { state, onSave } = props;
   const saved = state.status === 'loaded' ? state.context : EMPTY_USER_CONTEXT;

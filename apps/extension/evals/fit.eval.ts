@@ -1,6 +1,6 @@
 // LLM eval of matching, the eligibility check and the criteria check on hand-written extractions of the synthetic postings
 // (ADR 0002, C2). Runs only through `pnpm eval` in the one-off `eval` container (PROJECT.md §14.1);
-// cloud runs send the synthetic scenarios only and cost money.
+// runs send the synthetic scenarios only and cost money.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { GenerateResult } from '@sabiobra/contracts';
 import {

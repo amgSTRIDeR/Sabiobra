@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ModelInfo } from '@sabiobra/contracts';
 import { JobAnalysis } from './JobAnalysis';
 import { ModelsPanel, type ReadyModels } from './ModelsPanel';
 import { PageReadError, readActivePage, type ActivePage, type ReadScope } from './read-page';
-import { RuntimeStatus } from './RuntimeStatus';
 import { UserContextPanel } from './UserContextPanel';
 import { usePageAccess, type PageAccess } from './use-page-access';
 import { usePageChange } from './use-page-change';
@@ -24,7 +22,6 @@ type ReadState =
 
 export function App() {
   const [state, setState] = useState<ReadState>({ status: 'idle' });
-  const [localModels, setLocalModels] = useState<ModelInfo[] | null>(null);
   const [ready, setReady] = useState<ReadyModels | null>(null);
   const access = usePageAccess();
   const userContext = useUserContext();
@@ -50,13 +47,13 @@ export function App() {
       setState({ status: 'done', page });
     } catch (error) {
       if (!(error instanceof PageReadError)) throw error;
-      // Local DevTools only; nothing leaves the machine.
+      // DevTools of this panel only; nothing is sent anywhere.
       console.error(error);
       setState({ status: 'error', message: error.message });
     }
   }, []);
 
-  // Reading stays local to the panel; the model runs only on an explicit "Analyze job".
+  // Reading stays in the panel; the model runs only on an explicit "Analyze job".
   useEffect(() => {
     if (access === 'granted' && state.status === 'idle') void readPage();
   }, [access, state.status, readPage]);
@@ -68,8 +65,7 @@ export function App() {
       <button type="button" onClick={() => void browser.runtime.openOptionsPage()}>
         CVs &amp; instructions
       </button>
-      <RuntimeStatus onLocalModels={setLocalModels} />
-      <ModelsPanel localModels={localModels} onReady={setReady} />
+      <ModelsPanel onReady={setReady} />
       <UserContextPanel state={userContext.state} onSave={userContext.save} />
       <p role="status">{ACCESS_TEXT[access]}</p>
       {state.status === 'reading' && (

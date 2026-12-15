@@ -11,7 +11,7 @@ export interface StructuredCall<T> {
 /**
  * Runs a structured request with at most one repair attempt (PROJECT.md §7.1). The repair repeats
  * the request with the rejection reason but without the invalid answer: adding the answer could
- * overflow the context, and Ollama would then silently drop the start of the prompt, rules included.
+ * push a long prompt past the model's context, and it would add tokens paid for the retry.
  */
 export async function generateStructured<T>(
   generate: Generate,

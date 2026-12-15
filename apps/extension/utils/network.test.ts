@@ -3,10 +3,12 @@ import type { ModelChoice, PageCapture, UserContext } from '@sabiobra/contracts'
 import { ResultCache } from '@sabiobra/core';
 import { generateFor } from '@sabiobra/llm';
 import { checkFit, type FitStages } from './check-fit';
+import { stepModels } from './model-setting';
 import { buildProviders } from './providers';
 
-// Network locality (PROJECT.md §15.2, ADR 0002): every request of a run goes only to the
-// providers the user chose for its steps. Runs the real providers over a recording fetch.
+// Network isolation (PROJECT.md §15.2, ADR 0004): every request of a run goes only to the Claude
+// API, even when settings of a provider the extension no longer offers are still stored. Runs the
+// real providers over a recording fetch.
 
 const capture: PageCapture = {
   url: 'https://jobs.example.com/1',
@@ -67,14 +69,11 @@ function json(body: unknown): Response {
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 }
 
-/** Answers like each provider's API and records every URL it was asked for. */
+/** Answers like the Claude API and records every URL it was asked for; any other host fails. */
 function recordingFetch() {
   return vi.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = String(input instanceof Request ? input.url : input);
     const body = JSON.parse(String(init?.body)) as Record<string, any>;
-    if (url.startsWith('http://127.0.0.1:11434/')) {
-      return json({ message: { content: answerFor(body.format) }, done: true, done_reason: 'stop' });
-    }
     if (url.startsWith('https://api.anthropic.com/')) {
       return json({
         id: 'msg',
@@ -87,11 +86,6 @@ function recordingFetch() {
         usage: { input_tokens: 1, output_tokens: 1 },
       });
     }
-    if (url.startsWith('https://openrouter.ai/')) {
-      return json({
-        choices: [{ message: { content: answerFor(body.response_format.json_schema.schema) }, finish_reason: 'stop' }],
-      });
-    }
     throw new TypeError(`Unexpected request to ${url}`);
   });
 }
@@ -100,48 +94,35 @@ function stages(): FitStages {
   return { extraction: new ResultCache(5), eligibility: new ResultCache(5), matches: new ResultCache(5), criteria: new ResultCache(5) };
 }
 
-async function hostsOfRun(models: Record<'extract' | 'match' | 'criteria', ModelChoice>): Promise<string[]> {
+async function hostsOfRun(model: ModelChoice): Promise<string[]> {
   const fetchSpy = recordingFetch();
   vi.stubGlobal('fetch', fetchSpy);
   const providers = buildProviders(providerSettings);
   await checkFit(
     (choice) => generateFor(choice, providers),
     stages(),
-    {
-      capture,
-      models: {
-        'job-analyzer.extract': models.extract,
-        'job-analyzer.match': models.match,
-        'job-analyzer.criteria': models.criteria,
-      },
-      context,
-      runInstruction: '',
-    },
+    { capture, models: stepModels(model), context, runInstruction: '' },
     new AbortController().signal,
     () => {},
   );
   return fetchSpy.mock.calls.map(([input]) => new URL(String(input instanceof Request ? input.url : input)).host);
 }
 
-const local: ModelChoice = { provider: 'ollama', model: 'qwen3:8b' };
-const claude: ModelChoice = { provider: 'anthropic', model: 'claude-sonnet-5-5' };
-const compat: ModelChoice = { provider: 'openai-compatible', model: 'gpt-5-mini' };
-
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('network locality', () => {
-  it('contacts only local Ollama when every step is local, even with cloud providers configured', async () => {
-    const hosts = await hostsOfRun({ extract: local, match: local, criteria: local });
+describe('network isolation', () => {
+  it('sends every step only to the Claude API', async () => {
+    const hosts = await hostsOfRun({ provider: 'anthropic', model: 'claude-haiku-5-5' });
 
-    expect(hosts).toEqual(['127.0.0.1:11434', '127.0.0.1:11434', '127.0.0.1:11434', '127.0.0.1:11434']);
+    expect(hosts).toEqual(['api.anthropic.com', 'api.anthropic.com', 'api.anthropic.com', 'api.anthropic.com']);
   });
 
-  it('sends each step only to the provider chosen for it', async () => {
-    const hosts = await hostsOfRun({ extract: local, match: claude, criteria: compat });
-
-    // The eligibility check runs on the criteria model.
-    expect(hosts).toEqual(['127.0.0.1:11434', 'openrouter.ai', 'openrouter.ai', 'api.anthropic.com']);
+  it('contacts nothing for a stored provider the extension does not offer', async () => {
+    await expect(hostsOfRun({ provider: 'openai-compatible', model: 'gpt-5-mini' })).rejects.toMatchObject({
+      code: 'PROVIDER_AUTH_FAILED',
+    });
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 });
