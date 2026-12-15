@@ -41,7 +41,7 @@ A short record of finished work; details are in the commits and ADRs.
 ## K — Profile, library, skills (ADR 0004)
 
 - [ ] `contracts`: form card schema; `Skill` (id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID); library file records. Rejection tests.
-- [ ] Library: one list of CV and letter files instead of tracks. Migration: each track becomes its files plus one skill with the track's instructions and the general instruction appended. Tests on fixtures of the old format.
+- [ ] Library: one list of CV and letter files instead of tracks. No migration (ADR 0004): a stored library of the old version is removed on load with a notice. Tests on a fixture of the old format.
 - [ ] Options → Profile: About me, criteria and the form card in one place; Options → Library; Options → Skills with templates, instruction editor, length limit and the approximate prompt size and cost per run.
 - [ ] Prompt assembly with the layers of `PROJECT.md` §7.3: capability instruction and general analysis instruction as app layers, the skill instruction as a user layer. Tests: layer order, locked rules always present, user text never after the contract reminder.
 - [ ] Side Panel: skill buttons, run instruction, results per capability; after an analysis, the skills that apply (code, no model call).
