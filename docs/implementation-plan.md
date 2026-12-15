@@ -139,8 +139,8 @@ Built on the user's own documents instead of the profile, so it does not wait fo
 - [x] Storage for the library in `chrome.storage.local` (key `documents.library`, validated on load and save; an unreadable library is reported and left untouched).
 - [ ] Include the library in full export and deletion when they are built (S1 storage, Dexie).
 - [x] Options → Documents: tracks (add, rename, delete), CV upload with a preview of what was read and a re-rendered PDF before it is kept, track instructions, general instruction. Opened from the Side Panel.
-- [ ] Letter upload on the same page, after letters can be read.
-- [ ] Cover letters: read and render a letter (header, rule, paragraphs, sign-off) with the same engine.
+- [x] Letter upload on the same page, with a preview and a re-rendered PDF.
+- [x] Cover letters: `LetterDocument` and `LetterStyle` (header shared with the CV, rule under the header, paragraphs of hard lines, line and paragraph distances); `readLetter` and `renderLetter` on the same engine, roundtrip tests in two designs. Checked locally on the five letters of the first user: all read and re-rendered on one page, baselines within 0.5 pt, content read back unchanged.
 - [ ] `cv-builder.select`: propose a track for the analysed job; the user can change it.
 - [ ] `cv-builder.tailor`: base CV + job + instructions → tailored `CvDocument`; fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
 - [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instructions.

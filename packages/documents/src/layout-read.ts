@@ -7,7 +7,7 @@ export class UnsupportedLayoutError extends Error {
   override readonly name = 'UnsupportedLayoutError';
 }
 
-interface Line {
+export interface Line {
   page: number;
   y: number;
   size: number;
@@ -35,10 +35,7 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
   const [nameLine, ...rest] = lines;
   const bodySize = mostCommon(rest.map((line) => [round(line.size), plain(line.runs).length] as const)) ?? nameLine!.size;
 
-  const withRight = rest.filter((line) => line.right !== null);
-  if (withRight.length >= 6 && withRight.length > rest.length * 0.4) {
-    throw new UnsupportedLayoutError('The PDF has text in several columns. Only single-column documents are supported.');
-  }
+  checkSingleColumn(rest);
 
   const rules = pages.map((page) => page.shapes.filter((shape) => isRule(shape, page) && !underLink(shape, page.links)));
   const ruleBelow = (line: Line) =>
@@ -116,7 +113,6 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
   const textColor = mostCommon(pages.flatMap((page) => [...page.textColors])) ?? '#000000';
   const lineGap = mean(wraps) ?? round(bodySize * 1.2);
   const blockGap = mean(blockGaps) ?? lineGap;
-  const centered = (line: Line) => Math.abs((line.x + line.end) / 2 - first.width / 2) < 3;
 
   const style: DocumentStyle = {
     version: 1,
@@ -130,14 +126,10 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
     },
     colors: {
       text: textColor,
-      link: allShapes[0]?.color ?? textColor,
+      link: linkColor(pages, allShapes, textColor),
       rule: headingRule?.[1]?.color ?? textColor,
     },
-    name: { size: round(nameLine!.size), align: centered(nameLine!) ? 'center' : 'left' },
-    headerLines: {
-      align: headerLines[0] && !centered(headerLines[0]) ? 'left' : 'center',
-      lines: headerLines.map((line, index) => ({ size: round(line.size), gap: round((index === 0 ? nameLine! : headerLines[index - 1]!).y - line.y) })),
-    },
+    ...headerStyle(nameLine!, headerLines, first.width),
     afterHeader: round((headerLines.at(-1) ?? nameLine!).y - sections[0]!.heading.y),
     heading: {
       size: round(sections[0]!.heading.size),
@@ -162,7 +154,35 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
   return { document, style };
 }
 
-function buildLines(page: RawPage, pageIndex: number, measure: Measure): Line[] {
+/** Text beside text on most lines means columns, which the single-column reader would garble. */
+export function checkSingleColumn(lines: Line[]) {
+  const withRight = lines.filter((line) => line.right !== null);
+  if (withRight.length >= 6 && withRight.length > lines.length * 0.4) {
+    throw new UnsupportedLayoutError('The PDF has text in several columns. Only single-column documents are supported.');
+  }
+}
+
+/** Size and alignment of the name and of each header line, with baseline distances. */
+export function headerStyle(nameLine: Line, headerLines: Line[], pageWidth: number): Pick<DocumentStyle, 'name' | 'headerLines'> {
+  const centered = (line: Line) => Math.abs((line.x + line.end) / 2 - pageWidth / 2) < 3;
+  return {
+    name: { size: round(nameLine.size), align: centered(nameLine) ? 'center' : 'left' },
+    headerLines: {
+      align: headerLines[0] && !centered(headerLines[0]) ? 'left' : 'center',
+      lines: headerLines.map((line, index) => ({ size: round(line.size), gap: round((index === 0 ? nameLine : headerLines[index - 1]!).y - line.y) })),
+    },
+  };
+}
+
+/** The colour of link underlines; without them, the other colour text is drawn in, when there are links. */
+export function linkColor(pages: RawPage[], underlines: RawShape[], textColor: string): string {
+  if (underlines[0]) return underlines[0].color;
+  if (!pages.some((page) => page.links.length > 0)) return textColor;
+  const others = pages.flatMap((page) => [...page.textColors].filter(([value]) => value !== textColor));
+  return mostCommon(others) ?? textColor;
+}
+
+export function buildLines(page: RawPage, pageIndex: number, measure: Measure): Line[] {
   const items = [...page.items].sort((a, b) => b.y - a.y || a.x - b.x);
   const groups: RawItem[][] = [];
   for (const item of items) {
@@ -301,7 +321,7 @@ function appendRun(runs: TextRun[], run: TextRun) {
   else runs.push({ ...run });
 }
 
-function joinRuns(head: TextRun[], tail: TextRun[]): TextRun[] {
+export function joinRuns(head: TextRun[], tail: TextRun[]): TextRun[] {
   const joined = head.map((run) => ({ ...run }));
   const last = joined.at(-1);
   // A browser also breaks after a hyphen inside a word ("LLM-" / "powered").
@@ -311,23 +331,24 @@ function joinRuns(head: TextRun[], tail: TextRun[]): TextRun[] {
 }
 
 /** The line continues the block above when its first word would not have fitted there. */
-function continues(previous: Line, line: Line, right: number): boolean {
-  return previous.end + line.spaceWidth + line.firstWordWidth > right + 0.5;
+export function continues(previous: Line, line: Line, right: number): boolean {
+  // A small tolerance only: a larger one turns real wraps of long words into hard breaks.
+  return previous.end + line.spaceWidth + line.firstWordWidth > right + 0.2;
 }
 
-function isRule(shape: RawShape, page: RawPage): boolean {
+export function isRule(shape: RawShape, page: RawPage): boolean {
   return shape.height <= 3 && shape.width >= 20 && shape.width < page.width;
 }
 
-function underLink(shape: RawShape, links: RawLink[]): boolean {
+export function underLink(shape: RawShape, links: RawLink[]): boolean {
   return links.some((link) => shape.x >= link.x1 - 1 && shape.x + shape.width <= link.x2 + 1 && shape.y >= link.y1 - 2 && shape.y <= link.y2);
 }
 
-function plain(runs: TextRun[]): string {
+export function plain(runs: TextRun[]): string {
   return runs.map((run) => run.text).join('');
 }
 
-function push(values: number[], value: number | null) {
+export function push(values: number[], value: number | null) {
   if (value !== null) values.push(value);
 }
 
@@ -335,17 +356,17 @@ function push(values: number[], value: number | null) {
  * The mean, not the median: browsers round line positions to device pixels, so the distances
  * alternate (12, 11.25, 12 …) and only their mean keeps the page length.
  */
-function mean(values: number[]): number | undefined {
+export function mean(values: number[]): number | undefined {
   if (values.length === 0) return undefined;
   return round(values.reduce((sum, value) => sum + value, 0) / values.length);
 }
 
-function mostCommon<T>(weighted: Iterable<readonly [T, number]>): T | undefined {
+export function mostCommon<T>(weighted: Iterable<readonly [T, number]>): T | undefined {
   const totals = new Map<T, number>();
   for (const [value, weight] of weighted) totals.set(value, (totals.get(value) ?? 0) + weight);
   return [...totals].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-function round(value: number): number {
+export function round(value: number): number {
   return Math.round(value * 100) / 100;
 }

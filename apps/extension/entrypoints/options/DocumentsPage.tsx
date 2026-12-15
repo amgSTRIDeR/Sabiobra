@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { MAX_GENERAL_INSTRUCTION_LENGTH, MAX_TRACK_INSTRUCTIONS_LENGTH, type DocumentLibrary, type LibraryDocument, type Track } from '@sabiobra/contracts';
-import { importDocument, renderDocument } from '@sabiobra/documents';
+import { useState, type ReactNode } from 'react';
+import { MAX_GENERAL_INSTRUCTION_LENGTH, MAX_TRACK_INSTRUCTIONS_LENGTH, type DocumentLibrary, type Track } from '@sabiobra/contracts';
+import { importDocument, importLetter, renderDocument, renderLetter, type ImportResult } from '@sabiobra/documents';
 import { browserPdfJs, loadFonts } from '@sabiobra/documents/browser';
 import { addTrack, removeTrack, renameTrack, TrackEditError, updateTrack } from '@/utils/track-edit';
-import { DocumentPreview } from './DocumentPreview';
+import { DocumentPreview, LetterPreview } from './DocumentPreview';
 import { useDocumentLibrary } from './use-document-library';
 
 type Save = (library: DocumentLibrary) => Promise<void>;
@@ -100,21 +100,12 @@ function InstructionEditor(props: { label: string; saved: string; max: number; r
   );
 }
 
-type Upload = { status: 'idle' } | { status: 'reading' } | { status: 'read'; document: LibraryDocument; pages: number } | { status: 'failed'; reason: string };
-
 function TrackCard(props: { track: Track; library: DocumentLibrary; save: Save; apply: (change: () => DocumentLibrary) => Promise<boolean> }) {
   const { track, library, save, apply } = props;
   const [name, setName] = useState(track.name);
-  const [upload, setUpload] = useState<Upload>({ status: 'idle' });
-
-  const readFile = async (file: File) => {
-    setUpload({ status: 'reading' });
-    const result = await importDocument(new Uint8Array(await file.arrayBuffer()), file.name, browserPdfJs, await loadFonts());
-    setUpload(result.ok ? { status: 'read', document: result.document, pages: result.pages } : { status: 'failed', reason: result.reason });
-  };
 
   const remove = () => {
-    if (window.confirm(`Delete the track "${track.name}" with its CV and instructions?`)) void save(removeTrack(library, track.id));
+    if (window.confirm(`Delete the track "${track.name}" with its documents and instructions?`)) void save(removeTrack(library, track.id));
   };
 
   return (
@@ -134,10 +125,76 @@ function TrackCard(props: { track: Track; library: DocumentLibrary; save: Save; 
         </button>
       </form>
 
-      <h4>Base CV</h4>
-      {track.cv === null ? <p>No CV yet.</p> : <SavedDocument document={track.cv} onRemove={() => void save(updateTrack(library, track.id, { cv: null }))} />}
+      <DocumentSlot
+        title="Base CV"
+        noun="CV"
+        saved={track.cv}
+        read={async (data, fileName) => importDocument(data, fileName, browserPdfJs, await loadFonts())}
+        render={async (cv) => renderDocument(cv.document, cv.style, await loadFonts())}
+        preview={(cv) => <DocumentPreview document={cv.document} />}
+        onChange={(cv) => save(updateTrack(library, track.id, { cv }))}
+      />
+      <DocumentSlot
+        title="Base cover letter"
+        noun="letter"
+        saved={track.letter}
+        read={async (data, fileName) => importLetter(data, fileName, browserPdfJs, await loadFonts())}
+        render={async (letter) => renderLetter(letter.document, letter.style, await loadFonts())}
+        preview={(letter) => <LetterPreview document={letter.document} />}
+        onChange={(letter) => save(updateTrack(library, track.id, { letter }))}
+      />
+
+      <InstructionEditor
+        label="Track instructions"
+        saved={track.instructions}
+        max={MAX_TRACK_INSTRUCTIONS_LENGTH}
+        rows={4}
+        onSave={(text) => save(updateTrack(library, track.id, { instructions: text }))}
+      />
+    </article>
+  );
+}
+
+type Upload<T> = { status: 'idle' } | { status: 'reading' } | { status: 'read'; document: T; pages: number } | { status: 'failed'; reason: string };
+
+/** One base document of a track: what is kept, and an upload that is checked before it replaces it. */
+function DocumentSlot<T extends { fileName: string }>(props: {
+  title: string;
+  noun: string;
+  saved: T | null;
+  read: (data: Uint8Array, fileName: string) => Promise<ImportResult<T>>;
+  render: (document: T) => Promise<Uint8Array>;
+  preview: (document: T) => ReactNode;
+  onChange: (document: T | null) => Promise<void>;
+}) {
+  const { title, noun, saved, read, render, preview, onChange } = props;
+  const [upload, setUpload] = useState<Upload<T>>({ status: 'idle' });
+
+  const readFile = async (file: File) => {
+    setUpload({ status: 'reading' });
+    const result = await read(new Uint8Array(await file.arrayBuffer()), file.name);
+    setUpload(result.ok ? { status: 'read', document: result.document, pages: result.pages } : { status: 'failed', reason: result.reason });
+  };
+
+  return (
+    <div>
+      <h4>{title}</h4>
+      {saved === null ? (
+        <p>No {noun} yet.</p>
+      ) : (
+        <details>
+          <summary>{saved.fileName}</summary>
+          {preview(saved)}
+          <button type="button" onClick={() => void openRendered(render(saved))}>
+            Open as the app will render it
+          </button>{' '}
+          <button type="button" onClick={() => void onChange(null)}>
+            Remove {noun}
+          </button>
+        </details>
+      )}
       <label>
-        {track.cv === null ? 'Upload a CV (PDF, one column)' : 'Replace with another PDF'}{' '}
+        {saved === null ? `Upload a ${noun} (PDF, one column)` : 'Replace with another PDF'}{' '}
         <input
           type="file"
           accept="application/pdf,.pdf"
@@ -154,13 +211,13 @@ function TrackCard(props: { track: Track; library: DocumentLibrary; save: Save; 
         <div>
           <p role="status">
             Read {upload.document.fileName} ({upload.pages} {upload.pages === 1 ? 'page' : 'pages'}). Check the text below, then
-            keep it as this track's CV.
+            keep it as this track's {noun}.
           </p>
-          <DocumentPreview document={upload.document.document} />
-          <button type="button" onClick={() => void save(updateTrack(library, track.id, { cv: upload.document })).then(() => setUpload({ status: 'idle' }))}>
-            Use as base CV
+          {preview(upload.document)}
+          <button type="button" onClick={() => void onChange(upload.document).then(() => setUpload({ status: 'idle' }))}>
+            Use as base {noun}
           </button>{' '}
-          <button type="button" onClick={() => void openRendered(upload.document)}>
+          <button type="button" onClick={() => void openRendered(render(upload.document))}>
             Open as the app will render it
           </button>{' '}
           <button type="button" onClick={() => setUpload({ status: 'idle' })}>
@@ -168,36 +225,13 @@ function TrackCard(props: { track: Track; library: DocumentLibrary; save: Save; 
           </button>
         </div>
       )}
-
-      <InstructionEditor
-        label="Track instructions"
-        saved={track.instructions}
-        max={MAX_TRACK_INSTRUCTIONS_LENGTH}
-        rows={4}
-        onSave={(text) => save(updateTrack(library, track.id, { instructions: text }))}
-      />
-    </article>
-  );
-}
-
-function SavedDocument(props: { document: LibraryDocument; onRemove: () => void }) {
-  return (
-    <details>
-      <summary>{props.document.fileName}</summary>
-      <DocumentPreview document={props.document.document} />
-      <button type="button" onClick={() => void openRendered(props.document)}>
-        Open as the app will render it
-      </button>{' '}
-      <button type="button" onClick={props.onRemove}>
-        Remove CV
-      </button>
-    </details>
+    </div>
   );
 }
 
 /** Re-renders the document in its read design, so the user can compare it with the original. */
-async function openRendered(document: LibraryDocument) {
-  const pdf = await renderDocument(document.document, document.style, await loadFonts());
+async function openRendered(rendering: Promise<Uint8Array>) {
+  const pdf = await rendering;
   const url = URL.createObjectURL(new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }));
   window.open(url, '_blank', 'noopener');
   // The new tab has loaded the PDF by then; the URL is not needed after that.

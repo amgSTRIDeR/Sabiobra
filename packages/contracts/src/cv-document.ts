@@ -17,7 +17,7 @@ export const textRunSchema = z.strictObject({
 });
 
 /** One line of text, as runs that differ in weight or link. */
-const runsSchema = z.array(textRunSchema).min(1).max(200);
+export const runsSchema = z.array(textRunSchema).min(1).max(200);
 
 export const cvBlockSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('paragraph'), runs: runsSchema }),
@@ -31,13 +31,15 @@ export const cvSectionSchema = z.strictObject({
   blocks: z.array(cvBlockSchema).max(200),
 });
 
+export const documentHeaderSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  /** Headline, location, contacts: whatever the base document puts under the name. */
+  lines: z.array(runsSchema).max(6),
+});
+
 export const cvDocumentSchema = z.strictObject({
   version: z.literal(1),
-  header: z.strictObject({
-    name: z.string().trim().min(1).max(100),
-    /** Headline, location, contacts: whatever the base document puts under the name. */
-    lines: z.array(runsSchema).max(6),
-  }),
+  header: documentHeaderSchema,
   sections: z.array(cvSectionSchema).max(30),
 });
 
@@ -46,19 +48,27 @@ const distance = z.number().min(0).max(200);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const align = z.enum(['left', 'center']);
 
+/** Style fields shared by CVs and cover letters, which share their header. */
+export const pageAndHeaderStyle = {
+  version: z.literal(1),
+  page: z.strictObject({ width: z.number().positive().max(2_000), height: z.number().positive().max(2_000) }),
+  margins: z.strictObject({ top: distance, right: distance, bottom: distance, left: distance }),
+  colors: z.strictObject({ text: color, link: color, rule: color }),
+  /** The name baseline is `margins.top` below the top edge of the first page. */
+  name: z.strictObject({ size, align }),
+  headerLines: z.strictObject({ align, lines: z.array(z.strictObject({ size, gap: distance })).max(6) }),
+};
+
+export const marginsFit = (style: { page: { width: number; height: number }; margins: { top: number; right: number; bottom: number; left: number } }) =>
+  style.margins.left + style.margins.right < style.page.width && style.margins.top + style.margins.bottom < style.page.height;
+
 /**
  * The measured design of a document. Vertical distances are baseline to baseline, in PDF points,
  * which is what a PDF records and what the renderer needs.
  */
 export const documentStyleSchema = z
   .strictObject({
-    version: z.literal(1),
-    page: z.strictObject({ width: z.number().positive().max(2_000), height: z.number().positive().max(2_000) }),
-    margins: z.strictObject({ top: distance, right: distance, bottom: distance, left: distance }),
-    colors: z.strictObject({ text: color, link: color, rule: color }),
-    /** The name baseline is `margins.top` below the top edge of the first page. */
-    name: z.strictObject({ size, align }),
-    headerLines: z.strictObject({ align, lines: z.array(z.strictObject({ size, gap: distance })).max(6) }),
+    ...pageAndHeaderStyle,
     /** From the last header line to the first heading. */
     afterHeader: distance,
     heading: z.strictObject({
@@ -73,11 +83,7 @@ export const documentStyleSchema = z
     bullet: z.strictObject({ markerOffset: distance, markerRadius: z.number().positive().max(10), textOffset: distance }),
     link: z.strictObject({ underline: z.boolean() }),
   })
-  .refine(
-    (style) =>
-      style.margins.left + style.margins.right < style.page.width && style.margins.top + style.margins.bottom < style.page.height,
-    'Margins leave no room for text',
-  );
+  .refine(marginsFit, 'Margins leave no room for text');
 
 export type TextRun = z.infer<typeof textRunSchema>;
 export type CvBlock = z.infer<typeof cvBlockSchema>;

@@ -37,6 +37,19 @@ describe('documentLibrarySchema', () => {
     expect(documentLibrarySchema.parse(EMPTY_DOCUMENT_LIBRARY)).toEqual(EMPTY_DOCUMENT_LIBRARY);
   });
 
+  it('accepts a cover letter in its own letter design', () => {
+    const { blockGap: _block, entryGap: _entry, bullet: _bullet, heading: _heading, ...shared } = cv.style;
+    const letter = {
+      fileName: 'Jordan_Rivera_Cover_Letter.pdf',
+      document: { version: 1, header: cv.document.header, paragraphs: [[[{ text: 'Hello,' }]]] },
+      style: { ...shared, headerRule: null, afterHeader: 30, paragraphGap: 24 },
+    };
+    const library = { ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, letter }] };
+
+    expect(documentLibrarySchema.parse(library)).toEqual(library);
+    expect(documentLibrarySchema.safeParse({ ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, letter: cv }] }).success).toBe(false);
+  });
+
   it('accepts a general instruction as long as the limit', () => {
     const library = { ...EMPTY_DOCUMENT_LIBRARY, generalInstruction: 'я'.repeat(MAX_GENERAL_INSTRUCTION_LENGTH) };
 

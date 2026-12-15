@@ -42,8 +42,11 @@ export {
   documentLibrarySchema,
   EMPTY_DOCUMENT_LIBRARY,
   libraryDocumentSchema,
+  libraryLetterSchema,
   MAX_GENERAL_INSTRUCTION_LENGTH,
   MAX_TRACK_INSTRUCTIONS_LENGTH,
   trackSchema,
 } from './document-library';
-export type { DocumentLibrary, LibraryDocument, Track } from './document-library';
+export type { DocumentLibrary, LibraryDocument, LibraryLetter, Track } from './document-library';
+export { letterDocumentSchema, letterStyleSchema } from './letter-document';
+export type { LetterDocument, LetterStyle } from './letter-document';
