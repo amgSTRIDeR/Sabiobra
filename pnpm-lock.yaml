@@ -209,6 +209,9 @@ importers:
       '@sabiobra/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@sabiobra/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@sabiobra/job-analyzer':
         specifier: workspace:*
         version: link:../../packages/skills/job-analyzer

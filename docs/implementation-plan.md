@@ -135,9 +135,11 @@ Built on the user's own documents instead of the profile, so it does not wait fo
 - [x] `documents`: `readDocument` on pdf.js: lines, bold, links cut out of joined text by glyph widths, right-aligned dates, vector list markers, heading rules, colours; style measured with mean distances. Rejects PDFs without text or with columns. Roundtrip tests (content equal, style within 0.6 pt) on synthetic CVs in two designs and over two pages.
 - [x] Checked locally on the first user's five CVs (`private/`, not committed): all read, re-rendered on one page, baselines within ~1 pt of the original, content read back unchanged.
   - Known difference: the 4.5 pt indent of skill lines is not kept.
-- [ ] Spike: pdf.js worker and pdf-lib in the extension under the MV3 CSP; fonts loaded with `?url`.
-- [ ] Storage for the library (`chrome.storage.local` for now; Dexie with S1 storage), included in full export and deletion.
-- [ ] Options → Documents: tracks (add, rename, delete), upload CV and letter PDFs with a preview of what was read, track instructions, general instruction. First run imports the user's files from there.
+- [x] pdf.js worker and pdf-lib in the extension: `@sabiobra/documents/browser` bundles the worker and fonts as extension files (`?url`); the build has no `eval` or `new Function`. Still to confirm in Chrome: reading and rendering on the Options page.
+- [x] Storage for the library in `chrome.storage.local` (key `documents.library`, validated on load and save; an unreadable library is reported and left untouched).
+- [ ] Include the library in full export and deletion when they are built (S1 storage, Dexie).
+- [x] Options → Documents: tracks (add, rename, delete), CV upload with a preview of what was read and a re-rendered PDF before it is kept, track instructions, general instruction. Opened from the Side Panel.
+- [ ] Letter upload on the same page, after letters can be read.
 - [ ] Cover letters: read and render a letter (header, rule, paragraphs, sign-off) with the same engine.
 - [ ] `cv-builder.select`: propose a track for the analysed job; the user can change it.
 - [ ] `cv-builder.tailor`: base CV + job + instructions → tailored `CvDocument`; fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.

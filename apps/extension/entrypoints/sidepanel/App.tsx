@@ -65,6 +65,9 @@ export function App() {
   return (
     <main>
       <h1>Sabiobra</h1>
+      <button type="button" onClick={() => void browser.runtime.openOptionsPage()}>
+        CVs &amp; instructions
+      </button>
       <RuntimeStatus onLocalModels={setLocalModels} />
       <ModelsPanel localModels={localModels} onReady={setReady} />
       <UserContextPanel state={userContext.state} onSave={userContext.save} />
