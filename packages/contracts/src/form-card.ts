@@ -1,0 +1,52 @@
+import { z } from './zod';
+
+const text = (max: number) => z.string().trim().max(max);
+const yesNo = z.enum(['yes', 'no']).nullable();
+
+/**
+ * Values Autofill inserts into application forms (PROJECT.md §9.1). Code inserts them; the model
+ * only maps ambiguous fields to these keys. Empty text and `null` mean "not given": the field stays
+ * `needs_input`. Passwords, ID numbers and other categories of §10.6 never belong here.
+ */
+export const formCardSchema = z.strictObject({
+  fullName: text(100),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.union([z.literal(''), z.email().max(254)])),
+  phone: text(40).regex(/^[+\d\s().-]*$/, 'Digits, spaces, + ( ) . - only'),
+  links: z
+    .array(
+      z.strictObject({
+        label: text(50).min(1),
+        url: z.url({ protocol: /^https$/ }).max(2_000),
+      }),
+    )
+    .max(10),
+  city: text(100),
+  country: text(100),
+  workAuthorization: text(300),
+  needsSponsorship: yesNo,
+  willingToRelocate: yesNo,
+  noticePeriod: text(100),
+  /** A calendar date, `YYYY-MM-DD`. */
+  availableFrom: z.iso.date().nullable(),
+  salaryExpectation: text(100),
+});
+
+export type FormCard = z.infer<typeof formCardSchema>;
+
+export const EMPTY_FORM_CARD: FormCard = {
+  fullName: '',
+  email: '',
+  phone: '',
+  links: [],
+  city: '',
+  country: '',
+  workAuthorization: '',
+  needsSponsorship: null,
+  willingToRelocate: null,
+  noticePeriod: '',
+  availableFrom: null,
+  salaryExpectation: '',
+};
