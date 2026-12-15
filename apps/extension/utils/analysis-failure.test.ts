@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SchemaInvalidError } from '@sabiobra/contracts';
+import { OutputTruncatedError, SchemaInvalidError } from '@sabiobra/contracts';
 import { LlmError } from '@sabiobra/llm';
 import { analysisFailure } from './analysis-failure';
 
@@ -51,6 +51,14 @@ describe('analysisFailure', () => {
     expect(analysisFailure(error, EXTENSION_ID)).toMatchObject({
       message: expect.not.stringContaining('OLLAMA_ORIGINS'),
       diagnostic: 'PROVIDER_AUTH_FAILED (HTTP 403, openai-compatible)',
+    });
+  });
+
+  it('explains an answer cut off by the output limit apart from an invalid one', () => {
+    expect(analysisFailure(new OutputTruncatedError('internal detail'), EXTENSION_ID)).toEqual({
+      kind: 'failed',
+      message: expect.stringMatching(/output limit/i),
+      diagnostic: 'OUTPUT_TRUNCATED',
     });
   });
 

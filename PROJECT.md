@@ -8,8 +8,8 @@ The assistant covers one job application end to end, in this order:
 
 1. **Job analysis** — extract the requirements of a job posting and match them against the user's profile.
 2. **Form autofill** — fill application forms on different sites from approved profile data.
-3. **CV** — generate a tailored English CV as a PDF from one ATS-friendly template.
-4. **Cover letter** — write a cover letter or answers to free-text application questions.
+3. **CV** — pick the user's own CV for the job's direction and tailor it, keeping its format and design (ADR 0003).
+4. **Cover letter** — write a cover letter or answers to free-text application questions in the user's own letter design.
 
 All four rely on one **user profile**: a structured description of the user's experience, skills, certificates and preferences that the user writes and edits in the app (§9). The profile is the only source of facts; the model never invents experience.
 
@@ -33,8 +33,9 @@ All four rely on one **user profile**: a structured description of the user's ex
 | Profile | Structured profile editor, quick add from any Skill, JSON import/export |
 | Job Analyzer | Requirement extraction with sources, saved jobs, evidence matching, explainable score |
 | Autofill | Generic form engine for any site, including cross-origin iframes after a per-origin grant |
-| CV Builder | Tailored CV from profile facts, review editor, PDF export |
-| Cover Letter | Letter and free-text answers with evidence, copy / `.txt` / PDF, hand-off to Autofill |
+| Document library | Tracks (directions) with the user's base CV and cover letter PDFs and their instructions, one general instruction (ADR 0003) |
+| CV Builder | Track selection, tailored CV in the base CV's design, review editor with a diff, PDF export |
+| Cover Letter | Letter and free-text answers in the base letter's design, copy / `.txt` / PDF, hand-off to Autofill |
 | Data | Local storage, full export and deletion |
 
 ### 2.2. Language
@@ -43,7 +44,7 @@ English only: UI, job postings, profile, CV and cover letter. Non-English postin
 
 ### 2.3. Out of scope
 
-Automatic form submission, bulk or autonomous applications, CAPTCHA or anti-bot bypass, CV parsing/import from PDF or DOCX, DOCX output, editing the user's own CV file, OCR, languages other than English, page translation, generic Q&A about pages, cloud sync, multiple users, third-party plugins, arbitrary JavaScript from the LLM, MCP, RAG, in-browser LLM execution, browsers other than Chrome desktop.
+Automatic form submission, bulk or autonomous applications, CAPTCHA or anti-bot bypass, CV import from DOCX or from PDFs with several columns, images or no text layer, DOCX output, editing the user's PDF in place (a new file is rendered), OCR, languages other than English, page translation, generic Q&A about pages, cloud sync, multiple users, third-party plugins, arbitrary JavaScript from the LLM, MCP, RAG, in-browser LLM execution, browsers other than Chrome desktop.
 
 ## 3. Key decisions
 
@@ -59,7 +60,7 @@ Automatic form submission, bulk or autonomous applications, CAPTCHA or anti-bot 
 | User-authored structured profile as the only source of facts | More accurate than CV parsing, quick to correct, every fact has a stable ID |
 | DOM-first field mapping; LLM only for ambiguous fields | Cheaper, faster and more reliable than model-driven page control |
 | No automatic Submit; `click`/`navigate` not available to Skills | Limits the consequences of errors |
-| CV generated as a new PDF from one template (pdfmake) | Simplest reliable path to a readable, ATS-parsable document |
+| The user's own CV and letter PDFs read into structure and style, rendered anew with pdf.js + pdf-lib | Keeps the user's format and design; absolute layout from measured values (ADR 0003) |
 | Cross-origin form frames via `optional_host_permissions` per exact origin | Many forms are embedded iframes; narrow, user-approved access instead of `<all_urls>` |
 | Development in a Node.js dev container; browser and Ollama on the host | Reproducible toolchain, Ollama stays on host loopback |
 
@@ -107,13 +108,13 @@ Ollama requests run from the Side Panel (a trusted extension page), not from con
 | Inference | Ollama HTTP API, fetch, AbortController, NDJSON; `@anthropic-ai/sdk` and OpenAI-compatible HTTP for opt-in cloud models |
 | Page analysis | DOM APIs, JSON-LD, Mozilla Readability, MutationObserver |
 | Storage | Dexie / IndexedDB; `chrome.storage.local` for small settings |
-| Documents | pdfmake with a bundled OFL/Apache-licensed Unicode font |
+| Documents | pdfjs-dist (reading), pdf-lib + @pdf-lib/fontkit (writing), bundled Liberation Sans (SIL OFL 1.1) |
 | UI strings | Plain English strings, one module per app |
 | Quality | Vitest, fast-check, Playwright, fixture-based LLM evals, ESLint, Prettier |
 | CI | GitHub Actions or equivalent, without user data |
 | Dev environment | Dev container: Node.js LTS, pnpm via Corepack, Playwright Chromium |
 
-Versions are pinned by the lockfile and checked against the registry and an audit (`pnpm audit`, `osv-scanner`) when added. pdfmake must work under the MV3 extension CSP (no `eval`); if it does not, use pdf-lib + fontkit with an own layout. Not used: LangChain, a Python backend, vector databases, WebLLM, a custom plugin system. Docker is used only for development.
+Versions are pinned by the lockfile and checked against the registry and an audit (`pnpm audit`, `osv-scanner`) when added. pdf.js runs with `isEvalSupported: false` and a bundled worker under the MV3 CSP. Not used: LangChain, a Python backend, vector databases, WebLLM, a custom plugin system. Docker is used only for development.
 
 ## 6. Repository
 
@@ -133,6 +134,7 @@ sabiobra/
         sidepanel/
         options/
         page-content.ts        # unlisted, injected on demand
+        selection-content.ts   # unlisted, the selected text only
       wxt.config.ts
       public/
   packages/
@@ -235,7 +237,7 @@ User intent → validate input → capture context → build bounded prompt
 
 ### 7.2. Page context and messages
 
-`PageContext` contains URL, title, language, selected text, cleaned semantic blocks with IDs, optional JSON-LD, `tabId`, `frameId`, `documentId` (where available), snapshot revision and capture time. The model never receives full HTML, cookies, hidden-field contents or browser history. Block size and count are limited by the model's context budget, and truncation is reported.
+`PageContext` contains URL, title, language, selected text, cleaned semantic blocks with IDs, optional JSON-LD, `tabId`, `frameId`, `documentId` (where available), snapshot revision and capture time. The model never receives full HTML, cookies, hidden-field contents or browser history. Block size and count are limited by the model's context budget, and truncation is reported. When the user analyzes a selected fragment instead of the page, only the selected blocks are captured and the limits apply to them, so a long page cannot push the fragment out; page chrome filtering is skipped for them, hidden and form text is not. The Side Panel shows what will be analyzed (whole page or selection, language, block count, truncation) before any model runs.
 
 Every RPC message has `protocolVersion`, `requestId`, `taskId`, `type`, `payload`. Privileged actions check schema, sender, tab/frame/document, origin, command type and permission. Content scripts can never supply a URL for a network request.
 
@@ -248,8 +250,10 @@ Every LLM call of a Skill uses a registered prompt. The user can adjust each pro
 | `job-analyzer.extract` | Extract, normalise and classify job requirements |
 | `job-analyzer.match` | Match requirements to profile items |
 | `job-analyzer.criteria` | Check the job against the user's criteria (`preferences`) |
+| `job-analyzer.eligibility` | Check the job's legal and geographic conditions against the profile |
 | `autofill.map` | Map ambiguous form fields to allowed profile keys |
-| `cv-builder.tailor` | Select, order and reword profile items for a job |
+| `cv-builder.select` | Propose the track whose base CV fits the job best |
+| `cv-builder.tailor` | Adapt the base CV of a track to a job under the general and track instructions |
 | `cover-letter.letter` | Write a cover letter |
 | `cover-letter.answer` | Answer a free-text application question |
 
@@ -301,7 +305,8 @@ Decided in ADR 0002.
 - **Consent:** cloud is off by default. Choosing a cloud model for an action is consent to send that action's prompt data (page blocks, About me, criteria, run instruction) to that provider. The Side Panel marks every cloud action with the provider host. A failed call is never retried on another provider.
 - **Access:** the exact provider origin is requested through `optional_host_permissions` when the provider is configured, listed in Options and revocable.
 - **Keys:** stored per provider in `chrome.storage.local`, never logged or exported, removed by full deletion.
-- **Requests:** JSON Schema structured output, an output limit per action and an optional `effort`. Anthropic requests carry no sampling parameters. Timeouts and cancellation follow §8.1.
+- **Requests:** JSON Schema structured output, an output limit per action and an optional `effort`. The output limit is sized for the answer; Claude thinking and OpenAI reasoning count against it, so cloud providers add a fixed allowance for reasoning (8192 tokens), billed only when used. Anthropic requests carry no sampling parameters. Timeouts and cancellation follow §8.1.
+- **Model advice:** Models suggests Claude models cheapest first and marks Claude Haiku 5.5 at low effort as recommended for Job Analyzer steps, the choice measured in ADR 0002. A more expensive model, an effort above low, or no effort on a model whose default is higher gets a note under the choice, with the price ratio to Haiku.
 - **Cost:** prompt caching, cleaned page text, low effort and local pre-filtering reduce tokens per job (`docs/implementation-plan.md`, "Cloud inference").
 
 ## 9. User profile
@@ -354,11 +359,20 @@ Everything in the profile is authored by the user and therefore confirmed. The m
 4. Classify each requirement as `required`, `preferred` or `unclear`, keeping the source block ID and quote.
 5. Match each requirement against profile items: `matched`, `partial`, `not_evidenced`, `unknown`, with evidence item IDs. Absence of information is not absence of a skill.
 6. Check each of the user's `preferences` against the job: `met`, `not_met` or `unclear`, each `met`/`not_met` with the job block IDs and quote that support it. A criterion the posting does not address is `unclear`, never a guess.
-7. Show the criteria verdict, the score, coverage, gaps and questions; offer quick add to the profile, saving the job, Autofill, CV Builder and Cover Letter.
+7. Check each legal or geographic condition of the job against the profile: `meets`, `fails` or `unknown`, with the profile item IDs that decide it.
+8. Show the verdict, the score, coverage, gaps and questions; offer quick add to the profile, saving the job, Autofill, CV Builder and Cover Letter.
 
 **Scoring** is deterministic: required = weight 3, preferred = 1, unclear excluded; matched = 1, partial = 0.5, not_evidenced = 0; unknown is excluded from numerator and denominator and shown as coverage. `score = 100 × Σ(weight × match) / Σ(weight)` over assessed requirements. With an empty denominator or coverage below 60% the UI shows "not enough data" instead of a score. The score is an index of evidenced fit, not a hiring probability. Weights and the threshold are settings.
 
 **Criteria verdict** is deterministic and separate from the score: any `dealbreaker` that is `not_met` gives "not a fit" with the reason and source; otherwise any `dealbreaker` that is `unclear` gives "check before applying"; otherwise "fits your criteria". `important` and `nice_to_have` results are listed but do not change the verdict. A citation that does not exist in the captured job makes the result `unclear`; the same item written as a path or in another case (`facts.workMode`, `work_mode`) counts as that item, and cited About me facts are left out, since only job items back a quote. A quote found in a job item the model did not cite still counts, and that item is added to the sources. Without preferences no verdict is shown.
+
+**Eligibility check.** One request on the criteria model compares the job's eligibility conditions with About me; when no condition names where the job hires, the stated location is checked too. It runs only with About me and something to check. Each condition is `meets`, `fails` or `unknown`, citing the About me facts that decide it; a `meets` or `fails` without a cited fact is `unknown`, and a missing, repeated or unknown condition or fact is `SCHEMA_INVALID`. The model writes no text: the summary shows the condition in the job's words and the cited facts. The rules: a condition naming places to live in is met by someone who lives in one of them, and unwillingness to relocate fails only a condition that requires moving; a condition on the job seeker's own country of residence is met by someone who may work where they live; a limit on what the employer offers, such as visa sponsorship, fails only when the facts show the job seeker needs it; a time zone range sets hours, not where one must live. The verdict combines both checks: a `fails` condition or a `not_met` dealbreaker gives "not a fit"; otherwise an `unknown` condition or an `unclear` dealbreaker gives "check before applying"; otherwise "fits". With About me and no preferences, the verdict comes from the conditions alone.
+
+**Order and early exit.** Extraction, then the eligibility check, then the criteria check, then matching. A `fails` condition skips the criteria check (all `not_checked`) and matching. Dealbreakers are checked first; at the first one that is `not_met` the check stops and the remaining criteria are `not_checked` (shown in the details, left out of the summary), and matching is skipped, since the verdict is "not a fit" whatever they say. LLM evals check every criterion.
+
+**Criteria checked by rule.** A criterion may carry a rule naming eligibility condition kinds the job must not state (`citizenship`, `residency`, `security_clearance`, `export_control`, `relocation`); Options adds such criteria from templates with fixed text. Code decides it without a model: `not_met` when the extraction holds a condition of one of these kinds, quoting it; `met` (citing "eligibility") when no condition or requirement mentions one; otherwise, when a requirement or a condition of another kind contains words of these kinds, the model decides as for any criterion, since extraction may have filed the condition there. Hiring location and work authorization need judgement and have no rule.
+
+**Tokens and cost.** Each result lists, per stage, the model, the number of requests (repair attempts included), input tokens with the cached part, output tokens (reasoning included) and an approximate cost at the Claude list prices kept in the extension: $0 for Ollama, tokens only for models without a known price. Stages reused from earlier results cost nothing. The figures stay in the panel; nothing is sent anywhere.
 
 ### 10.2. Smart Autofill (`autofill`)
 
@@ -398,6 +412,8 @@ There is no Submit and no `click`/`navigate` tool. Filling a field can trigger t
 
 ### 10.3. CV Builder (`cv-builder`)
 
+> ADR 0003 changes this section: the source of facts is the base CV of the chosen track with the general and track instructions, not the profile; code checks that sections, employers, titles, dates, education, certificates and language levels stay as in the base CV, and the rest is reviewed as a diff; the PDF keeps the base CV's measured design. The text below is updated when the Skill is built.
+
 **Goal:** generate a tailored English CV for a saved job as a new PDF, using only profile facts.
 
 **Tailoring.** The LLM selects relevant profile items, orders them and proposes the summary and bullet wording. It must not create experience, dates, employers, titles, skills, numbers or certificates.
@@ -419,6 +435,8 @@ interface CvDraft {
 
 ### 10.4. Cover Letter (`cover-letter`)
 
+> ADR 0003 applies here as for CV Builder: the letter follows the general and track instructions and is rendered in the design of the track's base letter.
+
 **Goal:** write an English cover letter or an answer to a free-text application question for a saved job.
 
 Input: the analysed job, the profile (including `notes`), tone, length limit and, optionally, the question text from Autofill. Output: paragraphs in which every claim about the candidate has `factIds` and every claim about the company or role cites a job block. The checks of §10.3 apply; unsupported claims block finalisation. The model does not invent motivation: it asks clarifying questions or inserts marked placeholders that block finalisation until filled; the user can save the answers to `notes` for reuse.
@@ -432,6 +450,7 @@ Output: copy, `.txt`, PDF from the same template engine, or hand-off to Autofill
 | Profile | id, revision, schemaVersion, basics, work, education, certificates, skills, projects, languages, notes, applicationAnswers, preferences, updatedAt |
 | Job | id, url, capturedAt, normalizedData, evidenceBlocks, analysis, profileRevision |
 | CvDraft | id, jobId, profileRevision, citedItemsSnapshot, content, reviewStatus, history, updatedAt |
+| DocumentLibrary | version, generalInstruction, tracks (id, name, instructions, cv and letter: file name, document structure, measured style) |
 | CoverLetterDraft | id, jobId, profileRevision, citedItemsSnapshot, paragraphs, reviewStatus, updatedAt |
 | Task | id, skillId, skillVersion, status, stage, timestamps, errorCode, resultRef |
 | PromptOverride | promptId, baseVersion, instructions, updatedAt |
@@ -479,7 +498,7 @@ For every action plan the Policy Engine checks the Skill permission, schema, sco
 
 **First run:** check the Ollama connection → choose a local model → test generation → create the profile (or import a profile JSON). Without a profile, job extraction works without matching.
 
-**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`, `PROVIDER_REFUSED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
+**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `OUTPUT_TRUNCATED`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`, `PROVIDER_REFUSED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
 
 ## 14. Development
 
@@ -545,7 +564,7 @@ This section is the authorization referenced by `AGENTS.md`.
 | Requirement extraction | Recall ≥ 95%, precision ≥ 90% on labelled requirements |
 | Requirement matching | Precision ≥ 90% of `matched`/`partial` against labelled evidence |
 | Autofill mapping | Precision ≥ 95% among proposed supported fields; coverage ≥ 80% of eligible fields with a known value |
-| Fact errors in CV and letter | 0 unsupported claims in reviewed final documents |
+| Fact errors in CV and letter | 0 changed fixed facts (sections, employers, titles, dates, education, certificates, language levels) in exported documents (ADR 0003) |
 | Unapproved writes | 0 writes without approval, 0 Submits, 0 fills in frames without a grant |
 | External AI traffic | 0 requests to external AI services in local scenarios (network test) |
 | PDF export | Opens in common viewers; extracted text matches the draft |

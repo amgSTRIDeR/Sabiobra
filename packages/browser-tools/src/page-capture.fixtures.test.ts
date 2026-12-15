@@ -9,6 +9,8 @@ import designerExpected from '../../../tests/fixtures/job-postings/product-desig
 import designerHtml from '../../../tests/fixtures/job-postings/product-designer.html?raw';
 import fullStackExpected from '../../../tests/fixtures/job-postings/full-stack-engineer.expected.json?raw';
 import fullStackHtml from '../../../tests/fixtures/job-postings/full-stack-engineer.html?raw';
+import montevideoExpected from '../../../tests/fixtures/job-postings/frontend-engineer-montevideo.expected.json?raw';
+import montevideoHtml from '../../../tests/fixtures/job-postings/frontend-engineer-montevideo.html?raw';
 import linkedinExpected from '../../../tests/fixtures/job-postings/linkedin-style.expected.json?raw';
 import linkedinHtml from '../../../tests/fixtures/job-postings/linkedin-style.html?raw';
 import noiseExpected from '../../../tests/fixtures/job-postings/job-board-noise.expected.json?raw';
@@ -59,6 +61,7 @@ const FIXTURES = [
   { name: 'full-stack-engineer', html: fullStackHtml, expected: fullStackExpected },
   { name: 'linkedin-style', html: linkedinHtml, expected: linkedinExpected },
   { name: 'job-board-noise', html: noiseHtml, expected: noiseExpected },
+  { name: 'frontend-engineer-montevideo', html: montevideoHtml, expected: montevideoExpected },
 ];
 
 /** Replaces the test window's document with the fixture, keeping the window for getComputedStyle. */

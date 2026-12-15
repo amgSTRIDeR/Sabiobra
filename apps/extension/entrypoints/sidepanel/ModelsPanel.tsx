@@ -21,6 +21,7 @@ import {
   type ActionModels,
   type ModelSettings,
 } from '@/utils/model-setting';
+import { CLAUDE_MODEL_SUGGESTIONS, modelAdvice } from '@/utils/model-advice';
 import { loadProviderSettings, originPattern, saveProviderSettings } from '@/utils/provider-setting';
 
 const PROVIDER_TEXT: Record<ProviderId, string> = {
@@ -29,8 +30,6 @@ const PROVIDER_TEXT: Record<ProviderId, string> = {
   'openai-compatible': 'Cloud: OpenAI-compatible',
 };
 
-// Suggestions only; any model name the API accepts can be typed.
-const CLAUDE_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
 
 export interface ReadyModels {
   models: ActionModels;
@@ -265,17 +264,26 @@ function ChoiceRow(props: {
             placeholder="Model name"
             aria-label={`${label}: model name`}
           />
+          {/* Suggestions only; any model name the API accepts can be typed. */}
           <datalist id="claude-models">
-            {CLAUDE_MODELS.map((model) => (
-              <option key={model} value={model} />
+            {CLAUDE_MODEL_SUGGESTIONS.map(({ model, label }) => (
+              <option key={model} value={model} label={label} />
             ))}
           </datalist>{' '}
           <select value={value.effort ?? ''} onChange={(event) => setEffort(event.target.value)} aria-label={`${label}: effort`}>
             <option value="">Effort: provider default</option>
-            <option value="low">Effort: low</option>
+            <option value="low">Effort: low (recommended)</option>
             <option value="medium">Effort: medium</option>
             <option value="high">Effort: high</option>
           </select>
+          {modelAdvice(value).map((advice) => (
+            <p key={advice.text}>
+              <small>
+                {advice.tone === 'costly' ? '⚠ ' : advice.tone === 'recommended' ? '✓ ' : ''}
+                {advice.text}
+              </small>
+            </p>
+          ))}
         </>
       )}
     </fieldset>

@@ -13,7 +13,7 @@ export type ActionId = (typeof ACTIONS)[number];
 export const ACTION_LABELS: Record<ActionId, string> = {
   'job-analyzer.extract': 'Reading the job',
   'job-analyzer.match': 'Matching About me',
-  'job-analyzer.criteria': 'Checking criteria',
+  'job-analyzer.criteria': 'Eligibility and criteria',
 };
 
 export interface ModelSettings {

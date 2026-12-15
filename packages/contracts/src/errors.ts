@@ -4,6 +4,7 @@ export const ERROR_CODES = [
   'MODEL_NOT_FOUND',
   'MODEL_TIMEOUT',
   'SCHEMA_INVALID',
+  'OUTPUT_TRUNCATED',
   'CONTEXT_TOO_LARGE',
   'UNSUPPORTED_LANGUAGE',
   'PROFILE_REQUIRED',
@@ -25,7 +26,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /**
  * Model output that failed schema or evidence checks. `repairable` is false when asking again
- * cannot help, for example when the output limit cut the answer off.
+ * cannot help.
  */
 export class SchemaInvalidError extends Error {
   override readonly name = 'SchemaInvalidError';
@@ -36,4 +37,10 @@ export class SchemaInvalidError extends Error {
     super(message, options);
     this.repairable = options?.repairable ?? true;
   }
+}
+
+/** The output limit cut the model answer off; asking again with the same limit would cut it again. */
+export class OutputTruncatedError extends Error {
+  override readonly name = 'OutputTruncatedError';
+  readonly code = 'OUTPUT_TRUNCATED' satisfies ErrorCode;
 }

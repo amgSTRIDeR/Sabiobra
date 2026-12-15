@@ -1,4 +1,4 @@
-import { type GenerateRequest, type GenerateResult, type UserContext } from '@sabiobra/contracts';
+import { type GenerateRequest, type GenerateResult, type RuleCondition, type UserContext } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import type { JobExtraction } from './extraction';
@@ -194,6 +194,51 @@ export function parseCriterion(result: GenerateResult, extraction: JobExtraction
   };
 }
 
+// Words that state a condition of each kind, to find one extraction filed elsewhere.
+const CONDITION_WORDS: Record<RuleCondition, RegExp[]> = {
+  citizenship: [/citizen/i, /passport/i],
+  residency: [/green card/i, /permanent residen/i],
+  security_clearance: [/clearance/i],
+  export_control: [/\bITAR\b/i, /\bEAR\b/, /export control/i, /\bU\.?S\.? persons?\b/i],
+  relocation: [/relocat/i],
+};
+
+/**
+ * Decides a criterion with a rule without asking a model (PROJECT.md §10.1): not met when the job
+ * states a condition of a ruled-out kind, met when nothing in the job mentions one. Null when a
+ * requirement or a condition of another kind mentions one: extraction may have filed it there, so
+ * the model decides.
+ */
+function ruleResult(extraction: JobExtraction, criterion: Criteria[number], id: string): CriterionResult | null {
+  const rule = criterion.rule;
+  if (rule === undefined) return null;
+  const kinds = new Set<string>(rule.noConditions);
+  const stated = extraction.eligibility.flatMap((item, index) => (kinds.has(item.kind) ? [{ id: `e${index + 1}`, text: item.text }] : []));
+  if (stated.length > 0) {
+    return {
+      id,
+      status: 'not_met',
+      sources: stated.map((item) => item.id),
+      quote: stated[0]?.text ?? '',
+      reason: 'The job states this condition.',
+    };
+  }
+  const words = rule.noConditions.flatMap((condition) => CONDITION_WORDS[condition]);
+  const elsewhere = [...extraction.eligibility.map((item) => item.text), ...extraction.requirements.map((item) => item.text)];
+  if (elsewhere.some((text) => words.some((word) => word.test(text)))) return null;
+  return { id, status: 'met', sources: ['eligibility'], quote: '', reason: 'The job states no such condition.' };
+}
+
+export interface CriteriaOptions extends FitOptions {
+  /** Check every criterion even after a dealbreaker is not met, as an eval needs. */
+  checkAll?: boolean;
+}
+
+/**
+ * Checks dealbreakers first and stops at the first one that is not met: the verdict is then
+ * "not a fit" whatever the rest say, so they are left `not_checked` and cost no model call.
+ * Results follow the order of the criteria; `onCriterion` names the criterion being checked.
+ */
 export async function checkCriteria(
   generate: Generate,
   extraction: JobExtraction,
@@ -201,17 +246,32 @@ export async function checkCriteria(
   facts: CandidateFact[],
   model: string,
   signal: AbortSignal,
-  options: FitOptions = {},
-  onCriterion: (current: number, total: number) => void = () => {},
+  options: CriteriaOptions = {},
+  onCriterion: (current: number, total: number, id: string) => void = () => {},
 ): Promise<CriterionResult[]> {
-  const results: CriterionResult[] = [];
-  for (const [index, criterion] of criteria.entries()) {
-    onCriterion(index + 1, criteria.length);
+  const results: CriterionResult[] = criteria.map((_, index) => ({
+    id: `c${index + 1}`,
+    status: 'not_checked',
+    sources: [],
+    quote: '',
+    reason: '',
+  }));
+  const indexes = criteria.map((_, index) => index);
+  const order = [
+    ...indexes.filter((index) => criteria[index]?.importance === 'dealbreaker'),
+    ...indexes.filter((index) => criteria[index]?.importance !== 'dealbreaker'),
+  ];
+  for (const [step, index] of order.entries()) {
+    const criterion = criteria[index] as Criteria[number];
+    const id = `c${index + 1}`;
+    onCriterion(step + 1, criteria.length, id);
     const call = {
       request: buildCriterionRequest(extraction, criterion, facts, model, options),
-      parse: (result: GenerateResult) => parseCriterion(result, extraction, `c${index + 1}`),
+      parse: (result: GenerateResult) => parseCriterion(result, extraction, id),
     };
-    results.push(await generateStructured(generate, call, signal));
+    const result = ruleResult(extraction, criterion, id) ?? (await generateStructured(generate, call, signal));
+    results[index] = result;
+    if (!options.checkAll && criterion.importance === 'dealbreaker' && result.status === 'not_met') break;
   }
   return results;
 }

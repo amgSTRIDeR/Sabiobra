@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GenerateResult } from '@sabiobra/contracts';
-import type { CriterionResult, RequirementMatch } from '@sabiobra/job-analyzer';
+import type { CriterionResult, EligibilityCheck, RequirementMatch } from '@sabiobra/job-analyzer';
 import { criterionAnswerCheck, parseFitFixture, scoreFit } from './score-fit';
 
 const source = ['b1'];
@@ -29,6 +29,7 @@ const json = {
     { expected: 'not_evidenced', why: 'No Kafka fact' },
     { expected: ['matched', 'unknown'], why: 'A blog may or may not count' },
   ],
+  eligibility: [],
   criteria: [
     { text: 'Remote work', importance: 'dealbreaker', expected: 'met', why: 'The job is remote' },
     { text: 'Salary stated', importance: 'important', expected: 'unclear', why: 'No salary' },
@@ -65,6 +66,7 @@ describe('scoreFit', () => {
       fixture,
       [match('r1', 'partial'), match('r2', 'not_evidenced'), match('r3', 'unknown')],
       [result('c1', 'met'), result('c2', 'unclear')],
+      [],
     );
 
     expect(score.matches).toEqual({ expected: 3, correct: 3, wrong: [] });
@@ -76,6 +78,7 @@ describe('scoreFit', () => {
       fixture,
       [match('r1', 'matched'), match('r2', 'not_evidenced'), match('r3', 'not_evidenced')],
       [result('c1', 'unclear'), result('c2', 'unclear')],
+      [],
     );
 
     expect(score.matches).toEqual({
@@ -94,6 +97,7 @@ describe('scoreFit', () => {
       fixture,
       [match('r1', 'matched'), match('r2', 'not_evidenced'), match('r3', 'matched')],
       [result('c1', 'unclear'), result('c2', 'met')],
+      [],
     );
 
     // Expected: (3 × 0.5 + 1 × 0 + 3 × 1) / 7 = 64; got: (3 + 0 + 3) / 7 = 86.
@@ -109,9 +113,42 @@ describe('scoreFit', () => {
     });
 
     const matches = [match('r1', 'partial'), match('r2', 'not_evidenced'), match('r3', 'matched')];
-    const score = scoreFit(either, matches, [result('c1', 'not_met'), result('c2', 'unclear')]);
+    const score = scoreFit(either, matches, [result('c1', 'not_met'), result('c2', 'unclear')], []);
 
     expect(score.verdict).toEqual({ expected: 'not_a_fit', got: 'not_a_fit' });
+  });
+});
+
+describe('eligibility in the fit eval', () => {
+  const withLocation = {
+    ...json,
+    extraction: { ...json.extraction, location: { text: 'Remote (US only)', sourceBlockIds: source } },
+    eligibility: [{ expected: ['fails', 'unknown'], why: 'US only, read as where it hires' }],
+  };
+  const check = (status: EligibilityCheck['status']): EligibilityCheck => ({ id: 'location', status, factIds: [] });
+  const matches = [match('r1', 'partial'), match('r2', 'not_evidenced'), match('r3', 'matched')];
+
+  it('needs exactly one expected check per condition the analyzer checks', () => {
+    expect(() => parseFitFixture({ ...withLocation, eligibility: [] })).toThrow(/one expected check per condition/);
+  });
+
+  it('counts the checks and lets a failed condition decide the expected verdict', () => {
+    const scenario = parseFitFixture(withLocation);
+
+    const score = scoreFit(scenario, matches, [result('c1', 'met'), result('c2', 'unclear')], [check('meets')]);
+
+    expect(score.eligibility).toEqual({
+      expected: 1,
+      correct: 0,
+      wrong: [{ text: 'Remote (US only)', expected: 'fails or unknown', got: 'meets' }],
+    });
+    expect(score.verdict).toEqual({ expected: 'not_a_fit', got: 'fits' });
+  });
+
+  it('expects the verdict of an accepted check the model picked', () => {
+    const score = scoreFit(parseFitFixture(withLocation), matches, [result('c1', 'met'), result('c2', 'unclear')], [check('unknown')]);
+
+    expect(score.verdict).toEqual({ expected: 'check_first', got: 'check_first' });
   });
 });
 

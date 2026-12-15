@@ -1,0 +1,62 @@
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { PDFDocument } from 'pdf-lib';
+import { describe, expect, it } from 'vitest';
+import { TEST_FONTS } from './fonts.test-data';
+import { importDocument, importLetter, MAX_PDF_BYTES, renderDocument, renderLetter } from './index';
+import { SAMPLE_LETTER, SAMPLE_LETTER_STYLE } from './letter-sample.test-data';
+import { SAMPLE_CV, SAMPLE_STYLE } from './sample.test-data';
+
+describe('importDocument', () => {
+  it('turns an uploaded PDF into a library document with its file name', async () => {
+    const pdf = await renderDocument(SAMPLE_CV, SAMPLE_STYLE, TEST_FONTS);
+
+    const result = await importDocument(pdf, 'Jordan_Rivera_CV.pdf', pdfjs, TEST_FONTS);
+
+    expect(result).toMatchObject({ ok: true, pages: 1, document: { fileName: 'Jordan_Rivera_CV.pdf', document: SAMPLE_CV } });
+  });
+
+  it('explains why a PDF without text cannot be used', async () => {
+    const empty = await PDFDocument.create();
+    empty.addPage();
+
+    await expect(importDocument(await empty.save(), 'scan.pdf', pdfjs, TEST_FONTS)).resolves.toEqual({
+      ok: false,
+      reason: 'The PDF has no text layer. Scanned documents are not supported.',
+    });
+  });
+
+  it('rejects a file that is not a PDF', async () => {
+    const notPdf = new TextEncoder().encode('Jordan Rivera, Backend Engineer');
+
+    await expect(importDocument(notPdf, 'cv.pdf', pdfjs, TEST_FONTS)).resolves.toEqual({
+      ok: false,
+      reason: 'This file is not a readable PDF.',
+    });
+  });
+
+  it('rejects a file over the size limit without reading it', async () => {
+    const huge = new Uint8Array(MAX_PDF_BYTES + 1);
+
+    await expect(importDocument(huge, 'cv.pdf', pdfjs, TEST_FONTS)).resolves.toEqual({
+      ok: false,
+      reason: 'The file is larger than 5 MB.',
+    });
+  });
+});
+
+describe('importLetter', () => {
+  it('turns an uploaded letter into a library letter with its file name', async () => {
+    const pdf = await renderLetter(SAMPLE_LETTER, SAMPLE_LETTER_STYLE, TEST_FONTS);
+
+    const result = await importLetter(pdf, 'Jordan_Rivera_Cover_Letter.pdf', pdfjs, TEST_FONTS);
+
+    expect(result).toMatchObject({ ok: true, pages: 1, document: { fileName: 'Jordan_Rivera_Cover_Letter.pdf', document: SAMPLE_LETTER } });
+  });
+
+  it('rejects a file that is not a PDF with the same reason as a CV', async () => {
+    await expect(importLetter(new TextEncoder().encode('Hello'), 'letter.pdf', pdfjs, TEST_FONTS)).resolves.toEqual({
+      ok: false,
+      reason: 'This file is not a readable PDF.',
+    });
+  });
+});

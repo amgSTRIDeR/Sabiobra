@@ -2,13 +2,15 @@ import type { GenerateResult } from '@sabiobra/contracts';
 import { criterionImportanceSchema } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import {
-  criteriaVerdict,
   eligibilityKindSchema,
+  eligibilityRefs,
   fitScore,
+  fitVerdict,
   jobExtractionSchema,
   jobRefs,
   parseCriterion,
   type CriterionResult,
+  type EligibilityCheck,
   type JobExtraction,
   type RequirementMatch,
   type Verdict,
@@ -24,6 +26,7 @@ const accepted = <T extends string>(status: z.ZodEnum<{ [K in T]: K }>) =>
 
 const matchStatusSchema = z.enum(['matched', 'partial', 'not_evidenced', 'unknown']);
 const criterionStatusSchema = z.enum(['met', 'not_met', 'unclear']);
+const eligibilityStatusSchema = z.enum(['meets', 'fails', 'unknown']);
 
 // A scenario for matching and the criteria check (ADR 0002, C2): a hand-written extraction of a
 // synthetic posting, so extraction errors do not mix in, a synthetic About me and criteria, and labels.
@@ -36,6 +39,8 @@ const fitFixtureSchema = z
     aboutMe: z.string().min(1),
     /** One per extracted requirement, in the same order. */
     matches: z.array(z.strictObject({ expected: accepted(matchStatusSchema), why: z.string().min(1) })),
+    /** One per condition the analyzer checks (`eligibilityRefs`), in the same order. */
+    eligibility: z.array(z.strictObject({ expected: accepted(eligibilityStatusSchema), why: z.string().min(1) })),
     criteria: z
       .array(
         z.strictObject({
@@ -49,6 +54,9 @@ const fitFixtureSchema = z
   })
   .refine((fixture) => fixture.matches.length === fixture.extraction.requirements.length, {
     message: 'A fit fixture needs one expected match per requirement',
+  })
+  .refine((fixture) => fixture.eligibility.length === eligibilityRefs(fixture.extraction).length, {
+    message: 'A fit fixture needs one expected check per condition',
   });
 
 export type FitFixture = z.infer<typeof fitFixtureSchema>;
@@ -67,6 +75,7 @@ interface StatusScore {
 /** Counts and labelled texts only: an eval report must not carry model output (PROJECT.md §13). */
 export interface FitEvalScore {
   matches: StatusScore;
+  eligibility: StatusScore;
   criteria: StatusScore;
   score: { expected: number | null; got: number | null };
   verdict: { expected: Verdict | null; got: Verdict | null };
@@ -80,8 +89,20 @@ function scoreStatuses(labels: { text: string; expected: string[] }[], got: stri
   return { expected: labels.length, correct: labels.length - wrong.length, wrong };
 }
 
-export function scoreFit(fixture: FitFixture, matches: RequirementMatch[], criteria: CriterionResult[]): FitEvalScore {
+export function scoreFit(
+  fixture: FitFixture,
+  matches: RequirementMatch[],
+  criteria: CriterionResult[],
+  eligibility: EligibilityCheck[],
+): FitEvalScore {
   const { requirements } = fixture.extraction;
+  const refs = eligibilityRefs(fixture.extraction);
+  // As for criteria: an accepted status the model picked stands as expected.
+  const expectedChecks = fixture.eligibility.map(({ expected }, index) => ({
+    id: refs[index]?.id ?? '',
+    status: expected.find((status) => status === eligibility[index]?.status) ?? expected[0],
+    factIds: [],
+  }));
   const expectedMatches = fixture.matches.map(({ expected }, index) => ({ id: `r${index + 1}`, status: expected[0], factIds: [] }));
   // An accepted status the model picked stands as expected, so only a wrong criterion makes the verdict wrong.
   const expectedCriteria = fixture.criteria.map(({ expected }, index) => ({
@@ -96,14 +117,18 @@ export function scoreFit(fixture: FitFixture, matches: RequirementMatch[], crite
       fixture.matches.map(({ expected }, index) => ({ text: requirements[index]?.text ?? '', expected })),
       matches.map((match) => match.status),
     ),
+    eligibility: scoreStatuses(
+      fixture.eligibility.map(({ expected }, index) => ({ text: refs[index]?.text ?? '', expected })),
+      eligibility.map((check) => check.status),
+    ),
     criteria: scoreStatuses(
       fixture.criteria.map(({ text, expected }) => ({ text, expected })),
       criteria.map((result) => result.status),
     ),
     score: { expected: fitScore(requirements, expectedMatches).score, got: fitScore(requirements, matches).score },
     verdict: {
-      expected: criteriaVerdict(fixture.criteria, expectedCriteria)?.verdict ?? null,
-      got: criteriaVerdict(fixture.criteria, criteria)?.verdict ?? null,
+      expected: fitVerdict(expectedChecks, fixture.criteria, expectedCriteria)?.verdict ?? null,
+      got: fitVerdict(eligibility, fixture.criteria, criteria)?.verdict ?? null,
     },
   };
 }

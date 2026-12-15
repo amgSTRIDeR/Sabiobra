@@ -39,27 +39,43 @@ const context: UserContext = {
   defaultRunInstruction: '',
 };
 
-const ANSWERS: Record<string, unknown> = {
-  extract: extraction,
-  matches: { matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }] },
-  criterion: { status: 'not_met', sources: ['e1'], quote: 'US only', reason: 'US only.' },
-};
+const met = { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not stated.' };
+const notMet = { status: 'not_met', sources: ['e1'], quote: 'US only', reason: 'US only.' };
+const meets = { checks: [{ id: 'e1', status: 'meets', factIds: ['f1'] }] };
+const fails = { checks: [{ id: 'e1', status: 'fails', factIds: ['f1'] }] };
 
-/** Answers each stage by the shape of the schema it asks for. */
-function fakeOllama() {
+/** Answers each stage by the shape of the schema it asks for; every criterion gets `criterion`. */
+function fakeOllama(criterion: unknown = met, eligibility: unknown = meets) {
+  const answers: Record<string, unknown> = {
+    extract: extraction,
+    matches: { matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }] },
+    criterion,
+    eligibility,
+  };
   return vi.fn(async (request: GenerateRequest): Promise<GenerateResult> => {
     const fields = Object.keys((request.responseSchema as { properties: object }).properties);
-    const stage = fields.includes('matches') ? 'matches' : fields.includes('quote') ? 'criterion' : 'extract';
+    const stage = fields.includes('matches')
+      ? 'matches'
+      : fields.includes('checks')
+        ? 'eligibility'
+        : fields.includes('quote')
+          ? 'criterion'
+          : 'extract';
     return {
-      content: JSON.stringify(ANSWERS[stage]),
+      content: JSON.stringify(answers[stage]),
       finishReason: 'stop',
-      usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+      usage: { promptTokens: 1000, outputTokens: 100, totalDurationMs: null },
     };
   });
 }
 
 function stages(): FitStages {
-  return { extraction: new ResultCache(5), matches: new ResultCache(5), criteria: new ResultCache(5) };
+  return {
+    extraction: new ResultCache(5),
+    eligibility: new ResultCache(5),
+    matches: new ResultCache(5),
+    criteria: new ResultCache(5),
+  };
 }
 
 const local: ModelChoice = { provider: 'ollama', model: 'qwen3:8b' };
@@ -67,29 +83,110 @@ const models = { 'job-analyzer.extract': local, 'job-analyzer.match': local, 'jo
 const input = { capture, models, context, runInstruction: 'Answer in Russian.' };
 
 describe('checkFit', () => {
-  it('runs extraction, matching and the criteria check, reporting each step', async () => {
+  it('runs extraction, the eligibility check, the criteria check and matching, reporting each step', async () => {
     const generate = fakeOllama();
     const progress: string[] = [];
 
     const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
 
     expect(progress).toEqual([
-      'Step 1/3: reading the job',
-      'Step 2/3: matching your About me',
-      'Step 3/3: checking your criteria (1/2)',
-      'Step 3/3: checking your criteria (2/2)',
+      'Step 1/4: reading the job',
+      'Step 2/4: checking eligibility',
+      'Step 3/4: checking your criteria (1/2)',
+      'Step 3/4: checking your criteria (2/2)',
+      'Step 4/4: matching your About me',
     ]);
     expect(report).toMatchObject({
       extraction,
+      eligibility: [{ id: 'e1', status: 'meets', factIds: ['f1'] }],
       matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }],
+      matchSkipped: false,
       score: { score: 50, coverage: 1 },
       criteriaResults: [
-        { id: 'c1', status: 'not_met', quote: 'US only' },
-        { id: 'c2', status: 'not_met' },
+        { id: 'c1', status: 'met' },
+        { id: 'c2', status: 'met' },
       ],
-      verdict: { verdict: 'not_a_fit', reasons: ['c1', 'c2'] },
+      verdict: { verdict: 'fits', reasons: [] },
     });
-    expect(generate).toHaveBeenCalledTimes(4);
+    expect(generate).toHaveBeenCalledTimes(5);
+  });
+
+  it('rules the job out by a failed condition without checking criteria or matching', async () => {
+    const generate = fakeOllama(met, fails);
+    const progress: string[] = [];
+
+    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+
+    expect(progress).toEqual(['Step 1/4: reading the job', 'Step 2/4: checking eligibility']);
+    expect(report).toMatchObject({
+      eligibility: [{ id: 'e1', status: 'fails' }],
+      matches: null,
+      matchSkipped: true,
+      criteriaResults: [
+        { id: 'c1', status: 'not_checked' },
+        { id: 'c2', status: 'not_checked' },
+      ],
+      verdict: { verdict: 'not_a_fit', reasons: ['e1'] },
+    });
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports the tokens of each stage on its model, in the order the stages ran', async () => {
+    const generate = fakeOllama();
+    const cloud: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5' };
+
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      { ...input, models: { ...models, 'job-analyzer.match': cloud } },
+      new AbortController().signal,
+      () => {},
+    );
+
+    expect(report.usage).toEqual([
+      expect.objectContaining({ stage: 'extract', model: local, requests: 1, reused: false, inputTokens: 1000, outputTokens: 100 }),
+      expect.objectContaining({ stage: 'eligibility', model: local, requests: 1, inputTokens: 1000, outputTokens: 100 }),
+      expect.objectContaining({ stage: 'criteria', model: local, requests: 2, inputTokens: 2000, outputTokens: 200 }),
+      expect.objectContaining({ stage: 'match', model: cloud, requests: 1, inputTokens: 1000, outputTokens: 100 }),
+    ]);
+  });
+
+  it('reports a stage taken from earlier results as reused, and no stage for skipped matching', async () => {
+    const generate = fakeOllama(notMet);
+    const cached = stages();
+    await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(local)), async () => extraction);
+
+    const report = await checkFit(() => generate, cached, input, new AbortController().signal, () => {});
+
+    expect(report.usage).toEqual([
+      expect.objectContaining({ stage: 'extract', requests: 0, reused: true, inputTokens: 0 }),
+      expect.objectContaining({ stage: 'eligibility', requests: 1, reused: false }),
+      expect.objectContaining({ stage: 'criteria', requests: 1, reused: false }),
+    ]);
+  });
+
+  it('skips matching when a dealbreaker is not met', async () => {
+    const generate = fakeOllama(notMet);
+    const progress: string[] = [];
+
+    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+
+    expect(progress).toEqual([
+      'Step 1/4: reading the job',
+      'Step 2/4: checking eligibility',
+      'Step 3/4: checking your criteria (1/2)',
+    ]);
+    expect(report).toMatchObject({
+      matches: null,
+      matchSkipped: true,
+      score: null,
+      criteriaResults: [
+        { id: 'c1', status: 'not_met', quote: 'US only' },
+        { id: 'c2', status: 'not_checked' },
+      ],
+      verdict: { verdict: 'not_a_fit', reasons: ['c1'] },
+    });
+    expect(generate).toHaveBeenCalledTimes(3);
   });
 
   it('names the model of each step in the progress when asked to', async () => {
@@ -106,14 +203,15 @@ describe('checkFit', () => {
     );
 
     expect(progress).toEqual([
-      'Step 1/3: reading the job · on qwen3:8b',
-      'Step 2/3: matching your About me · on claude-sonnet-5-5',
-      'Step 3/3: checking your criteria (1/2) · on qwen3:8b',
-      'Step 3/3: checking your criteria (2/2) · on qwen3:8b',
+      'Step 1/4: reading the job · on qwen3:8b',
+      'Step 2/4: checking eligibility · on qwen3:8b',
+      'Step 3/4: checking your criteria (1/2) · on qwen3:8b',
+      'Step 3/4: checking your criteria (2/2) · on qwen3:8b',
+      'Step 4/4: matching your About me · on claude-sonnet-5-5',
     ]);
   });
 
-  it('sends the run instruction to matching and criteria but not to extraction', async () => {
+  it('sends the run instruction to every step but extraction', async () => {
     const generate = fakeOllama();
 
     await checkFit(() => generate, stages(), input, new AbortController().signal, () => {});
@@ -121,10 +219,10 @@ describe('checkFit', () => {
     const withInstruction = generate.mock.calls.map(([request]) =>
       request.messages.some((message) => message.content.includes('Answer in Russian.')),
     );
-    expect(withInstruction).toEqual([false, true, true, true]);
+    expect(withInstruction).toEqual([false, true, true, true, true]);
   });
 
-  it('runs each step on the model chosen for it', async () => {
+  it('runs each step on the model chosen for it, the eligibility check on the criteria model', async () => {
     const generate = fakeOllama();
     const cloud: ModelChoice = { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'low' };
     const generateFor = vi.fn((_choice: ModelChoice) => generate);
@@ -132,16 +230,17 @@ describe('checkFit', () => {
     await checkFit(
       generateFor,
       stages(),
-      { ...input, models: { ...models, 'job-analyzer.match': cloud } },
+      { ...input, models: { ...models, 'job-analyzer.criteria': cloud } },
       new AbortController().signal,
       () => {},
     );
 
-    expect(generateFor.mock.calls.map(([choice]) => choice)).toEqual([local, cloud, local]);
+    expect(generateFor.mock.calls.map(([choice]) => choice)).toEqual([local, cloud, cloud, local]);
     expect(generate.mock.calls.map(([request]) => request.model)).toEqual([
       'qwen3:8b',
       'claude-sonnet-5-5',
-      'qwen3:8b',
+      'claude-sonnet-5-5',
+      'claude-sonnet-5-5',
       'qwen3:8b',
     ]);
   });
@@ -153,10 +252,10 @@ describe('checkFit', () => {
 
     await checkFit(() => generate, cached, input, new AbortController().signal, () => {});
 
-    expect(generate).toHaveBeenCalledTimes(3);
+    expect(generate).toHaveBeenCalledTimes(4);
   });
 
-  it('skips matching without About me', async () => {
+  it('skips the eligibility check and matching without About me', async () => {
     const generate = fakeOllama();
     const progress: string[] = [];
 
@@ -173,10 +272,10 @@ describe('checkFit', () => {
       'Step 2/2: checking your criteria (1/2)',
       'Step 2/2: checking your criteria (2/2)',
     ]);
-    expect(report).toMatchObject({ matches: null, score: null });
+    expect(report).toMatchObject({ eligibility: [], matches: null, matchSkipped: false, score: null });
   });
 
-  it('skips the criteria check without criteria', async () => {
+  it('gives a verdict from the eligibility check alone without criteria', async () => {
     const generate = fakeOllama();
 
     const report = await checkFit(
@@ -187,8 +286,8 @@ describe('checkFit', () => {
       () => {},
     );
 
-    expect(report).toMatchObject({ criteriaResults: [], verdict: null });
-    expect(generate).toHaveBeenCalledTimes(2);
+    expect(report).toMatchObject({ criteriaResults: [], verdict: { verdict: 'fits', reasons: [] } });
+    expect(generate).toHaveBeenCalledTimes(3);
   });
 });
 

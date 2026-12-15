@@ -38,6 +38,11 @@
     { "expected": "not_evidenced", "why": "No event-driven systems among the stated skills" },
     { "expected": ["matched", "partial"], "why": "Telemedicine is healthcare software" }
   ],
+  "eligibility": [
+    { "expected": "fails", "why": "Hires only in the United States and Canada; the job seeker lives in Montevideo" },
+    { "expected": ["unknown", "meets"], "why": "Living in Uruguay suggests, but does not state, the right to work there" },
+    { "expected": ["meets", "unknown"], "why": "Remote from where they live, so no visa is needed; About me does not say so outright" }
+  ],
   "criteria": [
     { "text": "Remote work", "importance": "dealbreaker", "expected": "met", "why": "The work mode is remote" },
     { "text": "I can work from Uruguay", "importance": "dealbreaker", "expected": "not_met", "why": "Hiring only in the United States and Canada" },

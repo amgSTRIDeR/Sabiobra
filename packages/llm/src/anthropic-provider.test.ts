@@ -52,7 +52,8 @@ describe('AnthropicProvider.generate', () => {
     expect(String(fetchFn.mock.calls[0]?.[0])).toBe('https://api.anthropic.com/v1/messages');
     expect(sentBody(fetchFn)).toEqual({
       model: 'claude-sonnet-5-5',
-      max_tokens: 512,
+      // The answer limit plus room for thinking, which counts against max_tokens.
+      max_tokens: 512 + 8192,
       system: 'Extract the job title.',
       messages: [{ role: 'user', content: 'Backend Engineer at Example' }],
       output_config: { format: { type: 'json_schema', schema } },

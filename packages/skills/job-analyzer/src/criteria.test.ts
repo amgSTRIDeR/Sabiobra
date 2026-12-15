@@ -1,6 +1,6 @@
 import { joinContinued } from '@sabiobra/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { SchemaInvalidError, type GenerateResult, type UserContext } from '@sabiobra/contracts';
+import { OutputTruncatedError, SchemaInvalidError, type GenerateResult, type UserContext } from '@sabiobra/contracts';
 import {
   buildCriterionRequest,
   checkCriteria,
@@ -156,33 +156,188 @@ describe('parseCriterion', () => {
   });
 
   it.each([
-    ['a cut-off answer', result(notMet, 'length')],
     ['text that is not JSON', result('nope')],
     ['an unknown status', result({ ...notMet, status: 'maybe' })],
     ['a missing field', result({ status: 'met', sources: [], reason: '' })],
   ])('rejects %s with SCHEMA_INVALID', (_case, invalid) => {
     expect(() => parseCriterion(invalid, extraction, 'c1')).toThrow(SchemaInvalidError);
   });
+
+  it('reports a cut-off answer as OUTPUT_TRUNCATED, not as an invalid one', () => {
+    expect(() => parseCriterion(result(notMet, 'length'), extraction, 'c1')).toThrow(OutputTruncatedError);
+  });
 });
 
 describe('checkCriteria', () => {
+  const metByAbsence = { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not mentioned.' };
+
   it('asks about one criterion at a time, in order, and reports each', async () => {
     const generate = vi
       .fn()
-      .mockResolvedValueOnce(result(notMet))
-      .mockResolvedValueOnce(result({ status: 'met', sources: ['eligibility'], quote: '', reason: 'Not mentioned.' }));
+      .mockResolvedValueOnce(result(metByAbsence))
+      .mockResolvedValueOnce(result(notMet));
     const signal = new AbortController().signal;
     const onCriterion = vi.fn();
 
     const results = await checkCriteria(generate, extraction, criteria, facts, 'qwen3:8b', signal, {}, onCriterion);
 
     expect(results.map((item) => [item.id, item.status])).toEqual([
-      ['c1', 'not_met'],
-      ['c2', 'met'],
+      ['c1', 'met'],
+      ['c2', 'not_met'],
     ]);
     expect(generate).toHaveBeenNthCalledWith(1, buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b'), signal);
     expect(generate).toHaveBeenNthCalledWith(2, buildCriterionRequest(extraction, criteria[1]!, facts, 'qwen3:8b'), signal);
-    expect(onCriterion.mock.calls).toEqual([[1, 2], [2, 2]]);
+    expect(onCriterion.mock.calls).toEqual([[1, 2, 'c1'], [2, 2, 'c2']]);
+  });
+
+  const mixed: UserContext['criteria'] = [
+    { text: 'Salary of at least USD 60,000 per year', importance: 'important' },
+    { text: 'Remote work must be permitted from Uruguay', importance: 'dealbreaker' },
+    { text: 'No US citizenship required', importance: 'dealbreaker' },
+  ];
+
+  it('checks dealbreakers first and returns the results in the order of the criteria', async () => {
+    const generate = vi.fn().mockResolvedValue(result(metByAbsence));
+    const signal = new AbortController().signal;
+
+    const results = await checkCriteria(generate, extraction, mixed, facts, 'qwen3:8b', signal);
+
+    expect(generate.mock.calls.map(([request]) => request)).toEqual(
+      [mixed[1]!, mixed[2]!, mixed[0]!].map((criterion) => buildCriterionRequest(extraction, criterion, facts, 'qwen3:8b')),
+    );
+    expect(results.map((item) => item.id)).toEqual(['c1', 'c2', 'c3']);
+  });
+
+  it('stops at the first dealbreaker that is not met and leaves the rest not checked', async () => {
+    const generate = vi.fn().mockResolvedValue(result(notMet));
+    const onCriterion = vi.fn();
+
+    const results = await checkCriteria(generate, extraction, mixed, facts, 'qwen3:8b', new AbortController().signal, {}, onCriterion);
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(onCriterion.mock.calls).toEqual([[1, 3, 'c2']]);
+    expect(results).toEqual([
+      { id: 'c1', status: 'not_checked', sources: [], quote: '', reason: '' },
+      { id: 'c2', status: 'not_met', sources: ['e1'], quote: 'hire only in the US', reason: 'US only.' },
+      { id: 'c3', status: 'not_checked', sources: [], quote: '', reason: '' },
+    ]);
+  });
+
+  it('checks every criterion when asked to, as an eval needs', async () => {
+    const generate = vi.fn().mockResolvedValue(result(notMet));
+    const onCriterion = vi.fn();
+
+    const results = await checkCriteria(
+      generate,
+      extraction,
+      mixed,
+      facts,
+      'qwen3:8b',
+      new AbortController().signal,
+      { checkAll: true },
+      onCriterion,
+    );
+
+    expect(results.map((item) => item.status)).toEqual(['not_met', 'not_met', 'not_met']);
+    expect(onCriterion.mock.calls).toEqual([
+      [1, 3, 'c2'],
+      [2, 3, 'c3'],
+      [3, 3, 'c1'],
+    ]);
+  });
+
+  describe('a criterion checked by a rule', () => {
+    const noCitizenship = {
+      text: 'No citizenship, permanent residency or green card requirement',
+      importance: 'dealbreaker' as const,
+      rule: { noConditions: ['citizenship' as const, 'residency' as const] },
+    };
+    const check = (job: JobExtraction, generate = vi.fn()) =>
+      checkCriteria(generate, job, [noCitizenship], facts, 'qwen3:8b', new AbortController().signal);
+
+    it('is not met without asking the model when the job states such a condition, quoting it', async () => {
+      const generate = vi.fn();
+      const job: JobExtraction = {
+        ...extraction,
+        eligibility: [
+          ...extraction.eligibility,
+          { kind: 'citizenship', text: 'You must be a US citizen.', sourceBlockIds: ['b7'] },
+        ],
+      };
+
+      await expect(check(job, generate)).resolves.toEqual([
+        { id: 'c1', status: 'not_met', sources: ['e2'], quote: 'You must be a US citizen.', reason: 'The job states this condition.' },
+      ]);
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it('is met without asking the model when neither the conditions nor the requirements mention it', async () => {
+      const generate = vi.fn();
+
+      await expect(check(extraction, generate)).resolves.toEqual([
+        { id: 'c1', status: 'met', sources: ['eligibility'], quote: '', reason: 'The job states no such condition.' },
+      ]);
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it('asks the model when a requirement mentions such a condition, as extraction may have put it there', async () => {
+      const generate = vi.fn().mockResolvedValue(result(notMet));
+      const job: JobExtraction = {
+        ...extraction,
+        requirements: [
+          ...extraction.requirements,
+          { text: 'Green Card holder', importance: 'required', category: 'other', sourceBlockIds: ['b8'] },
+        ],
+      };
+
+      const [answer] = await check(job, generate);
+
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(answer).toMatchObject({ status: 'not_met', quote: 'hire only in the US' });
+    });
+
+    it('asks the model when a condition of another kind mentions it, as extraction may have mislabelled it', async () => {
+      const generate = vi.fn().mockResolvedValue(result(notMet));
+      const job: JobExtraction = {
+        ...extraction,
+        eligibility: [{ kind: 'hiring_location', text: 'We hire only in the US', sourceBlockIds: ['b2'] }, { kind: 'other', text: 'US citizens only', sourceBlockIds: ['b9'] }],
+      };
+
+      await check(job, generate);
+
+      expect(generate).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops the check like any other dealbreaker that is not met', async () => {
+      const generate = vi.fn();
+      const job: JobExtraction = {
+        ...extraction,
+        eligibility: [{ kind: 'residency', text: 'Permanent residents only', sourceBlockIds: ['b2'] }],
+      };
+
+      const results = await checkCriteria(generate, job, [noCitizenship, ...criteria], facts, 'qwen3:8b', new AbortController().signal);
+
+      expect(results.map((item) => item.status)).toEqual(['not_met', 'not_checked', 'not_checked']);
+      expect(generate).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ['citizenship', 'U.S. citizenship required'],
+    ['security_clearance', 'Active TS/SCI clearance'],
+    ['export_control', 'Must qualify as a US person under ITAR'],
+    ['relocation', 'Willing to relocate to Austin'],
+  ] as const)('finds a requirement that mentions %s', async (condition, text) => {
+    const generate = vi.fn().mockResolvedValue(result(notMet));
+    const job: JobExtraction = {
+      ...extraction,
+      requirements: [{ text, importance: 'required', category: 'other', sourceBlockIds: ['b3'] }],
+    };
+    const criterion = { text: 'rule', importance: 'dealbreaker' as const, rule: { noConditions: [condition] } };
+
+    await checkCriteria(generate, job, [criterion], facts, 'qwen3:8b', new AbortController().signal);
+
+    expect(generate).toHaveBeenCalledTimes(1);
   });
 
   it('asks nothing of the model without criteria', async () => {

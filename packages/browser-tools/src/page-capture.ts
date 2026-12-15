@@ -32,7 +32,12 @@ interface RawBlock {
   nodes: Text[];
 }
 
-export function capturePage(document: Document, limits: CaptureLimits): PageCapture {
+/**
+ * Visible text of the page, or with scope "selection" only the blocks the user selected: the limits
+ * then apply to the selection, so a long page before it cannot push it out, and page chrome is not
+ * left out, since the user chose the text. Hidden and form text stay out either way.
+ */
+export function capturePage(document: Document, limits: CaptureLimits, scope: 'page' | 'selection' = 'page'): PageCapture {
   const view = document.defaultView;
   if (!view) throw new Error('capturePage needs a document attached to a window');
 
@@ -65,7 +70,7 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
         const tag = childElement.localName;
         if (tag === 'br') {
           append(blockElement, ' ');
-        } else if (!SKIPPED_TAGS.has(tag) && !isHidden(childElement, view) && !isNoise(childElement, inPosting, noise)) {
+        } else if (!SKIPPED_TAGS.has(tag) && !isHidden(childElement, view) && (scope === 'selection' || !isNoise(childElement, inPosting, noise))) {
           const isBlock = BLOCK_TAGS.has(tag);
           if (isBlock) openBlocks.delete(blockElement);
           walk(childElement, isBlock ? childElement : blockElement, inPosting || isPosting(childElement));
@@ -86,6 +91,8 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
   for (const raw of rawBlocks) {
     let text = normalizeWhitespace(raw.parts.join(''));
     if (text === '') continue;
+    const selected = raw.nodes.some((node) => isSelected(node, ranges));
+    if (scope === 'selection' && !selected) continue;
     if (blocks.length === limits.maxBlocks) {
       truncated = true;
       break;
@@ -101,7 +108,7 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
     totalChars += text.length;
     const id = `b${blocks.length + 1}`;
     blocks.push({ id, kind: raw.kind, text });
-    if (raw.nodes.some((node) => isSelected(node, ranges))) selectedBlockIds.push(id);
+    if (selected) selectedBlockIds.push(id);
   }
 
   return {
@@ -112,12 +119,6 @@ export function capturePage(document: Document, limits: CaptureLimits): PageCapt
     truncated,
     selectedBlockIds,
   };
-}
-
-/** Narrows a capture to the blocks the user selected, keeping their ids so citations still match. */
-export function selectionOnly(capture: PageCapture): PageCapture {
-  const selected = new Set(capture.selectedBlockIds);
-  return { ...capture, blocks: capture.blocks.filter((block) => selected.has(block.id)) };
 }
 
 function selectionRanges(document: Document): Range[] {

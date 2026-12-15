@@ -1,17 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { selectionOnly } from '@sabiobra/browser-tools';
-import { modelChoiceKey, type ModelChoice, type PageCapture, type UserContext } from '@sabiobra/contracts';
+import { modelChoiceKey, type ModelChoice, type UserContext } from '@sabiobra/contracts';
 import { TaskBusyError } from '@sabiobra/core';
 import { aboutMeFacts, extractionKey, extractJob, MAX_RUN_INSTRUCTION_LENGTH } from '@sabiobra/job-analyzer';
 import { analysisRunner, fitStages, type AnalysisMeta, type PanelResult } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
+import { meter } from '@/utils/usage';
 import { generateFor } from '@sabiobra/llm';
 import { buildProviders, checkCloudAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from './ModelsPanel';
 import { ExtractionView } from './ExtractionView';
 import { FitReportView } from './FitReportView';
-import { PageReadError, readActivePage, type ActivePage } from './read-page';
+import { UsageView } from './UsageView';
+import type { ActivePage } from './read-page';
 
 type Kind = AnalysisMeta['kind'];
 type Scope = AnalysisMeta['scope'];
@@ -27,7 +28,6 @@ type AnalysisState =
       scope: Scope;
       blockCount: number;
     }
-  | { status: 'no-selection' }
   | { status: 'cancelled' }
   | { status: 'failed'; message: string };
 
@@ -43,7 +43,6 @@ const hasPermission = (originPattern: string) => browser.permissions.contains({ 
 export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null; userContext: UserContext | null }) {
   const { page, ready, userContext } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
-  const [selectionOnlyScope, setSelectionOnlyScope] = useState(false);
   // Prefilled with the saved default; an edit here applies to this page only.
   const defaultRunInstruction = userContext?.defaultRunInstruction ?? '';
   const [runInstruction, setRunInstruction] = useState(defaultRunInstruction);
@@ -96,32 +95,16 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         : analysisRunner.peek(fitKey({ capture: page.capture, models, context: userContext, runInstruction }));
     const earlier = fit ?? analysisRunner.peek(extractionKey(page.capture, modelChoiceKey(models['job-analyzer.extract'])));
     if (earlier) {
-      setState({ status: 'done', result: earlier, durationMs: null, scope: 'page', blockCount: page.capture.blocks.length });
+      setState({ status: 'done', result: earlier, durationMs: null, scope: page.scope, blockCount: page.capture.blocks.length });
     }
     // `follow` is left out on purpose: it only sets state, and listing it would rerun this on every render.
   }, [ownRunning, ready, page, userContext, runInstruction, state.status]);
 
   const analyze = async ({ models, providers }: ReadyModels, kind: Kind) => {
     const generator = (choice: ModelChoice) => generateFor(choice, buildProviders(providers));
-    const scope: Scope = selectionOnlyScope ? 'selection' : 'page';
+    const { scope, capture } = page;
     setState({ status: 'analyzing', kind, scope });
     const startedAt = performance.now();
-    let capture: PageCapture = page.capture;
-    if (scope === 'selection') {
-      try {
-        // The page was read when the panel opened; the user selects text afterwards.
-        const fresh = await readActivePage();
-        if (fresh.capture.selectedBlockIds.length === 0) {
-          setState({ status: 'no-selection' });
-          return;
-        }
-        capture = selectionOnly(fresh.capture);
-      } catch (error) {
-        if (!(error instanceof PageReadError)) throw error;
-        setState({ status: 'failed', message: error.message });
-        return;
-      }
-    }
     const meta: AnalysisMeta = { tabId, kind, scope, blockCount: capture.blocks.length, startedAt };
     if (kind === 'fit' && userContext !== null) {
       const input = {
@@ -154,10 +137,11 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           async (signal, setProgress) => {
             setProgress(`reading the job · ${modelLabel(extract, providers)}`);
             await checkCloudAccess([extract], providers, hasPermission);
-            const { value } = await fitStages.extraction.getOrCompute(key, () =>
-              extractJob(generator(extract), capture, extract.model, signal),
+            const counter = meter('extract', extract, generator(extract));
+            const { value, reused } = await fitStages.extraction.getOrCompute(key, () =>
+              extractJob(counter.generate, capture, extract.model, signal),
             );
-            return { kind: 'extraction', extraction: value };
+            return { kind: 'extraction', extraction: value, usage: [counter.usage({ reused })] };
           },
           meta,
         ),
@@ -190,15 +174,6 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         </>
       ) : (
         <>
-          <label>
-            <input
-              type="checkbox"
-              checked={selectionOnlyScope}
-              onChange={(event) => setSelectionOnlyScope(event.target.checked)}
-            />{' '}
-            Selected text only
-          </label>
-          <br />
           <button type="button" onClick={() => start('extraction')} disabled={cannotStart}>
             Analyze job
           </button>{' '}
@@ -238,9 +213,6 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
       {ready === null && state.status !== 'analyzing' && <p>Choose models above to analyze this page.</p>}
       {noText && <p>This page has no readable text to analyze.</p>}
 
-      {state.status === 'no-selection' && (
-        <p role="alert">Nothing is selected on the page. Select the job description with the mouse, then try again.</p>
-      )}
       {state.status === 'cancelled' && <p role="status">Analysis cancelled.</p>}
       {state.status === 'failed' && <p role="alert">{state.message}</p>}
       {state.status === 'done' && (
@@ -258,6 +230,10 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           ) : (
             <ExtractionView extraction={state.result.extraction} />
           )}
+          <UsageView
+            usage={state.result.kind === 'fit' ? state.result.report.usage : state.result.usage}
+            earlierRun={state.durationMs === null}
+          />
         </>
       )}
     </section>

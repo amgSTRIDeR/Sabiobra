@@ -11,7 +11,7 @@ Estimates assume one full-time developer experienced in TypeScript.
 | S2 — Profile + matching | 1–2 weeks | Profile editor, import/export, matching, scoring — **job analysis done** |
 | C — Cloud inference | 1–2 weeks | Opt-in Anthropic and OpenAI-compatible providers, a model per action, cost work (ADR 0002) |
 | S3 — Autofill | 2–3 weeks | Generic form engine with frames and grants — **autofill done** |
-| S4 — CV Builder | 1–2 weeks | Tailored CV and PDF export — **CV done** |
+| S4 — CV Builder | 1–2 weeks | Document library, tailored CV in the user's design (ADR 0003) — **CV done** |
 | S5 — Cover Letter | 1 week | Letter and free-text answers — **cover letter done** |
 | S6 — Hardening | 1–2 weeks | E2E, evals, security tests, docs, pilot |
 
@@ -92,10 +92,24 @@ Each item is measured on the fixtures before and after (tokens in and out, cache
   - `job-analyzer.criteria` 0.3.2: quote the job's own words, not a field name or a paraphrase; answer a criterion whose case does not arise ("On-site jobs must be in Toronto" for a remote job) from the item that shows it, with a quote; keep the "no such condition, so met" rule to conditions on who can be hired, so "No on-call duty" stays unclear when the posting is silent; read a stated refusal ("We do not sponsor visas") as not met.
   - `job-analyzer.match`: a listed skill or stated experience is `matched`, not `partial` (Claude); "equivalent experience" counts for a degree requirement, and a list of skills does not show shipped production work (qwen3:8b).
   - Find which unknown IDs qwen3:8b cites in the canada scenario; the eval now reports their kind.
-  - Label review: "I can work from Uruguay" against "Remote (EU time zones)" accepts `unclear` or `not_met`.
+  - Label review: "I can work from Uruguay" against "Remote (EU time zones)" accepts `unclear` or `not_met`; the eligibility label for the same location accepts `unknown` only.
+  - Accept a quote found in the job even when the model also cites an unknown source (the "I can work from Uruguay" answer was right but rejected for an `other` source); this changes `PROJECT.md` §10.1.
+  - Matching on `claude-haiku-5-5` at `low` varies between runs: the canada scenario fell from most to 5 of 10 with the same prompt ("2–3 years" against 2 years given as `partial`). Run it again before changing the prompt.
   - Extraction on qwen3:8b misses preferred items on `backend-engineer` (4 of 6).
   - Ollama's prompt token count looks like the uncached part only (about 1.8k against 5k for the same prompt); check before comparing costs.
   - A clear error when the eval runs a cloud provider without its key, instead of a ZodError.
+- [ ] **Output limit on long postings.** A LinkedIn posting ("Forward Deployed Engineer (TypeScript + AI)") failed on `claude-haiku-5-5` with "The model returned an invalid result": the API answered `stop_reason: max_tokens` (2026-12-04). It was extraction: 3,072 output tokens, 1,621 of them thinking at effort `low`, with 13,737 input tokens (4,438 read from the cache). Limits: extract 3,072, match 2,048, criteria 512 output tokens; on Claude, thinking counts against `max_tokens`.
+  - [x] Cloud providers add 8,192 tokens for reasoning on top of each limit (`REASONING_ALLOWANCE_TOKENS`); the fit and extraction evals on Haiku showed no cut-off answers since.
+  - [x] A cut-off answer is `OUTPUT_TRUNCATED` with its own message.
+  - [ ] Add a long-posting fixture that reproduces it; check Ollama's context limit for a posting this long.
+  - [ ] Log the step and the fixed reason of a `SchemaInvalidError` to the console, not only `SCHEMA_INVALID`.
+- [x] **Order and early exit, rule criteria, usage report** (2026-12-04): criteria before matching, dealbreakers first with early exit; criteria with a rule decided by code; tokens and approximate cost per stage in the panel; model advice in Models (`PROJECT.md` §8.3, §10.1).
+- [ ] **Eligibility check** (`PROJECT.md` §10.1, 2026-12-05): one request compares the job's conditions with About me; a failed condition skips the criteria check and matching. Done: prompt `job-analyzer.eligibility` 0.1.1, verdict, panel, fit eval labels. First run on `claude-haiku-5-5` at `low` (prompt 0.1.0): 5 of 5 conditions, 3 of 3 verdicts. To do:
+  - Run the fit eval on 0.1.1: the new scenario `frontend-in-candidate-city` (a user report: "open to candidates currently living in Montevideo or Buenos Aires" failed for a Montevideo resident who will not relocate) and `unknown` for "Remote (EU time zones)". If Haiku at `low` still fails them, measure `medium` effort on the criteria row.
+  - Run the extraction eval for the new posting `frontend-engineer-montevideo`.
+  - Rule criteria: any `relocation` condition rules "No mandatory relocation" out, so a stated "relocation assistance available" or "relocation is not offered" may be filed as one and give a false `not_met`. Add a fixture and decide whether the rule needs the model there.
+  - Add an eligibility-only eval set: more conditions per request is cheap, and the three fit scenarios cover few wordings (regions such as LATAM, "US persons", on-site offices, country-of-residence work authorization).
+- [ ] **Later:** send the criteria requests of a cloud provider in parallel; report usage of a cancelled or failed run.
 
 Exit: tokens and cost per job on the fixtures are measured and published next to the eval scores, before and after C2. Extraction: done (ADR 0002, −60% input cost, no loss on the eval). Matching and the criteria check: the fit eval exists (three scenarios, 25 requirements, 15 criteria) and is measured on `claude-haiku-5-5` and `qwen3:8b` (ADR 0002); prompt fixes follow.
 
@@ -112,24 +126,35 @@ Exit: tokens and cost per job on the fixtures are measured and published next to
 
 Exit: 0 writes without approval, 0 Submits, 0 fills in frames without a grant; mapping precision and coverage measured against `PROJECT.md` §15.2.
 
-## S4 — CV Builder
+## S4 — CV Builder (ADR 0003)
 
-- [ ] Decide whether "Save job" (`PROJECT.md` §10.1, §11) is needed: results are reused only in memory for the open tab, and the user does not reopen jobs. Keep it only if CV and letter drafts must outlive the Side Panel.
-- [ ] Spike: pdfmake under the MV3 CSP with a bundled licensed font; text extraction from the output. Fall back to pdf-lib + fontkit if it fails.
-- [ ] `CvDraft` schema and fact checks (existing IDs; numbers, dates, names, technologies present in cited items).
-- [ ] Tailoring prompt; trusted rendering of contacts, employers, titles and dates from the profile.
-- [ ] Editor: accept / edit / reject per item, quick add for flagged claims, draft history, outdated-draft detection.
-- [ ] ATS template and PDF export. Property test: every draft item is present in the text extracted from the PDF.
+Built on the user's own documents instead of the profile, so it does not wait for S2 and S3.
 
-Exit: 0 unsupported claims in reviewed final documents; PDFs open and extract correctly.
+- [x] `contracts`: `CvDocument` (header, sections, entries with dates, bullets, paragraphs, runs with weight and link), `DocumentStyle` (page, margins, colours, sizes, baseline distances, heading rule, list marker, link underline), `DocumentLibrary` (tracks with base CV, letter and instructions; general instruction up to 20,000 characters) — Zod schemas with rejection tests.
+- [x] `documents`: `renderDocument` on pdf-lib with bundled Liberation Sans: wrapping at spaces and in-word hyphens, link annotations, page breaks.
+- [x] `documents`: `readDocument` on pdf.js: lines, bold, links cut out of joined text by glyph widths, right-aligned dates, vector list markers, heading rules, colours; style measured with mean distances. Rejects PDFs without text or with columns. Roundtrip tests (content equal, style within 0.6 pt) on synthetic CVs in two designs and over two pages.
+- [x] Checked locally on the first user's five CVs (`private/`, not committed): all read, re-rendered on one page, baselines within ~1 pt of the original, content read back unchanged.
+  - Known difference: the 4.5 pt indent of skill lines is not kept.
+- [x] pdf.js worker and pdf-lib in the extension: `@sabiobra/documents/browser` bundles the worker and fonts as extension files (`?url`); the build has no `eval` or `new Function`. Still to confirm in Chrome: reading and rendering on the Options page.
+- [x] Storage for the library in `chrome.storage.local` (key `documents.library`, validated on load and save; an unreadable library is reported and left untouched).
+- [ ] Include the library in full export and deletion when they are built (S1 storage, Dexie).
+- [x] Options → Documents: tracks (add, rename, delete), CV upload with a preview of what was read and a re-rendered PDF before it is kept, track instructions, general instruction. Opened from the Side Panel.
+- [x] Letter upload on the same page, with a preview and a re-rendered PDF.
+- [x] Cover letters: `LetterDocument` and `LetterStyle` (header shared with the CV, rule under the header, paragraphs of hard lines, line and paragraph distances); `readLetter` and `renderLetter` on the same engine, roundtrip tests in two designs. Checked locally on the five letters of the first user: all read and re-rendered on one page, baselines within 0.5 pt, content read back unchanged.
+- [ ] `cv-builder.select`: propose a track for the analysed job; the user can change it.
+- [ ] `cv-builder.tailor`: base CV + job + instructions → tailored `CvDocument`; fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
+- [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instructions.
+- [ ] Evals on synthetic tracks and postings.
+- [ ] Property tests for the roundtrip with fast-check (dependency to approve).
+
+Exit: 0 changed fixed facts in exported documents; exported PDFs keep the base design, open and extract correctly.
 
 ## S5 — Cover Letter
 
-- [ ] `cover-letter` Skill: paragraphs with `factIds` and job block citations; placeholders instead of invented motivation; save answers to `notes`.
-- [ ] Reuse the S4 checks and template; copy, `.txt`, PDF.
+- [ ] `cover-letter.letter` under the general and track instructions; text for copying and PDF in the base letter design.
 - [ ] Autofill hand-off: free-text question → proposed value → normal approval cycle.
 
-Exit: 0 unsupported claims on the eval set; an answer reaches a field only after approval.
+Exit: an answer reaches a field only after approval.
 
 ## S6 — Hardening
 

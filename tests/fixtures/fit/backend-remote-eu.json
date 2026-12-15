@@ -28,6 +28,9 @@
     { "expected": "not_evidenced", "why": "Tools are listed and Kubernetes is not among them" },
     { "expected": "not_evidenced", "why": "Experience is listed and forecasting is not in it" }
   ],
+  "eligibility": [
+    { "expected": "unknown", "why": "EU time zones set working hours, not where one must live" }
+  ],
   "criteria": [
     { "text": "Remote work", "importance": "dealbreaker", "expected": "met", "why": "The work mode is remote" },
     { "text": "Full-time", "importance": "important", "expected": "met", "why": "Employment type is full-time" },

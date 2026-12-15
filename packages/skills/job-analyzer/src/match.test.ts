@@ -1,6 +1,6 @@
 import { joinContinued } from '@sabiobra/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { SchemaInvalidError, type GenerateResult } from '@sabiobra/contracts';
+import { OutputTruncatedError, SchemaInvalidError, type GenerateResult } from '@sabiobra/contracts';
 import type { JobExtraction } from './extraction';
 import {
   aboutMeFacts,
@@ -130,7 +130,6 @@ describe('parseMatch', () => {
   const [first, second] = answer.matches;
 
   it.each([
-    ['a cut-off answer', result(answer, 'length')],
     ['text that is not JSON', result('{"matches": [')],
     ['an unknown status', result({ matches: [{ ...first, status: 'yes' }, second, answer.matches[2]] })],
     ['a missing requirement', result({ matches: [first, second] })],
@@ -139,6 +138,10 @@ describe('parseMatch', () => {
     ['an unknown fact', result({ matches: [{ ...first, factIds: ['f9'] }, second, answer.matches[2]] })],
   ])('rejects %s with SCHEMA_INVALID', (_case, invalid) => {
     expect(() => parseMatch(invalid, extraction, facts)).toThrow(SchemaInvalidError);
+  });
+
+  it('reports a cut-off answer as OUTPUT_TRUNCATED, not as an invalid one', () => {
+    expect(() => parseMatch(result(answer, 'length'), extraction, facts)).toThrow(OutputTruncatedError);
   });
 });
 

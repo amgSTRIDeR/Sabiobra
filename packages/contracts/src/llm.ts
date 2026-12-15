@@ -31,6 +31,7 @@ export interface GenerateRequest {
   model: string;
   messages: Message[];
   responseSchema?: JsonSchema;
+  /** Limit for the answer itself; cloud providers add room for reasoning on top. */
   maxOutputTokens: number;
   temperature: number;
   contextLimit: number;

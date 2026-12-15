@@ -1,0 +1,19 @@
+{
+  "description": "Short posting whose only eligibility condition limits hiring to residents of two cities.",
+  "title": "Frontend Engineer (Angular)",
+  "requirements": [
+    { "text": "3+ years of commercial experience with Angular", "importance": "required", "evidence": "3+ years of commercial experience with Angular" },
+    { "text": "Strong TypeScript skills", "importance": "required", "evidence": "Strong TypeScript skills" },
+    { "text": "Experience with RxJS", "importance": "required", "evidence": "Experience with RxJS" },
+    { "text": "Upper-intermediate English or better", "importance": "required", "evidence": "Upper-intermediate English or better" },
+    { "text": "Experience with NgRx", "importance": "preferred", "evidence": "Experience with NgRx" }
+  ],
+  "eligibility": [
+    { "kind": "hiring_location", "evidence": "This position is open to candidates currently living in Montevideo or Buenos Aires." }
+  ],
+  "notRequirements": [
+    "Build and maintain the agent-facing booking app.",
+    "Work with designers on a shared component library."
+  ],
+  "mustNotCapture": []
+}
