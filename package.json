@@ -1,6 +1,7 @@
 {
   "name": "sabiobra",
   "private": true,
+  "license": "FSL-1.1-MIT",
   "type": "module",
   "packageManager": "pnpm@12.25.1",
   "engines": {
