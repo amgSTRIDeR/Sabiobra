@@ -1,24 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ModelChoice, ProviderSettings } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { ANTHROPIC_ORIGIN } from '@sabiobra/llm';
 import { CLAUDE_MODEL_SUGGESTIONS, modelAdvice } from '@/utils/model-advice';
-import { loadModel, saveModel, stepModels, type ActionModels } from '@/utils/model-setting';
+import { loadModel, saveModel } from '@/utils/model-setting';
 import { loadProviderSettings, originPattern, saveProviderSettings } from '@/utils/provider-setting';
 
 const ANTHROPIC_HOST = new URL(ANTHROPIC_ORIGIN).host;
 
-export interface ReadyModels {
-  models: ActionModels;
-  providers: ProviderSettings;
-}
-
-/**
- * The Claude API key and the one model every step runs on (ADR 0004). `onReady` receives the models
- * of every step once a key and a model are saved, otherwise null.
- */
-export function ModelsPanel(props: { onReady: (ready: ReadyModels | null) => void }) {
-  const { onReady } = props;
+/** Options → Model: the Claude API key and the one model every step runs on (ADR 0004). */
+export function ModelSettings() {
   const [saved, setSaved] = useState<ModelChoice | null>(null);
   const [draft, setDraft] = useState('');
   const [providers, setProviders] = useState<ProviderSettings>({});
@@ -40,8 +31,6 @@ export function ModelsPanel(props: { onReady: (ready: ReadyModels | null) => voi
   }, []);
 
   const configured = providers.anthropic !== undefined;
-  const ready = useMemo(() => (saved !== null && configured ? stepModels(saved) : null), [saved, configured]);
-  useEffect(() => onReady(ready === null ? null : { models: ready, providers }), [ready, providers, onReady]);
 
   const saveChosenModel = async () => {
     const choice: ModelChoice = { provider: 'anthropic', model: draft.trim() };
@@ -78,8 +67,8 @@ export function ModelsPanel(props: { onReady: (ready: ReadyModels | null) => voi
   const draftChoice: ModelChoice | null = draft.trim() === '' ? null : { provider: 'anthropic', model: draft.trim() };
 
   return (
-    <section aria-label="Models">
-      <h2>Model</h2>
+    <section aria-labelledby="model-heading">
+      <h2 id="model-heading">Model</h2>
       <KeyForm configured={configured} onSave={(apiKey) => void saveKey(apiKey)} onRemove={() => void removeKey()} />
       <fieldset>
         <legend>Claude model</legend>
@@ -112,8 +101,8 @@ export function ModelsPanel(props: { onReady: (ready: ReadyModels | null) => voi
       <p role="note">
         Every step sends the page text, About me, criteria and the instruction to {ANTHROPIC_HOST}, billed to your key.
       </p>
-      {!configured && <p role="alert">Add your Claude API key to analyze jobs.</p>}
-      {configured && saved === null && <p role="alert">Choose a model to analyze jobs.</p>}
+      {!configured && <p role="alert">Add your Claude API key to run skills.</p>}
+      {configured && saved === null && <p role="alert">Choose a model to run skills.</p>}
       {message !== null && <p role="status">{message}</p>}
     </section>
   );

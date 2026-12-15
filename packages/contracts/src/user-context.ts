@@ -1,6 +1,6 @@
 import { z } from './zod';
 
-/** Extra text for one analysis run (PROJECT.md §7.3). */
+/** The longest user text in one prompt layer (PROJECT.md §7.3). */
 export const MAX_RUN_INSTRUCTION_LENGTH = 2_000;
 
 export const criterionImportanceSchema = z.enum(['dealbreaker', 'important', 'nice_to_have']);
@@ -14,24 +14,21 @@ export const ruleConditionSchema = z.enum(['citizenship', 'residency', 'security
 /** The job must state none of these conditions. */
 export const criterionRuleSchema = z.strictObject({ noConditions: z.array(ruleConditionSchema).min(1) });
 
+export const criterionSchema = z.strictObject({
+  text: z.string().trim().min(1).max(300),
+  importance: criterionImportanceSchema,
+  rule: criterionRuleSchema.optional(),
+});
+
 /**
- * What the user tells the app about themselves before the full profile editor exists (S2):
- * free-form facts, criteria for a suitable job (§9.1 `preferences`) and a default run instruction.
+ * About me and criteria (PROJECT.md §9.1): what analysis sends to the model. Version 1 also held a
+ * default run instruction, which skill instructions replace (ADR 0004).
  */
 export const userContextSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(2),
   /** One fact per line. */
   aboutMe: z.string().max(4_000),
-  criteria: z
-    .array(
-      z.strictObject({
-        text: z.string().trim().min(1).max(300),
-        importance: criterionImportanceSchema,
-        rule: criterionRuleSchema.optional(),
-      }),
-    )
-    .max(20),
-  defaultRunInstruction: z.string().max(MAX_RUN_INSTRUCTION_LENGTH),
+  criteria: z.array(criterionSchema).max(20),
 });
 
 export type CriterionImportance = z.infer<typeof criterionImportanceSchema>;
@@ -39,4 +36,4 @@ export type RuleCondition = z.infer<typeof ruleConditionSchema>;
 export type CriterionRule = z.infer<typeof criterionRuleSchema>;
 export type UserContext = z.infer<typeof userContextSchema>;
 
-export const EMPTY_USER_CONTEXT: UserContext = { version: 1, aboutMe: '', criteria: [], defaultRunInstruction: '' };
+export const EMPTY_USER_CONTEXT: UserContext = { version: 2, aboutMe: '', criteria: [] };

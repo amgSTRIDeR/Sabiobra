@@ -21,7 +21,7 @@ const STEP_EFFORT: Record<ActionId, Effort | undefined> = {
   'job-analyzer.criteria': 'low',
 };
 
-const MODELS_KEY = 'settings.models';
+export const MODELS_KEY = 'settings.models';
 
 /** The user's one model (ADR 0004): a Claude model; effort is set per step by code. */
 const claudeModelSchema = z.strictObject({ provider: z.literal('anthropic'), model: modelChoiceSchema.shape.model });

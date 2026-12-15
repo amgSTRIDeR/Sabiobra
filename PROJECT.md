@@ -206,7 +206,6 @@ A prompt is assembled by trusted code in a fixed order (ADR 0004):
 | Capability instruction: how to analyse, tailor a CV, write a letter or a text | app | no |
 | General analysis instruction | app | no |
 | Skill instruction | user, often from a template | yes, editable |
-| Run instruction, up to 2,000 characters, for one run | user | yes |
 | Output contract reminder, so user text cannot override the schema by position | app | no |
 | Data: About me, criteria, documents, the job, each delimited as untrusted | user and page | as the inputs |
 
@@ -319,7 +318,7 @@ Sites are listed as supported only after a terms-of-use check; sites whose terms
 
 | Entity | Main fields | Where |
 | --- | --- | --- |
-| Profile | version, aboutMe, criteria, defaultRunInstruction | `chrome.storage.local`, sent to analysis |
+| Profile | version, aboutMe, criteria | `chrome.storage.local`, sent to analysis |
 | Form card | version, card (§9.1) | `chrome.storage.local`, its own key: never part of a prompt |
 | Library | files: name, kind (CV or letter), document structure, measured style | `chrome.storage.local`, Dexie later |
 | Skill | id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID | `chrome.storage.local` |
@@ -327,7 +326,7 @@ Sites are listed as supported only after a terms-of-use check; sites whose terms
 | Provider key | Claude API key — never exported | `chrome.storage.local` |
 | Job, drafts, task | saved jobs, CV and letter drafts, task state | Dexie / IndexedDB, when built |
 
-Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Run instructions are kept only with the task and its draft. Full export (everything but the key) and full deletion are available in Options.
+Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and full deletion are available in Options.
 
 Browser storage is protected by the browser profile boundary, not by application-level encryption. The product does not claim protection against malware or other processes of the same OS user.
 
@@ -362,7 +361,7 @@ On any ambiguity the action is refused and the user fills manually.
 
 ## 13. UX and errors
 
-**Side Panel:** model and key status, active tab and access, what will be analysed, skill buttons with a run instruction field, "suggest a skill", progress, cancel, results, cost, approvals. **Options:** profile, library, skills, granted origins, data export and deletion.
+**Side Panel:** only work with the open page: what is missing in settings with a link to them, active tab and access, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Options:** every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, granted origins, data export and deletion. The side panel follows changes saved in Options at once.
 
 **First run:** enter the Claude API key → choose a model → write About me and criteria → upload a CV → pick a skill template.
 

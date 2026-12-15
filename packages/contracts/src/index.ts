@@ -13,6 +13,7 @@ export { joinContinued } from './llm';
 export {
   criterionImportanceSchema,
   criterionRuleSchema,
+  criterionSchema,
   EMPTY_USER_CONTEXT,
   MAX_RUN_INSTRUCTION_LENGTH,
   ruleConditionSchema,

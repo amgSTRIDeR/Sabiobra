@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   EMPTY_USER_CONTEXT,
-  MAX_RUN_INSTRUCTION_LENGTH,
   userContextSchema,
   type CriterionImportance,
   type CriterionRule,
   type UserContext,
 } from '@sabiobra/contracts';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
-import type { UserContextState } from './use-user-context';
+import type { UserContextState } from '@/hooks/use-user-context';
 
 const MAX_ABOUT_ME = 4_000;
 const MAX_CRITERIA = 20;
@@ -31,14 +30,13 @@ interface CriterionRow {
 let nextKey = 0;
 const toRows = (context: UserContext): CriterionRow[] => context.criteria.map((criterion) => ({ key: nextKey++, ...criterion }));
 
-/** Collapsible editor for what the user tells the app about themselves; saved in this browser only. */
-export function UserContextPanel(props: { state: UserContextState; onSave: (context: UserContext) => Promise<void> }) {
+/** Options → Profile → About me and criteria: what analysis sends to the model with the job. */
+export function AboutMeEditor(props: { state: UserContextState; onSave: (context: UserContext) => Promise<void> }) {
   const { state, onSave } = props;
   const saved = state.status === 'loaded' ? state.context : EMPTY_USER_CONTEXT;
 
   const [aboutMe, setAboutMe] = useState(saved.aboutMe);
   const [rows, setRows] = useState<CriterionRow[]>(() => toRows(saved));
-  const [instruction, setInstruction] = useState(saved.defaultRunInstruction);
   const [message, setMessage] = useState<string | null>(null);
 
   // Show the stored values once they have loaded.
@@ -46,18 +44,16 @@ export function UserContextPanel(props: { state: UserContextState; onSave: (cont
     if (state.status !== 'loaded') return;
     setAboutMe(state.context.aboutMe);
     setRows(toRows(state.context));
-    setInstruction(state.context.defaultRunInstruction);
   }, [state]);
 
-  if (state.status === 'loading') return null;
+  if (state.status === 'loading') return <p role="status">Loading About me…</p>;
 
   const draft: UserContext = {
-    version: 1,
+    version: 2,
     aboutMe,
     criteria: rows
       .filter((row) => row.text.trim() !== '')
       .map((row) => ({ text: row.text.trim(), importance: row.importance, ...(row.rule && { rule: row.rule }) })),
-    defaultRunInstruction: instruction,
   };
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || state.status === 'unreadable';
 
@@ -74,11 +70,9 @@ export function UserContextPanel(props: { state: UserContextState; onSave: (cont
     setMessage('Saved on this computer.');
   };
 
-  const filled = saved.aboutMe.trim() !== '' || saved.criteria.length > 0;
-
   return (
-    <details open={!filled}>
-      <summary>About me &amp; criteria{filled && ` · ${saved.criteria.length} criteria`}</summary>
+    <section aria-labelledby="about-me-heading">
+      <h3 id="about-me-heading">About me &amp; criteria</h3>
 
       {state.status === 'unreadable' && (
         <p role="alert">
@@ -154,21 +148,6 @@ export function UserContextPanel(props: { state: UserContextState; onSave: (cont
         )}
       </fieldset>
 
-      <label>
-        Default instruction for every analysis (optional)
-        <br />
-        <textarea
-          value={instruction}
-          onChange={(event) => setInstruction(event.target.value)}
-          maxLength={MAX_RUN_INSTRUCTION_LENGTH}
-          rows={3}
-          placeholder="Point out security clearance, citizenship and residency requirements."
-        />
-      </label>
-      <small>
-        {instruction.length}/{MAX_RUN_INSTRUCTION_LENGTH}
-      </small>
-
       <p>
         <button type="button" onClick={() => void save()} disabled={!dirty}>
           Save
@@ -176,8 +155,8 @@ export function UserContextPanel(props: { state: UserContextState; onSave: (cont
         {message && <span role="status">{message}</span>}
       </p>
       <p>
-        <small>Stored only in this browser. It is used in the fit check, coming next.</small>
+        <small>Stored only in this browser. Sent to the model with the job when a skill checks fit.</small>
       </p>
-    </details>
+    </section>
   );
 }

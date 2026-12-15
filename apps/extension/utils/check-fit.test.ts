@@ -37,13 +37,12 @@ const extraction: JobExtraction = {
 };
 
 const context: UserContext = {
-  version: 1,
+  version: 2,
   aboutMe: 'Location: Montevideo, Uruguay.\nProgramming: TypeScript, 4 years.',
   criteria: [
     { text: 'Remote work from Uruguay', importance: 'dealbreaker' },
     { text: 'No security clearance', importance: 'dealbreaker' },
   ],
-  defaultRunInstruction: '',
 };
 
 const met = { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not stated.' };
@@ -364,9 +363,5 @@ describe('fitKey', () => {
     ['run instruction', () => fitKey({ ...input, runInstruction: '' })],
   ])('changes with the %s', (_case, other) => {
     expect(other()).not.toBe(key);
-  });
-
-  it('ignores the saved default instruction, which reaches the run only through the run instruction', () => {
-    expect(fitKey({ ...input, context: { ...context, defaultRunInstruction: 'Other' } })).toBe(key);
   });
 });

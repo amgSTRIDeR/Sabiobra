@@ -65,11 +65,10 @@ The product is now aimed at later monetization and a public repository. The owne
    | Capability instruction: how to analyse, tailor a CV, write a letter or a text | app | no |
    | General analysis instruction | app | no |
    | Skill instruction | user, often from a template | yes, editable |
-   | Run instruction (§7.3) | user | yes |
    | Output contract reminder | app | no |
    | Data: About me, criteria, base documents, the job, each delimited as untrusted | user and page | yes, as the inputs |
 
-   The user's general instruction of ADR 0003 moves into the instructions of the user's skills. The Options → Prompts editor of §7.3 is dropped: app layers are versioned and evaluated by us, user layers are free text. "Hidden" means not shown in the UI; with the user's own key the prompts ship in the extension bundle and can be read there. The wrapping exists because job pages can carry prompt injection and because the product must not produce CVs with invented employers, dates or certificates, whatever the instructions say. Schema validation, fact checks, approvals and the absence of Submit do not depend on any prompt text.
+   The user's general instruction of ADR 0003 moves into the instructions of the user's skills. There is no separate run instruction: an instruction belongs to a skill, and the app ships default skills to start from (amended 2026-12-15). The Options → Prompts editor of §7.3 is dropped: app layers are versioned and evaluated by us, user layers are free text. "Hidden" means not shown in the UI; with the user's own key the prompts ship in the extension bundle and can be read there. The wrapping exists because job pages can carry prompt injection and because the product must not produce CVs with invented employers, dates or certificates, whatever the instructions say. Schema validation, fact checks, approvals and the absence of Submit do not depend on any prompt text.
 
 9. **Suggest a skill.** A button sends About me, the criteria, the job (the extraction when one exists, otherwise the captured page) and the user's skills (ID, name, capabilities) in one request. The answer is a list of skill IDs from that set, each with a short reason. The model starts nothing; the user clicks the skill. After an analysis, code lists the user's skills that apply without a model call.
 

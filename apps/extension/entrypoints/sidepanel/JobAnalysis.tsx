@@ -1,14 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { modelChoiceKey, type ModelChoice, type UserContext } from '@sabiobra/contracts';
 import { TaskBusyError } from '@sabiobra/core';
-import { aboutMeFacts, extractionKey, extractJob, MAX_RUN_INSTRUCTION_LENGTH } from '@sabiobra/job-analyzer';
+import { aboutMeFacts, extractionKey, extractJob } from '@sabiobra/job-analyzer';
 import { analysisRunner, fitStages, type AnalysisMeta, type PanelResult } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
 import { meter } from '@/utils/usage';
 import { generateFor } from '@sabiobra/llm';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
-import type { ReadyModels } from './ModelsPanel';
+import type { ReadyModels } from '@/hooks/use-ready-models';
 import { ExtractionView } from './ExtractionView';
 import { FitReportView } from './FitReportView';
 import { UsageView } from './UsageView';
@@ -43,10 +43,8 @@ const hasPermission = (originPattern: string) => browser.permissions.contains({ 
 export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null; userContext: UserContext | null }) {
   const { page, ready, userContext } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
-  // Prefilled with the saved default; an edit here applies to this page only.
-  const defaultRunInstruction = userContext?.defaultRunInstruction ?? '';
-  const [runInstruction, setRunInstruction] = useState(defaultRunInstruction);
-  useEffect(() => setRunInstruction(defaultRunInstruction), [defaultRunInstruction]);
+  // The instruction of the skill that runs goes here once skills run from the panel (PROJECT.md §7.3).
+  const runInstruction = '';
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const tabId = page.target.tabId;
@@ -182,21 +180,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           >
             Check fit
           </button>
-          <details>
-            <summary>Instruction for Check fit{runInstruction.trim() !== '' && ' · set'}</summary>
-            <textarea
-              value={runInstruction}
-              onChange={(event) => setRunInstruction(event.target.value)}
-              maxLength={MAX_RUN_INSTRUCTION_LENGTH}
-              rows={6}
-              placeholder="e.g. Treat export control rules as a dealbreaker. Write the reasons in Russian."
-              aria-label="Instruction for Check fit"
-            />
-            <small>
-              {runInstruction.length}/{MAX_RUN_INSTRUCTION_LENGTH} · for this page only; the saved default is above
-            </small>
-          </details>
-          {!hasProfile && userContext !== null && <p>Fill in About me or criteria above to check fit.</p>}
+          {!hasProfile && userContext !== null && <p>Add About me or criteria in settings to check fit.</p>}
         </>
       )}
       {busyElsewhere && state.status !== 'analyzing' && (
@@ -208,7 +192,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         </p>
       )}
       {ready === null && state.status !== 'analyzing' && (
-        <p>Add a Claude API key and choose a model above to analyze this page.</p>
+        <p>Add a Claude API key and choose a model in settings to analyze this page.</p>
       )}
       {noText && <p>This page has no readable text to analyze.</p>}
 

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useReadyModels } from '@/hooks/use-ready-models';
+import { useUserContext } from '@/hooks/use-user-context';
 import { JobAnalysis } from './JobAnalysis';
-import { ModelsPanel, type ReadyModels } from './ModelsPanel';
 import { PageReadError, readActivePage, type ActivePage, type ReadScope } from './read-page';
-import { UserContextPanel } from './UserContextPanel';
 import { usePageAccess, type PageAccess } from './use-page-access';
 import { usePageChange } from './use-page-change';
-import { useUserContext } from './use-user-context';
 
 const ACCESS_TEXT: Record<PageAccess, string> = {
   checking: 'This tab: checking access…',
@@ -22,7 +21,7 @@ type ReadState =
 
 export function App() {
   const [state, setState] = useState<ReadState>({ status: 'idle' });
-  const [ready, setReady] = useState<ReadyModels | null>(null);
+  const ready = useReadyModels();
   const access = usePageAccess();
   const userContext = useUserContext();
   const [notice, setNotice] = useState<string | null>(null);
@@ -64,11 +63,7 @@ export function App() {
   return (
     <main>
       <h1>Sabiobra</h1>
-      <button type="button" onClick={() => void browser.runtime.openOptionsPage()}>
-        Profile, skills &amp; library
-      </button>
-      <ModelsPanel onReady={setReady} />
-      <UserContextPanel state={userContext.state} onSave={userContext.save} />
+      <SetupStatus ready={ready} />
       <p role="status">{ACCESS_TEXT[access]}</p>
       {state.status === 'reading' && (
         <p role="status">{state.scope === 'selection' ? 'Reading the selection…' : 'Reading the page…'}</p>
@@ -118,10 +113,26 @@ export function App() {
           // A new scope is new text to analyze: start from a clean state; a running analysis is joined again.
           key={page.scope}
           page={page}
-          ready={ready}
+          ready={ready ?? null}
           userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
         />
       )}
     </main>
+  );
+}
+
+/** What is still missing before a skill can run, with the way to Options, where every setting lives. */
+function SetupStatus(props: { ready: ReturnType<typeof useReadyModels> }) {
+  const openSettings = () => void browser.runtime.openOptionsPage();
+  if (props.ready === undefined) return null;
+  return (
+    <p role={props.ready === null ? 'alert' : undefined}>
+      {props.ready === null
+        ? 'Add your Claude API key and choose a model to analyze jobs. '
+        : `Model: ${props.ready.models['job-analyzer.extract'].model}. `}
+      <button type="button" onClick={openSettings}>
+        {props.ready === null ? 'Open settings' : 'Settings'}
+      </button>
+    </p>
   );
 }

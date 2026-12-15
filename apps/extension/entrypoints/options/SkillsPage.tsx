@@ -10,7 +10,8 @@ import {
   type Skill,
   type Skills,
 } from '@sabiobra/contracts';
-import { loadModel } from '@/utils/model-setting';
+import { useStored } from '@/hooks/use-stored';
+import { loadModel, MODELS_KEY } from '@/utils/model-setting';
 import { SKILL_TEMPLATES } from '@/utils/skill-templates';
 import {
   addSkill,
@@ -23,6 +24,8 @@ import {
 } from '@/utils/skills';
 import type { DocumentLibraryState } from './use-document-library';
 import type { SkillsState } from './use-skills';
+
+const loadChosenModel = () => loadModel(browser.storage.local);
 
 const CAPABILITY_TEXT: Record<Capability, string> = {
   analyze: 'Check fit: requirements, your criteria, eligibility',
@@ -42,13 +45,9 @@ export function SkillsPage(props: {
 }) {
   const { state, save } = props;
   const library = props.library.status === 'loaded' ? props.library.library : EMPTY_DOCUMENT_LIBRARY;
-  const [model, setModel] = useState<ModelChoice | null>(null);
+  const model = useStored([MODELS_KEY], loadChosenModel) ?? null;
   const [templateId, setTemplateId] = useState<string>(SKILL_TEMPLATES[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    void loadModel(browser.storage.local).then(setModel);
-  }, []);
 
   if (state.status === 'loading') return <p role="status">Loading skills…</p>;
   if (state.status === 'unreadable') {
