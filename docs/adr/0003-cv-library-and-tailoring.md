@@ -20,11 +20,17 @@ The user wants the app to pick the matching CV for a job and adapt it, keeping i
 5. **Track selection.** For an analysed job the app proposes the best track; the user can choose another before generation.
 6. **Prompts.** `cv-builder.select`, `cv-builder.tailor` and `cover-letter.letter` follow the prompt layers of §7.3. The general instruction and the track instructions are a new layer between the Skill instructions and the run instruction; they may be in any language. Documents stay in English (§2.2).
 7. **Libraries.** `pdfjs-dist` reads PDFs (text, fonts, positions, links), `pdf-lib` with `@pdf-lib/fontkit` writes them, instead of pdfmake (§3, §5): the output must reproduce a measured layout, which needs absolute positioning. `pdf-lib` has had no release since 2022; it is small, MIT-licensed and has no known vulnerabilities (OSV, 2026-12-15). pdf.js runs with `isEvalSupported: false` and a bundled worker under the MV3 CSP.
+8. **Token budget.** The prompts send only what each step needs:
+   - `cv-builder.select` gets the job extraction and each track's name, instructions and CV headings and headline, never the general instruction; a clear winner by skill overlap needs no model call.
+   - The general instruction has three parts: for CV and letter (facts, allowed embellishment), for the CV only, for the letter only. Each prompt gets the parts it needs.
+   - The base CV is sent as compact text with block IDs (`b7 • …`), bold as `**…**`, links as `[text](L1)` with IDs. Header contact lines are not sent; the name only to the letter.
+   - `cv-builder.tailor` answers with operations, not a document: replace the text of a paragraph or bullet, insert one after a block, delete or move one within its entry, replace the headline. Entries (title, employer, dates) and section headings have no IDs the operations accept, so the fixed facts cannot be addressed; links only by their IDs.
+   - The parts that repeat across jobs (instructions, base CV) come before the job in the prompt, so a provider's prompt cache can reuse them.
 
 ## Consequences
 
 - `PROJECT.md` §2.3 no longer excludes CV import from PDF; editing the user's file in place stays excluded (a new file is rendered). §3, §5, §10.3, §10.4, §11 and §15.2 change accordingly.
-- New stored data: tracks with their PDF files and instructions, the general instruction. They are part of full export and deletion.
+- New stored data: tracks with their PDF files and instructions, the three parts of the general instruction. They are part of full export and deletion.
 - Fixtures stay synthetic: tests render synthetic CVs with the app's own renderer and read them back (roundtrip). Real CVs are checked only locally, from the gitignored `private/` folder.
 - A PDF made by another tool may be read with small differences (line breaks, spacing). The user sees the parsed base CV before the first use of a track.
 - The general instruction is long (about 15,000 characters for the first user), so its limit is set to 20,000 characters, separately from the 2,000-character run instruction.

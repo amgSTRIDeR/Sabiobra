@@ -8,6 +8,12 @@ import { useDocumentLibrary } from './use-document-library';
 
 type Save = (library: DocumentLibrary) => Promise<void>;
 
+const INSTRUCTION_PARTS: { part: keyof DocumentLibrary['instructions']; label: string; rows: number }[] = [
+  { part: 'shared', label: 'For the CV and the cover letter: facts about you, what may and may not be embellished', rows: 10 },
+  { part: 'cv', label: 'For the CV only: how to adapt it', rows: 6 },
+  { part: 'letter', label: 'For the cover letter only: tone, length, phrases to avoid', rows: 6 },
+];
+
 /** Options → Documents: tracks with their base CV and instructions, and the general instruction (ADR 0003). */
 export function DocumentsPage() {
   const { state, save } = useDocumentLibrary();
@@ -46,13 +52,27 @@ export function DocumentsPage() {
         this computer.
       </p>
 
-      <InstructionEditor
-        label="General instruction — applies to every track"
-        saved={library.generalInstruction}
-        max={MAX_GENERAL_INSTRUCTION_LENGTH}
-        rows={10}
-        onSave={(text) => save({ ...library, generalInstruction: text })}
-      />
+      <h3>General instructions — apply to every track</h3>
+      <p>
+        Each part is sent only to the steps that need it, which keeps every model request short. Steps the app does itself, such as
+        analysing the job and naming the files, need no instruction.
+      </p>
+      {INSTRUCTION_PARTS.map(({ part, label, rows }) => {
+        const others = Object.entries(library.instructions).reduce((sum, [name, text]) => (name === part ? sum : sum + text.length), 0);
+        return (
+          <InstructionEditor
+            key={part}
+            label={label}
+            saved={library.instructions[part]}
+            max={MAX_GENERAL_INSTRUCTION_LENGTH - others}
+            rows={rows}
+            onSave={(text) => save({ ...library, instructions: { ...library.instructions, [part]: text } })}
+          />
+        );
+      })}
+      <small>
+        Together at most {MAX_GENERAL_INSTRUCTION_LENGTH} characters.
+      </small>
 
       <h3>Tracks</h3>
       {library.tracks.length === 0 && <p>No tracks yet. Add one per kind of role, for example "Backend Engineer (Python)".</p>}
@@ -84,16 +104,19 @@ export function DocumentsPage() {
 function InstructionEditor(props: { label: string; saved: string; max: number; rows: number; onSave: (text: string) => Promise<void> }) {
   const [text, setText] = useState(props.saved);
   const dirty = text !== props.saved;
+  // The other parts may have grown since this one was typed: the limit is for all of them together.
+  const over = text.length > props.max;
   return (
     <div>
       <label>
         {props.label}
         <textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={props.max} rows={props.rows} />
       </label>
-      <small>
+      <small role={over ? 'alert' : undefined}>
         {text.length}/{props.max}
+        {over && ' — too long: shorten this or another part'}
       </small>{' '}
-      <button type="button" disabled={!dirty} onClick={() => void props.onSave(text)}>
+      <button type="button" disabled={!dirty || over} onClick={() => void props.onSave(text)}>
         {dirty ? 'Save instruction' : 'Saved'}
       </button>
     </div>

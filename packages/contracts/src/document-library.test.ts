@@ -31,7 +31,7 @@ const track = {
 
 describe('documentLibrarySchema', () => {
   it('accepts tracks with and without documents, and the empty default', () => {
-    const library = { version: 1, generalInstruction: 'Keep dates unchanged.', tracks: [track, { ...track, id: crypto.randomUUID(), name: 'Data Engineer', cv: null }] };
+    const library = { version: 2, instructions: { shared: 'Keep dates unchanged.', cv: 'Headline = job title.', letter: '80-150 words.' }, tracks: [track, { ...track, id: crypto.randomUUID(), name: 'Data Engineer', cv: null }] };
 
     expect(documentLibrarySchema.parse(library)).toEqual(library);
     expect(documentLibrarySchema.parse(EMPTY_DOCUMENT_LIBRARY)).toEqual(EMPTY_DOCUMENT_LIBRARY);
@@ -50,14 +50,19 @@ describe('documentLibrarySchema', () => {
     expect(documentLibrarySchema.safeParse({ ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, letter: cv }] }).success).toBe(false);
   });
 
-  it('accepts a general instruction as long as the limit', () => {
-    const library = { ...EMPTY_DOCUMENT_LIBRARY, generalInstruction: 'я'.repeat(MAX_GENERAL_INSTRUCTION_LENGTH) };
+  it('accepts general instructions as long as the limit, all parts together', () => {
+    const third = Math.floor(MAX_GENERAL_INSTRUCTION_LENGTH / 3);
+    const instructions = { shared: 'я'.repeat(third), cv: 'я'.repeat(third), letter: 'я'.repeat(MAX_GENERAL_INSTRUCTION_LENGTH - 2 * third) };
 
-    expect(documentLibrarySchema.safeParse(library).success).toBe(true);
+    expect(documentLibrarySchema.safeParse({ ...EMPTY_DOCUMENT_LIBRARY, instructions }).success).toBe(true);
   });
 
   it.each([
-    ['a general instruction over the limit', { ...EMPTY_DOCUMENT_LIBRARY, generalInstruction: 'x'.repeat(MAX_GENERAL_INSTRUCTION_LENGTH + 1) }],
+    [
+      'general instructions over the limit together',
+      { ...EMPTY_DOCUMENT_LIBRARY, instructions: { shared: 'x'.repeat(MAX_GENERAL_INSTRUCTION_LENGTH), cv: 'x', letter: '' } },
+    ],
+    ['the first version of the library', { version: 1, generalInstruction: '', tracks: [] }],
     ['a track without a name', { ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, name: '  ' }] }],
     ['a track id that is not a UUID', { ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, id: '1' }] }],
     ['two tracks with one id', { ...EMPTY_DOCUMENT_LIBRARY, tracks: [track, track] }],
