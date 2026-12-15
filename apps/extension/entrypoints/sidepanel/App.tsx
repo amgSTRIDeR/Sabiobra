@@ -65,7 +65,7 @@ export function App() {
     <main>
       <h1>Sabiobra</h1>
       <button type="button" onClick={() => void browser.runtime.openOptionsPage()}>
-        CVs &amp; instructions
+        Profile &amp; library
       </button>
       <ModelsPanel onReady={setReady} />
       <UserContextPanel state={userContext.state} onSave={userContext.save} />

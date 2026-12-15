@@ -319,7 +319,8 @@ Sites are listed as supported only after a terms-of-use check; sites whose terms
 
 | Entity | Main fields | Where |
 | --- | --- | --- |
-| Profile | version, aboutMe, criteria, defaultRunInstruction; form card | `chrome.storage.local` |
+| Profile | version, aboutMe, criteria, defaultRunInstruction | `chrome.storage.local`, sent to analysis |
+| Form card | version, card (§9.1) | `chrome.storage.local`, its own key: never part of a prompt |
 | Library | files: name, kind (CV or letter), document structure, measured style | `chrome.storage.local`, Dexie later |
 | Skill | id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID | `chrome.storage.local` |
 | Settings | model, schema versions | `chrome.storage.local` |
