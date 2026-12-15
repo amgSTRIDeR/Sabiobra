@@ -146,7 +146,12 @@ describe('eligibility in the fit eval', () => {
   });
 
   it('expects the verdict of an accepted check the model picked', () => {
-    const score = scoreFit(parseFitFixture(withLocation), matches, [result('c1', 'met'), result('c2', 'unclear')], [check('unknown')]);
+    const score = scoreFit(
+      parseFitFixture(withLocation),
+      matches,
+      [result('c1', 'met'), result('c2', 'unclear')],
+      [check('unknown')],
+    );
 
     expect(score.verdict).toEqual({ expected: 'check_first', got: 'check_first' });
   });
@@ -173,15 +178,18 @@ describe('criterionAnswerCheck', () => {
   });
 
   it('names a quote that the cited items do not contain', () => {
-    expect(
-      criterionAnswerCheck(answer({ status: 'not_met', sources: ['r2'], quote: 'Go', reason: 'No' }), extraction),
-    ).toEqual({ said: 'not_met', problem: 'quote_not_found', unknownSources: [], quoteShapes: ['new_words'] });
+    expect(criterionAnswerCheck(answer({ status: 'not_met', sources: ['r2'], quote: 'Go', reason: 'No' }), extraction)).toEqual({
+      said: 'not_met',
+      problem: 'quote_not_found',
+      unknownSources: [],
+      quoteShapes: ['new_words'],
+    });
   });
 
   it('has nothing to check for an unclear answer', () => {
-    expect(
-      criterionAnswerCheck(answer({ status: 'unclear', sources: [], quote: '', reason: 'Not stated' }), extraction),
-    ).toEqual({ said: 'unclear', problem: null, unknownSources: [], quoteShapes: [] });
+    expect(criterionAnswerCheck(answer({ status: 'unclear', sources: [], quote: '', reason: 'Not stated' }), extraction)).toEqual(
+      { said: 'unclear', problem: null, unknownSources: [], quoteShapes: [] },
+    );
   });
 });
 
@@ -197,7 +205,10 @@ describe('criterionAnswerCheck unknown sources', () => {
   it.each([
     [['f1', 'facts.workMode', 'work_mode'], []],
     [['facts.salaryRange'], ['path']],
-    [['workMode', 'remote', 'job.facts.pay'], ['other', 'path']],
+    [
+      ['workMode', 'remote', 'job.facts.pay'],
+      ['other', 'path'],
+    ],
     // The fixture states no eligibility condition and no location.
     [['e1', 'R9', 'location'], ['missing_item']],
     [['b1'], ['block']],

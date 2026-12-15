@@ -1,60 +1,55 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ModelChoice } from '@sabiobra/contracts';
-import { buildProviders, checkCloudAccess, modelLabel } from './providers';
+import { buildProviders, checkProviderAccess, modelLabel } from './providers';
 
-const local: ModelChoice = { provider: 'ollama', model: 'qwen3:8b' };
 const claude: ModelChoice = { provider: 'anthropic', model: 'claude-sonnet-5-5' };
 const compat: ModelChoice = { provider: 'openai-compatible', model: 'gpt-5-mini' };
 const settings = {
   anthropic: { apiKey: 'sk-ant' },
+  // Stored by earlier versions; the extension no longer offers it (ADR 0004).
   openaiCompatible: { baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'sk' },
 };
 
-describe('checkCloudAccess', () => {
-  it('asks only about the exact origins of the chosen cloud providers', async () => {
+describe('checkProviderAccess', () => {
+  it('asks only about the exact Claude API origin, once', async () => {
     const contains = vi.fn(async (_pattern: string) => true);
 
-    await checkCloudAccess([local, claude, compat, claude], settings, contains);
+    await checkProviderAccess([claude, { ...claude, effort: 'low' }], settings, contains);
 
-    expect(contains.mock.calls.map(([pattern]) => pattern).sort()).toEqual([
-      'https://api.anthropic.com/*',
-      'https://openrouter.ai/*',
-    ]);
-  });
-
-  it('needs nothing for local models', async () => {
-    const contains = vi.fn(async (_pattern: string) => false);
-
-    await expect(checkCloudAccess([local], {}, contains)).resolves.toBeUndefined();
-    expect(contains).not.toHaveBeenCalled();
+    expect(contains.mock.calls).toEqual([['https://api.anthropic.com/*']]);
   });
 
   it('throws PROVIDER_PERMISSION_REQUIRED when the origin is not granted', async () => {
-    await expect(checkCloudAccess([compat], settings, async () => false)).rejects.toMatchObject({
+    await expect(checkProviderAccess([claude], settings, async () => false)).rejects.toMatchObject({
       code: 'PROVIDER_PERMISSION_REQUIRED',
-      provider: 'openai-compatible',
+      provider: 'anthropic',
     });
   });
 
-  it('throws PROVIDER_AUTH_FAILED when a chosen provider is not configured', async () => {
-    await expect(checkCloudAccess([claude], {}, async () => true)).rejects.toMatchObject({
+  it('throws PROVIDER_AUTH_FAILED when no Claude API key is saved', async () => {
+    await expect(checkProviderAccess([claude], {}, async () => true)).rejects.toMatchObject({
       code: 'PROVIDER_AUTH_FAILED',
       provider: 'anthropic',
+    });
+  });
+
+  it('refuses a provider the extension does not offer, even when one is stored', async () => {
+    await expect(checkProviderAccess([compat], settings, async () => true)).rejects.toMatchObject({
+      code: 'PROVIDER_AUTH_FAILED',
+      provider: 'openai-compatible',
     });
   });
 });
 
 describe('modelLabel', () => {
-  it('marks local models as local and cloud models with their provider host', () => {
-    expect(modelLabel(local, settings)).toBe('qwen3:8b, local');
-    expect(modelLabel(claude, settings)).toBe('claude-sonnet-5-5 via api.anthropic.com');
-    expect(modelLabel(compat, settings)).toBe('gpt-5-mini via openrouter.ai');
+  it('names the model and the host its data goes to', () => {
+    expect(modelLabel(claude)).toBe('claude-sonnet-5-5 via api.anthropic.com');
   });
 });
 
 describe('buildProviders', () => {
-  it('creates cloud providers only for configured ones', () => {
-    expect(Object.keys(buildProviders({})).sort()).toEqual(['ollama']);
-    expect(Object.keys(buildProviders(settings)).sort()).toEqual(['anthropic', 'ollama', 'openaiCompatible']);
+  it('creates the Claude API provider only when a key is saved, and nothing else', () => {
+    expect(Object.keys(buildProviders({}))).toEqual([]);
+    expect(Object.keys(buildProviders(settings))).toEqual(['anthropic']);
   });
 });

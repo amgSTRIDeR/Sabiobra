@@ -10,7 +10,14 @@ const cv = {
     margins: { top: 44, right: 36, bottom: 36, left: 36 },
     colors: { text: '#111111', link: '#1a56a6', rule: '#555555' },
     name: { size: 21, align: 'center' },
-    headerLines: { align: 'center', lines: [{ size: 11, gap: 16.5 }, { size: 9.6, gap: 13.5 }, { size: 9.6, gap: 12 }] },
+    headerLines: {
+      align: 'center',
+      lines: [
+        { size: 11, gap: 16.5 },
+        { size: 9.6, gap: 13.5 },
+        { size: 9.6, gap: 12 },
+      ],
+    },
     afterHeader: 16.5,
     heading: { size: 10.6, gapBefore: 17, gapAfter: 15, rule: { offset: 3, thickness: 0.75 } },
     body: { size: 9.8, lineGap: 12 },
@@ -31,7 +38,11 @@ const track = {
 
 describe('documentLibrarySchema', () => {
   it('accepts tracks with and without documents, and the empty default', () => {
-    const library = { version: 2, instructions: { shared: 'Keep dates unchanged.', cv: 'Headline = job title.', letter: '80-150 words.' }, tracks: [track, { ...track, id: crypto.randomUUID(), name: 'Data Engineer', cv: null }] };
+    const library = {
+      version: 2,
+      instructions: { shared: 'Keep dates unchanged.', cv: 'Headline = job title.', letter: '80-150 words.' },
+      tracks: [track, { ...track, id: crypto.randomUUID(), name: 'Data Engineer', cv: null }],
+    };
 
     expect(documentLibrarySchema.parse(library)).toEqual(library);
     expect(documentLibrarySchema.parse(EMPTY_DOCUMENT_LIBRARY)).toEqual(EMPTY_DOCUMENT_LIBRARY);
@@ -47,12 +58,18 @@ describe('documentLibrarySchema', () => {
     const library = { ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, letter }] };
 
     expect(documentLibrarySchema.parse(library)).toEqual(library);
-    expect(documentLibrarySchema.safeParse({ ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, letter: cv }] }).success).toBe(false);
+    expect(documentLibrarySchema.safeParse({ ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, letter: cv }] }).success).toBe(
+      false,
+    );
   });
 
   it('accepts general instructions as long as the limit, all parts together', () => {
     const third = Math.floor(MAX_GENERAL_INSTRUCTION_LENGTH / 3);
-    const instructions = { shared: 'я'.repeat(third), cv: 'я'.repeat(third), letter: 'я'.repeat(MAX_GENERAL_INSTRUCTION_LENGTH - 2 * third) };
+    const instructions = {
+      shared: 'я'.repeat(third),
+      cv: 'я'.repeat(third),
+      letter: 'я'.repeat(MAX_GENERAL_INSTRUCTION_LENGTH - 2 * third),
+    };
 
     expect(documentLibrarySchema.safeParse({ ...EMPTY_DOCUMENT_LIBRARY, instructions }).success).toBe(true);
   });
@@ -66,7 +83,10 @@ describe('documentLibrarySchema', () => {
     ['a track without a name', { ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, name: '  ' }] }],
     ['a track id that is not a UUID', { ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, id: '1' }] }],
     ['two tracks with one id', { ...EMPTY_DOCUMENT_LIBRARY, tracks: [track, track] }],
-    ['two tracks with one name', { ...EMPTY_DOCUMENT_LIBRARY, tracks: [track, { ...track, id: crypto.randomUUID(), name: 'backend engineer (go)' }] }],
+    [
+      'two tracks with one name',
+      { ...EMPTY_DOCUMENT_LIBRARY, tracks: [track, { ...track, id: crypto.randomUUID(), name: 'backend engineer (go)' }] },
+    ],
     ['a file name with a path', { ...EMPTY_DOCUMENT_LIBRARY, tracks: [{ ...track, cv: { ...cv, fileName: '../cv.pdf' } }] }],
   ])('rejects %s', (_case, input) => {
     expect(documentLibrarySchema.safeParse(input).success).toBe(false);

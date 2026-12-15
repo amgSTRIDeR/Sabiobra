@@ -6,10 +6,7 @@ export default defineBackground(() => {
   // Per-tab badge and tooltip on the toolbar icon show whether the tab can be read.
   async function refreshIndicator(tabId: number): Promise<void> {
     const { badgeText, title } = accessIndicator(await probePageAccess(executeScript, tabId));
-    await Promise.all([
-      browser.action.setBadgeText({ tabId, text: badgeText }),
-      browser.action.setTitle({ tabId, title }),
-    ]);
+    await Promise.all([browser.action.setBadgeText({ tabId, text: badgeText }), browser.action.setTitle({ tabId, title })]);
   }
 
   void browser.action.setBadgeBackgroundColor({ color: '#1a7f37' });

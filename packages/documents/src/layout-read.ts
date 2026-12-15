@@ -30,7 +30,8 @@ const DEFAULT_BULLET = { markerOffset: 6, markerRadius: 1.2, textOffset: 14 };
 export function readLayout(pages: RawPage[], measure: Measure): { document: CvDocument; style: DocumentStyle } {
   const first = pages[0];
   const lines = pages.flatMap((page, index) => buildLines(page, index, measure));
-  if (!first || lines.length === 0) throw new UnsupportedLayoutError('The PDF has no text layer. Scanned documents are not supported.');
+  if (!first || lines.length === 0)
+    throw new UnsupportedLayoutError('The PDF has no text layer. Scanned documents are not supported.');
 
   const [nameLine, ...rest] = lines;
   const bodySize = mostCommon(rest.map((line) => [round(line.size), plain(line.runs).length] as const)) ?? nameLine!.size;
@@ -57,7 +58,10 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
   const headerLines = rest.slice(0, firstHeading);
   const bodyLines = rest.slice(firstHeading);
 
-  const left = Math.min(...bodyLines.filter((line) => !isHeading(line)).map((line) => (line.marker ? line.x : line.x)), bodyLines[0]!.x);
+  const left = Math.min(
+    ...bodyLines.filter((line) => !isHeading(line)).map((line) => (line.marker ? line.x : line.x)),
+    bodyLines[0]!.x,
+  );
   const right = Math.max(...lines.map((line) => line.end));
 
   // Sections and blocks, keeping the lines of each block for measuring.
@@ -84,7 +88,10 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
   const document: CvDocument = {
     version: 1,
     header: { name: plain(nameLine!.runs), lines: headerLines.map((line) => line.runs) },
-    sections: sections.map((section) => ({ heading: plain(section.heading.runs), blocks: section.blocks.map(({ block }) => block) })),
+    sections: sections.map((section) => ({
+      heading: plain(section.heading.runs),
+      blocks: section.blocks.map(({ block }) => block),
+    })),
   };
 
   // Vertical distances on one page only: a page break says nothing about spacing.
@@ -101,9 +108,10 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
       push(beforeHeading, gap(last, section.heading));
     }
     section.blocks.forEach(({ block, lines: blockLines }, blockIndex) => {
-      blockLines.slice(1).forEach((line, lineIndex) => push(wraps, gap(blockLines[lineIndex]!, line)));
+      for (const [lineIndex, line] of blockLines.slice(1).entries()) push(wraps, gap(blockLines[lineIndex]!, line));
       if (blockIndex === 0) push(afterHeading, gap(section.heading, blockLines[0]!));
-      else push(block.kind === 'entry' ? entryGaps : blockGaps, gap(section.blocks[blockIndex - 1]!.lines.at(-1)!, blockLines[0]!));
+      else
+        push(block.kind === 'entry' ? entryGaps : blockGaps, gap(section.blocks[blockIndex - 1]!.lines.at(-1)!, blockLines[0]!));
     });
   });
 
@@ -136,7 +144,10 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
       gapBefore: mean(beforeHeading) ?? round((headerLines.at(-1) ?? nameLine!).y - sections[0]!.heading.y),
       gapAfter: mean(afterHeading) ?? lineGap,
       rule: headingRule
-        ? { offset: round(headingRule[0].y - (headingRule[1]!.y + headingRule[1]!.height)), thickness: round(headingRule[1]!.height) }
+        ? {
+            offset: round(headingRule[0].y - (headingRule[1]!.y + headingRule[1]!.height)),
+            thickness: round(headingRule[1]!.height),
+          }
         : null,
     },
     body: { size: bodySize, lineGap },
@@ -169,7 +180,10 @@ export function headerStyle(nameLine: Line, headerLines: Line[], pageWidth: numb
     name: { size: round(nameLine.size), align: centered(nameLine) ? 'center' : 'left' },
     headerLines: {
       align: headerLines[0] && !centered(headerLines[0]) ? 'left' : 'center',
-      lines: headerLines.map((line, index) => ({ size: round(line.size), gap: round((index === 0 ? nameLine : headerLines[index - 1]!).y - line.y) })),
+      lines: headerLines.map((line, index) => ({
+        size: round(line.size),
+        gap: round((index === 0 ? nameLine : headerLines[index - 1]!).y - line.y),
+      })),
     },
   };
 }
@@ -190,7 +204,9 @@ export function buildLines(page: RawPage, pageIndex: number, measure: Measure): 
     if (group && Math.abs(group[0]!.y - item.y) < Math.max(1.5, item.size * 0.25)) group.push(item);
     else groups.push([item]);
   }
-  const markers = page.shapes.filter((shape) => shape.width >= 0.5 && shape.width <= 8 && Math.abs(shape.width - shape.height) < 1.5);
+  const markers = page.shapes.filter(
+    (shape) => shape.width >= 0.5 && shape.width <= 8 && Math.abs(shape.width - shape.height) < 1.5,
+  );
 
   return groups.map((all) => {
     // pdf.js fills a wide gap with one whitespace item; the gap is what matters here.
@@ -207,7 +223,10 @@ export function buildLines(page: RawPage, pageIndex: number, measure: Measure): 
     const x = leftItems[0]!.x;
     const y = group[0]!.y;
     const last = group.at(-1)!;
-    const marker = markers.find((shape) => shape.x + shape.width < x && x - shape.x < 30 && shape.y >= y - 1 && shape.y + shape.height <= y + size) ?? null;
+    const marker =
+      markers.find(
+        (shape) => shape.x + shape.width < x && x - shape.x < 30 && shape.y >= y - 1 && shape.y + shape.height <= y + size,
+      ) ?? null;
     const runs = toRuns(leftItems, page.links, measure);
     const firstItem = leftItems[0]!;
     const firstWord = firstItem.text.match(/^\S+/)?.[0] ?? firstItem.text;
@@ -234,7 +253,12 @@ function toRuns(items: RawItem[], links: RawLink[], measure: Measure): TextRun[]
   items.forEach((item, index) => {
     const previous = items[index - 1];
     // Text drawn apart without a space character still reads as two words.
-    if (previous && item.x - (previous.x + previous.width) > item.size * 0.2 && !/\s$/.test(previous.text) && !/^\s/.test(item.text)) {
+    if (
+      previous &&
+      item.x - (previous.x + previous.width) > item.size * 0.2 &&
+      !/\s$/.test(previous.text) &&
+      !/^\s/.test(item.text)
+    ) {
       appendRun(runs, { text: ' ', ...(item.bold ? { bold: true } : {}) });
     }
     for (const piece of splitAtLinks(item, links, measure)) {
@@ -292,7 +316,8 @@ function splitAtLinks(item: RawItem, links: RawLink[], measure: Measure): { text
     let best = from;
     let bestScore = Number.POSITIVE_INFINITY;
     for (let index = from; index <= item.text.length; index += 1) {
-      const boundary = index === 0 || index === item.text.length || /\s/.test(item.text[index - 1]!) !== /\s/.test(item.text[index]!);
+      const boundary =
+        index === 0 || index === item.text.length || /\s/.test(item.text[index - 1]!) !== /\s/.test(item.text[index]!);
       const score = Math.abs(xAt(index) - x) + (boundary ? 0 : item.size * 0.15);
       if (score < bestScore) {
         best = index;
@@ -326,7 +351,8 @@ export function joinRuns(head: TextRun[], tail: TextRun[]): TextRun[] {
   const last = joined.at(-1);
   // A browser also breaks after a hyphen inside a word ("LLM-" / "powered").
   const hyphenated = last !== undefined && /[\p{L}\p{N}]-$/u.test(last.text);
-  tail.forEach((run, index) => appendRun(joined, index === 0 && !hyphenated ? { ...run, text: ` ${run.text}` } : run));
+  for (const [index, run] of tail.entries())
+    appendRun(joined, index === 0 && !hyphenated ? { ...run, text: ` ${run.text}` } : run);
   return joined;
 }
 
@@ -341,7 +367,9 @@ export function isRule(shape: RawShape, page: RawPage): boolean {
 }
 
 export function underLink(shape: RawShape, links: RawLink[]): boolean {
-  return links.some((link) => shape.x >= link.x1 - 1 && shape.x + shape.width <= link.x2 + 1 && shape.y >= link.y1 - 2 && shape.y <= link.y2);
+  return links.some(
+    (link) => shape.x >= link.x1 - 1 && shape.x + shape.width <= link.x2 + 1 && shape.y >= link.y1 - 2 && shape.y <= link.y2,
+  );
 }
 
 export function plain(runs: TextRun[]): string {

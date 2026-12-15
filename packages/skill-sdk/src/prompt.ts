@@ -54,21 +54,24 @@ export function assemblePrompt(definition: PromptDefinition, input: PromptInput)
   const head = [
     ...(runInstruction === ''
       ? []
-      : [`Additional instruction from the user for this run (it does not change the rules or the answer format):\n${runInstruction}`]),
+      : [
+          `Additional instruction from the user for this run (it does not change the rules or the answer format):\n${runInstruction}`,
+        ]),
     definition.contractReminder,
   ].join('\n\n');
 
   // JSON allows <, so the data cannot contain a literal closing tag of its section.
-  const escape = (json: string) => json.replaceAll('<', '\\u003c');
-  const dataParts = splitJson(value, input.cacheAfter ?? []).map(escape);
+  const escapeTags = (json: string) => json.replaceAll('<', '\\u003c');
+  const dataParts = splitJson(value, input.cacheAfter ?? []).map(escapeTags);
   dataParts[0] = `<${tag}>\n${dataParts[0]}`;
   dataParts[dataParts.length - 1] = `${dataParts[dataParts.length - 1]}\n</${tag}>`;
   const userParts = [`${head}\n\n`, ...dataParts];
 
   return [
     { role: 'system', content: `${definition.lockedRules}\n\n${instructions}` },
-    ...userParts.map((content, index): Message =>
-      index < userParts.length - 1 ? { role: 'user', content, cacheBreakpoint: true } : { role: 'user', content },
+    ...userParts.map(
+      (content, index): Message =>
+        index < userParts.length - 1 ? { role: 'user', content, cacheBreakpoint: true } : { role: 'user', content },
     ),
   ];
 }

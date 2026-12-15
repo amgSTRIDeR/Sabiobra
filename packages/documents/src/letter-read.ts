@@ -30,7 +30,8 @@ const PARAGRAPH_FACTOR = 1.25;
 export function readLetterLayout(pages: RawPage[], measure: Measure): { document: LetterDocument; style: LetterStyle } {
   const first = pages[0];
   const lines = pages.flatMap((page, index) => buildLines(page, index, measure));
-  if (!first || lines.length === 0) throw new UnsupportedLayoutError('The PDF has no text layer. Scanned documents are not supported.');
+  if (!first || lines.length === 0)
+    throw new UnsupportedLayoutError('The PDF has no text layer. Scanned documents are not supported.');
   const [nameLine, ...rest] = lines as [Line, ...Line[]];
   checkSingleColumn(rest);
 
@@ -101,7 +102,9 @@ export function readLetterLayout(pages: RawPage[], measure: Measure): { document
     },
     colors: { text: textColor, link: linkColor(pages, underlines, textColor), rule: headerRule?.color ?? textColor },
     ...headerStyle(nameLine, headerLines, first.width),
-    headerRule: headerRule ? { offset: round(lastHeader.y - (headerRule.y + headerRule.height)), thickness: round(headerRule.height) } : null,
+    headerRule: headerRule
+      ? { offset: round(lastHeader.y - (headerRule.y + headerRule.height)), thickness: round(headerRule.height) }
+      : null,
     afterHeader: round(lastHeader.y - bodyLines[0]!.y),
     body: { size: bodySize, lineGap },
     paragraphGap: mean(paragraphGaps) ?? lineGap,

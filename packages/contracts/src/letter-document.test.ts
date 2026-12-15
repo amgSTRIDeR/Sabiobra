@@ -20,7 +20,13 @@ const style = {
   margins: { top: 62, right: 43.5, bottom: 43.5, left: 43.5 },
   colors: { text: '#111111', link: '#1a56a6', rule: '#999999' },
   name: { size: 21, align: 'center' },
-  headerLines: { align: 'center', lines: [{ size: 11, gap: 18 }, { size: 9.6, gap: 15 }] },
+  headerLines: {
+    align: 'center',
+    lines: [
+      { size: 11, gap: 18 },
+      { size: 9.6, gap: 15 },
+    ],
+  },
   headerRule: { offset: 9.75, thickness: 0.75 },
   afterHeader: 37.5,
   body: { size: 11, lineGap: 15.4 },

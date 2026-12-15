@@ -33,7 +33,7 @@ export function applyCvPatch(base: CvDocument, operations: readonly CvOperation[
     const items = section.blocks.map((block, blockIndex): Item => {
       const id = ids.get(`${sectionIndex}/${blockIndex}`) ?? null;
       if (block.kind === 'entry' && id !== null) owner = id;
-      return { id, block: structuredClone(block), owner: block.kind === 'entry' ? id ?? owner : owner };
+      return { id, block: structuredClone(block), owner: block.kind === 'entry' ? (id ?? owner) : owner };
     });
     return { heading: section.heading, fixed: isFixedSection(section.heading), id: ids.get(`${sectionIndex}`)!, items };
   });
@@ -60,7 +60,8 @@ export function applyCvPatch(base: CvDocument, operations: readonly CvOperation[
     const found = find(anchor);
     if (found.section.fixed) throw reject(`Section ${found.section.heading} is fixed`);
     const owner = found.item === null ? found.section.id : found.item.block.kind === 'entry' ? found.item.id! : found.item.owner;
-    if (requiredOwner !== null && owner !== requiredOwner) throw reject(`A block can only move within its own entry or section part`);
+    if (requiredOwner !== null && owner !== requiredOwner)
+      throw reject(`A block can only move within its own entry or section part`);
     const previous = lastPlaced.get(anchor);
     const target = previous && found.section.items.includes(previous) ? previous : found.item;
     const index = target === null ? 0 : found.section.items.indexOf(target) + 1;

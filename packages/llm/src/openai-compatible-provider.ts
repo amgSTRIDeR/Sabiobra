@@ -1,10 +1,19 @@
 import { joinContinued, type ErrorCode, type GenerateRequest, type GenerateResult, type LLMProvider } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
-import { LlmError, type FetchFn } from './ollama-provider';
+import { LlmError } from './llm-error';
 import { REASONING_ALLOWANCE_TOKENS } from './reasoning-allowance';
 
-// Same overall limit as local generation (PROJECT.md §8.1).
+// Overall limit for one request.
 const GENERATE_TIMEOUT_MS = 300_000;
+
+export interface FetchInit {
+  method: 'GET' | 'POST';
+  signal: AbortSignal;
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+export type FetchFn = (url: string, init: FetchInit) => Promise<Response>;
 
 export interface OpenAICompatibleProviderOptions {
   /** Validated by `providerSettingsSchema`: https, no trailing slash, e.g. `https://api.openai.com/v1`. */
@@ -23,9 +32,7 @@ const completionSchema = z.object({
       }),
     )
     .min(1),
-  usage: z
-    .object({ prompt_tokens: z.number().nonnegative(), completion_tokens: z.number().nonnegative() })
-    .nullish(),
+  usage: z.object({ prompt_tokens: z.number().nonnegative(), completion_tokens: z.number().nonnegative() }).nullish(),
 });
 
 /** Opt-in cloud generation through any `/chat/completions` API (PROJECT.md §8.3). */

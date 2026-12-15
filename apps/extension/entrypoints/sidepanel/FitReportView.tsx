@@ -66,9 +66,7 @@ export function FitReportView({ report }: { report: FitReport }) {
               <CriterionItem key={`${item.criterion}|${item.quote}`} item={item} />
             ))}
             {summary.missingRequired.length > 0 && (
-              <li className="fit-reason">
-                Missing skills: {summary.missingRequired.join('; ')}
-              </li>
+              <li className="fit-reason">Missing skills: {summary.missingRequired.join('; ')}</li>
             )}
           </ul>
         </div>
@@ -109,7 +107,7 @@ function CriterionItem({ item }: { item: CriterionLine }) {
   return (
     <li className="fit-reason" title={item.criterion}>
       {item.dealbreaker && (
-        <span className="fit-tag" title="Dealbreaker" aria-label="Dealbreaker">
+        <span className="fit-tag" title="Dealbreaker" role="img" aria-label="Dealbreaker">
           ⛔{' '}
         </span>
       )}
@@ -167,8 +165,7 @@ function CriteriaDetails({ report }: { report: FitReport }) {
           const blocks = sourceBlockIdsOf(extraction, result.sources);
           return (
             <li key={result.id}>
-              <strong>{CRITERION_STATUS_TEXT[result.status]}</strong> <small>{criterion?.importance}</small>{' '}
-              {criterion?.text}
+              <strong>{CRITERION_STATUS_TEXT[result.status]}</strong> <small>{criterion?.importance}</small> {criterion?.text}
               {result.quote !== '' && <> — “{result.quote}”</>}
               {result.reason !== '' && <> — {result.reason}</>} {blocks.length > 0 && <Sources ids={blocks} />}
             </li>
@@ -226,8 +223,7 @@ function SkillsMatch({ report }: { report: FitReport }) {
             <ul>
               {group.map(({ requirement, match }) => (
                 <li key={match?.id}>
-                  <strong>{requirement.importance}</strong> {requirement.text}{' '}
-                  <Sources ids={requirement.sourceBlockIds} />
+                  <strong>{requirement.importance}</strong> {requirement.text} <Sources ids={requirement.sourceBlockIds} />
                   {match && match.factIds.length > 0 && (
                     <>
                       <br />

@@ -8,8 +8,6 @@ export type {
   JsonSchema,
   LLMProvider,
   Message,
-  ModelInfo,
-  ProviderHealth,
 } from './llm';
 export { joinContinued } from './llm';
 export {

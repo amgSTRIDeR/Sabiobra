@@ -71,9 +71,8 @@ export function claudePrice(model: string): Price | undefined {
   return CLAUDE_PRICES[model];
 }
 
-/** Approximate cost in USD: 0 for a local model, null when the price or the token counts are unknown. */
+/** Approximate cost in USD; null when the price or the token counts are unknown. */
 export function estimateCostUsd(usage: StageUsage): number | null {
-  if (usage.model.provider === 'ollama') return 0;
   const price = usage.model.provider === 'anthropic' ? claudePrice(usage.model.model) : undefined;
   if (price === undefined || usage.inputTokens === null || usage.outputTokens === null) return null;
   const uncached = usage.inputTokens - usage.cacheReadTokens - usage.cacheWriteTokens;

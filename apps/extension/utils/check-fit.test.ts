@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { modelChoiceKey, type GenerateRequest, type GenerateResult, type ModelChoice, type PageCapture, type UserContext } from '@sabiobra/contracts';
+import {
+  modelChoiceKey,
+  type GenerateRequest,
+  type GenerateResult,
+  type ModelChoice,
+  type PageCapture,
+  type UserContext,
+} from '@sabiobra/contracts';
 import { ResultCache } from '@sabiobra/core';
 import { extractionKey, type JobExtraction } from '@sabiobra/job-analyzer';
 import { checkFit, fitKey, type FitStages } from './check-fit';
@@ -45,7 +52,7 @@ const meets = { checks: [{ id: 'e1', status: 'meets', factIds: ['f1'] }] };
 const fails = { checks: [{ id: 'e1', status: 'fails', factIds: ['f1'] }] };
 
 /** Answers each stage by the shape of the schema it asks for; every criterion gets `criterion`. */
-function fakeOllama(criterion: unknown = met, eligibility: unknown = meets) {
+function fakeModel(criterion: unknown = met, eligibility: unknown = meets) {
   const answers: Record<string, unknown> = {
     extract: extraction,
     matches: { matches: [{ id: 'r1', status: 'partial', factIds: ['f2'] }] },
@@ -78,16 +85,22 @@ function stages(): FitStages {
   };
 }
 
-const local: ModelChoice = { provider: 'ollama', model: 'qwen3:8b' };
-const models = { 'job-analyzer.extract': local, 'job-analyzer.match': local, 'job-analyzer.criteria': local };
+const haiku: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5' };
+const models = { 'job-analyzer.extract': haiku, 'job-analyzer.match': haiku, 'job-analyzer.criteria': haiku };
 const input = { capture, models, context, runInstruction: 'Answer in Russian.' };
 
 describe('checkFit', () => {
   it('runs extraction, the eligibility check, the criteria check and matching, reporting each step', async () => {
-    const generate = fakeOllama();
+    const generate = fakeModel();
     const progress: string[] = [];
 
-    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      input,
+      new AbortController().signal,
+      (text) => progress.push(text),
+    );
 
     expect(progress).toEqual([
       'Step 1/4: reading the job',
@@ -112,10 +125,16 @@ describe('checkFit', () => {
   });
 
   it('rules the job out by a failed condition without checking criteria or matching', async () => {
-    const generate = fakeOllama(met, fails);
+    const generate = fakeModel(met, fails);
     const progress: string[] = [];
 
-    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      input,
+      new AbortController().signal,
+      (text) => progress.push(text),
+    );
 
     expect(progress).toEqual(['Step 1/4: reading the job', 'Step 2/4: checking eligibility']);
     expect(report).toMatchObject({
@@ -132,7 +151,7 @@ describe('checkFit', () => {
   });
 
   it('reports the tokens of each stage on its model, in the order the stages ran', async () => {
-    const generate = fakeOllama();
+    const generate = fakeModel();
     const cloud: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5' };
 
     const report = await checkFit(
@@ -144,19 +163,32 @@ describe('checkFit', () => {
     );
 
     expect(report.usage).toEqual([
-      expect.objectContaining({ stage: 'extract', model: local, requests: 1, reused: false, inputTokens: 1000, outputTokens: 100 }),
-      expect.objectContaining({ stage: 'eligibility', model: local, requests: 1, inputTokens: 1000, outputTokens: 100 }),
-      expect.objectContaining({ stage: 'criteria', model: local, requests: 2, inputTokens: 2000, outputTokens: 200 }),
+      expect.objectContaining({
+        stage: 'extract',
+        model: haiku,
+        requests: 1,
+        reused: false,
+        inputTokens: 1000,
+        outputTokens: 100,
+      }),
+      expect.objectContaining({ stage: 'eligibility', model: haiku, requests: 1, inputTokens: 1000, outputTokens: 100 }),
+      expect.objectContaining({ stage: 'criteria', model: haiku, requests: 2, inputTokens: 2000, outputTokens: 200 }),
       expect.objectContaining({ stage: 'match', model: cloud, requests: 1, inputTokens: 1000, outputTokens: 100 }),
     ]);
   });
 
   it('reports a stage taken from earlier results as reused, and no stage for skipped matching', async () => {
-    const generate = fakeOllama(notMet);
+    const generate = fakeModel(notMet);
     const cached = stages();
-    await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(local)), async () => extraction);
+    await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(haiku)), async () => extraction);
 
-    const report = await checkFit(() => generate, cached, input, new AbortController().signal, () => {});
+    const report = await checkFit(
+      () => generate,
+      cached,
+      input,
+      new AbortController().signal,
+      () => {},
+    );
 
     expect(report.usage).toEqual([
       expect.objectContaining({ stage: 'extract', requests: 0, reused: true, inputTokens: 0 }),
@@ -166,10 +198,16 @@ describe('checkFit', () => {
   });
 
   it('skips matching when a dealbreaker is not met', async () => {
-    const generate = fakeOllama(notMet);
+    const generate = fakeModel(notMet);
     const progress: string[] = [];
 
-    const report = await checkFit(() => generate, stages(), input, new AbortController().signal, (text) => progress.push(text));
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      input,
+      new AbortController().signal,
+      (text) => progress.push(text),
+    );
 
     expect(progress).toEqual([
       'Step 1/4: reading the job',
@@ -190,7 +228,7 @@ describe('checkFit', () => {
   });
 
   it('names the model of each step in the progress when asked to', async () => {
-    const generate = fakeOllama();
+    const generate = fakeModel();
     const cloud: ModelChoice = { provider: 'anthropic', model: 'claude-sonnet-5-5' };
     const progress: string[] = [];
 
@@ -203,18 +241,24 @@ describe('checkFit', () => {
     );
 
     expect(progress).toEqual([
-      'Step 1/4: reading the job · on qwen3:8b',
-      'Step 2/4: checking eligibility · on qwen3:8b',
-      'Step 3/4: checking your criteria (1/2) · on qwen3:8b',
-      'Step 3/4: checking your criteria (2/2) · on qwen3:8b',
+      'Step 1/4: reading the job · on claude-haiku-5-5',
+      'Step 2/4: checking eligibility · on claude-haiku-5-5',
+      'Step 3/4: checking your criteria (1/2) · on claude-haiku-5-5',
+      'Step 3/4: checking your criteria (2/2) · on claude-haiku-5-5',
       'Step 4/4: matching your About me · on claude-sonnet-5-5',
     ]);
   });
 
   it('sends the run instruction to every step but extraction', async () => {
-    const generate = fakeOllama();
+    const generate = fakeModel();
 
-    await checkFit(() => generate, stages(), input, new AbortController().signal, () => {});
+    await checkFit(
+      () => generate,
+      stages(),
+      input,
+      new AbortController().signal,
+      () => {},
+    );
 
     const withInstruction = generate.mock.calls.map(([request]) =>
       request.messages.some((message) => message.content.includes('Answer in Russian.')),
@@ -223,7 +267,7 @@ describe('checkFit', () => {
   });
 
   it('runs each step on the model chosen for it, the eligibility check on the criteria model', async () => {
-    const generate = fakeOllama();
+    const generate = fakeModel();
     const cloud: ModelChoice = { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'low' };
     const generateFor = vi.fn((_choice: ModelChoice) => generate);
 
@@ -235,28 +279,34 @@ describe('checkFit', () => {
       () => {},
     );
 
-    expect(generateFor.mock.calls.map(([choice]) => choice)).toEqual([local, cloud, cloud, local]);
+    expect(generateFor.mock.calls.map(([choice]) => choice)).toEqual([haiku, cloud, cloud, haiku]);
     expect(generate.mock.calls.map(([request]) => request.model)).toEqual([
-      'qwen3:8b',
+      'claude-haiku-5-5',
       'claude-sonnet-5-5',
       'claude-sonnet-5-5',
       'claude-sonnet-5-5',
-      'qwen3:8b',
+      'claude-haiku-5-5',
     ]);
   });
 
   it('reuses an extraction finished earlier', async () => {
-    const generate = fakeOllama();
+    const generate = fakeModel();
     const cached = stages();
-    await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(local)), async () => extraction);
+    await cached.extraction.getOrCompute(extractionKey(capture, modelChoiceKey(haiku)), async () => extraction);
 
-    await checkFit(() => generate, cached, input, new AbortController().signal, () => {});
+    await checkFit(
+      () => generate,
+      cached,
+      input,
+      new AbortController().signal,
+      () => {},
+    );
 
     expect(generate).toHaveBeenCalledTimes(4);
   });
 
   it('skips the eligibility check and matching without About me', async () => {
-    const generate = fakeOllama();
+    const generate = fakeModel();
     const progress: string[] = [];
 
     const report = await checkFit(
@@ -276,7 +326,7 @@ describe('checkFit', () => {
   });
 
   it('gives a verdict from the eligibility check alone without criteria', async () => {
-    const generate = fakeOllama();
+    const generate = fakeModel();
 
     const report = await checkFit(
       () => generate,
@@ -296,8 +346,19 @@ describe('fitKey', () => {
 
   it.each([
     ['page', () => fitKey({ ...input, capture: { ...capture, blocks: capture.blocks.slice(1) } })],
-    ['model of a step', () => fitKey({ ...input, models: { ...models, 'job-analyzer.criteria': { provider: 'ollama', model: 'qwen3:4b' } } })],
-    ['provider of a step', () => fitKey({ ...input, models: { ...models, 'job-analyzer.match': { provider: 'openai-compatible', model: 'qwen3:8b' } } })],
+    [
+      'model of a step',
+      () =>
+        fitKey({ ...input, models: { ...models, 'job-analyzer.criteria': { provider: 'anthropic', model: 'claude-opus-5-5' } } }),
+    ],
+    [
+      'provider of a step',
+      () =>
+        fitKey({
+          ...input,
+          models: { ...models, 'job-analyzer.match': { provider: 'openai-compatible', model: 'claude-haiku-5-5' } },
+        }),
+    ],
     ['About me', () => fitKey({ ...input, context: { ...context, aboutMe: 'Other' } })],
     ['criteria', () => fitKey({ ...input, context: { ...context, criteria: [] } })],
     ['run instruction', () => fitKey({ ...input, runInstruction: '' })],

@@ -15,8 +15,7 @@ const ELIGIBILITY_LABELS: Record<EligibilityKind, string> = {
 
 /** The facts, eligibility conditions and requirements extracted from the posting, with their sources. */
 export function ExtractionView(props: { extraction: JobExtraction }) {
-  const { title, company, workMode, location, employmentType, schedule, salary, eligibility, requirements } =
-    props.extraction;
+  const { title, company, workMode, location, employmentType, schedule, salary, eligibility, requirements } = props.extraction;
   const facts = [
     ['Company', company],
     ['Location', location],
@@ -62,8 +61,7 @@ export function ExtractionView(props: { extraction: JobExtraction }) {
           {eligibility.map((condition, index) => (
             // The model's lists have no stable IDs; the order never changes after rendering.
             <li key={index}>
-              <strong>{ELIGIBILITY_LABELS[condition.kind]}</strong> {condition.text}{' '}
-              <Sources ids={condition.sourceBlockIds} />
+              <strong>{ELIGIBILITY_LABELS[condition.kind]}</strong> {condition.text} <Sources ids={condition.sourceBlockIds} />
             </li>
           ))}
         </ul>

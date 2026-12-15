@@ -12,7 +12,12 @@ function expectClose(actual: unknown, expected: unknown, path = 'style', toleran
     expect(Math.abs((actual as number) - expected), `${path}: ${String(actual)} vs ${expected}`).toBeLessThanOrEqual(tolerance);
   } else if (expected !== null && typeof expected === 'object') {
     for (const key of Object.keys(expected)) {
-      expectClose((actual as Record<string, unknown>)?.[key], (expected as Record<string, unknown>)[key], `${path}.${key}`, tolerance);
+      expectClose(
+        (actual as Record<string, unknown>)?.[key],
+        (expected as Record<string, unknown>)[key],
+        `${path}.${key}`,
+        tolerance,
+      );
     }
   } else {
     expect(actual, path).toEqual(expected);

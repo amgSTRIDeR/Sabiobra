@@ -7,7 +7,7 @@ import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
 import { meter } from '@/utils/usage';
 import { generateFor } from '@sabiobra/llm';
-import { buildProviders, checkCloudAccess, modelLabel } from '@/utils/providers';
+import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from './ModelsPanel';
 import { ExtractionView } from './ExtractionView';
 import { FitReportView } from './FitReportView';
@@ -68,7 +68,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         setState({ status: 'failed', message: 'Another analysis is running in this panel. Cancel it or wait.' });
         return;
       }
-      const failure = analysisFailure(error, browser.runtime.id);
+      const failure = analysisFailure(error);
       if (failure.kind === 'cancelled') {
         setState({ status: 'cancelled' });
       } else {
@@ -80,6 +80,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
   };
 
   // Back on this tab: join the analysis that is still running for it, or show an earlier result.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `follow` only sets state; listing it would rerun this on every render.
   useEffect(() => {
     if (state.status !== 'idle') return;
     if (ownRunning) {
@@ -97,7 +98,6 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
     if (earlier) {
       setState({ status: 'done', result: earlier, durationMs: null, scope: page.scope, blockCount: page.capture.blocks.length });
     }
-    // `follow` is left out on purpose: it only sets state, and listing it would rerun this on every render.
   }, [ownRunning, ready, page, userContext, runInstruction, state.status]);
 
   const analyze = async ({ models, providers }: ReadyModels, kind: Kind) => {
@@ -112,7 +112,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         models,
         context: userContext,
         runInstruction,
-        describeModel: (choice: ModelChoice) => modelLabel(choice, providers),
+        describeModel: modelLabel,
       };
       await follow(
         analysisRunner.run(
@@ -120,7 +120,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           async (signal, setProgress) => ({
             kind: 'fit',
             report: await (async () => {
-              await checkCloudAccess(Object.values(models), providers, hasPermission);
+              await checkProviderAccess(Object.values(models), providers, hasPermission);
               return checkFit(generator, fitStages, input, signal, setProgress);
             })(),
           }),
@@ -135,8 +135,8 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         analysisRunner.run(
           key,
           async (signal, setProgress) => {
-            setProgress(`reading the job · ${modelLabel(extract, providers)}`);
-            await checkCloudAccess([extract], providers, hasPermission);
+            setProgress(`reading the job · ${modelLabel(extract)}`);
+            await checkProviderAccess([extract], providers, hasPermission);
             const counter = meter('extract', extract, generator(extract));
             const { value, reused } = await fitStages.extraction.getOrCompute(key, () =>
               extractJob(counter.generate, capture, extract.model, signal),
@@ -152,8 +152,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
 
   const noText = page.capture.blocks.length === 0;
   const cannotStart = ready === null || noText || busyElsewhere;
-  const hasProfile =
-    userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
+  const hasProfile = userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
   const start = (kind: Kind) => {
     if (ready !== null) void analyze(ready, kind);
   };
@@ -163,10 +162,8 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
       {state.status === 'analyzing' ? (
         <>
           <p role="status">
-            {state.kind === 'fit' ? 'Checking fit' : 'Analyzing'}{' '}
-            {state.scope === 'selection' ? 'the selection' : 'the page'}
-            {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… this can take a few minutes. You can switch
-            tabs meanwhile.
+            {state.kind === 'fit' ? 'Checking fit' : 'Analyzing'} {state.scope === 'selection' ? 'the selection' : 'the page'}
+            {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… this can take a few minutes. You can switch tabs meanwhile.
           </p>
           <button type="button" onClick={() => analysisRunner.cancel()}>
             Cancel
@@ -210,7 +207,9 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           </button>
         </p>
       )}
-      {ready === null && state.status !== 'analyzing' && <p>Choose models above to analyze this page.</p>}
+      {ready === null && state.status !== 'analyzing' && (
+        <p>Add a Claude API key and choose a model above to analyze this page.</p>
+      )}
       {noText && <p>This page has no readable text to analyze.</p>}
 
       {state.status === 'cancelled' && <p role="status">Analysis cancelled.</p>}
@@ -220,9 +219,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           <p>
             <small>
               {state.scope === 'selection' ? `Selection of ${state.blockCount} block(s)` : 'Whole page'} ·{' '}
-              {state.durationMs === null
-                ? 'from earlier in this session'
-                : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
+              {state.durationMs === null ? 'from earlier in this session' : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
             </small>
           </p>
           {state.result.kind === 'fit' ? (

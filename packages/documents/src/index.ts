@@ -1,5 +1,18 @@
 import fontkit from '@pdf-lib/fontkit';
-import { cvDocumentSchema, documentStyleSchema, type CvDocument, type DocumentStyle, libraryDocumentSchema, libraryLetterSchema, letterDocumentSchema, letterStyleSchema, type LetterDocument, type LetterStyle, type LibraryDocument, type LibraryLetter } from '@sabiobra/contracts';
+import {
+  cvDocumentSchema,
+  documentStyleSchema,
+  type CvDocument,
+  type DocumentStyle,
+  libraryDocumentSchema,
+  libraryLetterSchema,
+  letterDocumentSchema,
+  letterStyleSchema,
+  type LetterDocument,
+  type LetterStyle,
+  type LibraryDocument,
+  type LibraryLetter,
+} from '@sabiobra/contracts';
 import { readLayout, UnsupportedLayoutError } from './layout-read';
 import { readLetterLayout } from './letter-read';
 import { extractPages, type PdfJs } from './pdf-extract';
@@ -39,7 +52,12 @@ export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 export type ImportResult<T> = { ok: true; document: T; pages: number } | { ok: false; reason: string };
 
 /** Reads a CV the user uploaded; what makes it unusable is returned as a reason to show them. */
-export function importDocument(data: Uint8Array, fileName: string, pdfjs: PdfJs, fonts: Fonts): Promise<ImportResult<LibraryDocument>> {
+export function importDocument(
+  data: Uint8Array,
+  fileName: string,
+  pdfjs: PdfJs,
+  fonts: Fonts,
+): Promise<ImportResult<LibraryDocument>> {
   return importPdf(data, async () => {
     const { document, style, pages } = await readDocument(data, pdfjs, fonts);
     return { document: libraryDocumentSchema.parse({ fileName, document, style }), pages };
@@ -47,7 +65,12 @@ export function importDocument(data: Uint8Array, fileName: string, pdfjs: PdfJs,
 }
 
 /** Reads a cover letter the user uploaded, like `importDocument`. */
-export function importLetter(data: Uint8Array, fileName: string, pdfjs: PdfJs, fonts: Fonts): Promise<ImportResult<LibraryLetter>> {
+export function importLetter(
+  data: Uint8Array,
+  fileName: string,
+  pdfjs: PdfJs,
+  fonts: Fonts,
+): Promise<ImportResult<LibraryLetter>> {
   return importPdf(data, async () => {
     const { document, style, pages } = await readLetter(data, pdfjs, fonts);
     return { document: libraryLetterSchema.parse({ fileName, document, style }), pages };
@@ -63,7 +86,8 @@ async function importPdf<T>(data: Uint8Array, read: () => Promise<{ document: T;
     // pdf.js recreates worker errors on this side, so only their names survive.
     const name = error instanceof Error ? error.name : '';
     if (name === 'InvalidPDFException') return { ok: false, reason: 'This file is not a readable PDF.' };
-    if (name === 'PasswordException') return { ok: false, reason: 'The PDF is password-protected. Upload a copy without a password.' };
+    if (name === 'PasswordException')
+      return { ok: false, reason: 'The PDF is password-protected. Upload a copy without a password.' };
     throw error;
   }
 }

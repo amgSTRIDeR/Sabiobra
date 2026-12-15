@@ -50,7 +50,11 @@ describe('importLetter', () => {
 
     const result = await importLetter(pdf, 'Jordan_Rivera_Cover_Letter.pdf', pdfjs, TEST_FONTS);
 
-    expect(result).toMatchObject({ ok: true, pages: 1, document: { fileName: 'Jordan_Rivera_Cover_Letter.pdf', document: SAMPLE_LETTER } });
+    expect(result).toMatchObject({
+      ok: true,
+      pages: 1,
+      document: { fileName: 'Jordan_Rivera_Cover_Letter.pdf', document: SAMPLE_LETTER },
+    });
   });
 
   it('rejects a file that is not a PDF with the same reason as a CV', async () => {

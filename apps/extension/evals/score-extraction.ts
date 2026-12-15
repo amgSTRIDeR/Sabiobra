@@ -42,11 +42,7 @@ function normalize(text: string): string {
 }
 
 /** An extracted item matches a labelled one when one of its cited blocks contains the label's evidence. */
-export function scoreExtraction(
-  capture: PageCapture,
-  extraction: JobExtraction,
-  expected: ExpectedExtraction,
-): ExtractionScore {
+export function scoreExtraction(capture: PageCapture, extraction: JobExtraction, expected: ExpectedExtraction): ExtractionScore {
   const blockText = new Map(capture.blocks.map((block) => [block.id, normalize(block.text)]));
   const cites = (sourceBlockIds: string[], evidence: string) =>
     sourceBlockIds.some((id) => blockText.get(id)?.includes(normalize(evidence)) === true);
@@ -80,8 +76,7 @@ export function scoreExtraction(
     if (label !== undefined) {
       notRequirementsExtracted += 1;
       extractedNotRequirements.add(label);
-    }
-    else unexpectedRequirements += 1;
+    } else unexpectedRequirements += 1;
   });
 
   const eligibilityFound = expected.eligibility.filter((label) =>

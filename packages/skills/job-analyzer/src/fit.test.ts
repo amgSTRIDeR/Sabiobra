@@ -25,17 +25,33 @@ describe('fitScore', () => {
   });
 
   it('leaves unclear requirements out of the score', () => {
-    expect(scored([['required', 'matched'], ['unclear', 'not_evidenced']])).toEqual({ score: 100, coverage: 1 });
+    expect(
+      scored([
+        ['required', 'matched'],
+        ['unclear', 'not_evidenced'],
+      ]),
+    ).toEqual({ score: 100, coverage: 1 });
   });
 
   it('leaves unknown matches out and reports them as lower coverage', () => {
     // Assessed: one required matched (3 of 3); coverage by weight: 3 of 4 (≥ 60%).
-    expect(scored([['required', 'matched'], ['preferred', 'unknown']])).toEqual({ score: 100, coverage: 0.75 });
+    expect(
+      scored([
+        ['required', 'matched'],
+        ['preferred', 'unknown'],
+      ]),
+    ).toEqual({ score: 100, coverage: 0.75 });
   });
 
   it('gives no score below 60% coverage', () => {
     // Coverage by weight: 1 of 7.
-    expect(scored([['required', 'unknown'], ['required', 'unknown'], ['preferred', 'matched']])).toEqual({
+    expect(
+      scored([
+        ['required', 'unknown'],
+        ['required', 'unknown'],
+        ['preferred', 'matched'],
+      ]),
+    ).toEqual({
       score: null,
       coverage: 1 / 7,
     });
@@ -110,7 +126,13 @@ describe('criteriaVerdict', () => {
 describe('fitVerdict', () => {
   const check = (id: string, status: EligibilityCheck['status']): EligibilityCheck => ({ id, status, factIds: [] });
   const dealbreaker = { text: 'Remote', importance: 'dealbreaker' as const };
-  const result = (status: CriterionResult['status']): CriterionResult => ({ id: 'c1', status, sources: [], quote: '', reason: '' });
+  const result = (status: CriterionResult['status']): CriterionResult => ({
+    id: 'c1',
+    status,
+    sources: [],
+    quote: '',
+    reason: '',
+  });
 
   it('is "not a fit" when the job seeker fails a condition, naming the failed conditions first', () => {
     expect(fitVerdict([check('e1', 'fails'), check('e2', 'unknown')], [dealbreaker], [result('not_met')])).toEqual({

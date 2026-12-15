@@ -77,12 +77,7 @@ export interface FitOptions {
 }
 
 /** Fingerprint of the matching inputs, for reusing a result in memory. */
-export function matchKey(
-  extraction: JobExtraction,
-  facts: CandidateFact[],
-  model: string,
-  options: FitOptions = {},
-): string {
+export function matchKey(extraction: JobExtraction, facts: CandidateFact[], model: string, options: FitOptions = {}): string {
   return JSON.stringify([
     MATCH_PROMPT.id,
     MATCH_PROMPT_VERSION,

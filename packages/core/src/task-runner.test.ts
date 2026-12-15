@@ -83,9 +83,7 @@ describe('SingleTaskRunner', () => {
   it('frees the runner after a failure', async () => {
     const tasks = runner();
 
-    await expect(tasks.run('a', async () => Promise.reject(new Error('timeout')), { tabId: 1 })).rejects.toThrow(
-      'timeout',
-    );
+    await expect(tasks.run('a', async () => Promise.reject(new Error('timeout')), { tabId: 1 })).rejects.toThrow('timeout');
     expect(tasks.current).toBeNull();
     await expect(tasks.run('a', async () => 'A', { tabId: 1 })).resolves.toEqual({ value: 'A', reused: false });
   });

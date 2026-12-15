@@ -14,7 +14,8 @@ function expectStyleClose(actual: DocumentStyle, expected: DocumentStyle, tolera
       expect(typeof a, path).toBe('number');
       expect(Math.abs((a as number) - e), `${path}: ${String(a)} vs ${e}`).toBeLessThanOrEqual(tolerance);
     } else if (e !== null && typeof e === 'object') {
-      for (const key of Object.keys(e)) walk((a as Record<string, unknown>)?.[key], (e as Record<string, unknown>)[key], `${path}.${key}`);
+      for (const key of Object.keys(e))
+        walk((a as Record<string, unknown>)?.[key], (e as Record<string, unknown>)[key], `${path}.${key}`);
     } else {
       expect(a, path).toEqual(e);
     }
@@ -44,7 +45,14 @@ describe('renderDocument → readDocument', () => {
       ...SAMPLE_STYLE,
       colors: { text: '#000000', link: '#000000', rule: '#000000' },
       name: { size: 18, align: 'left' },
-      headerLines: { align: 'left', lines: [{ size: 10, gap: 14 }, { size: 10, gap: 12 }, { size: 10, gap: 12 }] },
+      headerLines: {
+        align: 'left',
+        lines: [
+          { size: 10, gap: 14 },
+          { size: 10, gap: 12 },
+          { size: 10, gap: 12 },
+        ],
+      },
       heading: { size: 12, gapBefore: 20, gapAfter: 16, rule: null },
       body: { size: 10.5, lineGap: 13 },
       blockGap: 14,
@@ -63,7 +71,10 @@ describe('renderDocument → readDocument', () => {
     const long = structuredClone(SAMPLE_CV);
     const experience = long.sections[2]!;
     for (let index = 0; index < 60; index += 1) {
-      experience.blocks.push({ kind: 'bullet', runs: [{ text: `Delivered improvement number ${index + 1} to the billing service.` }] });
+      experience.blocks.push({
+        kind: 'bullet',
+        runs: [{ text: `Delivered improvement number ${index + 1} to the billing service.` }],
+      });
     }
     const pdf = await renderDocument(long, SAMPLE_STYLE, fonts);
 
@@ -120,6 +131,10 @@ describe('readDocument on PDFs made by a browser', () => {
 
     const { document } = await readDocument(await pdf.save(), pdfjs, fonts);
 
-    expect(document.sections[0]?.blocks[0]).toEqual({ kind: 'entry', title: [{ text: title, bold: true }], dates: [{ text: dates, bold: true }] });
+    expect(document.sections[0]?.blocks[0]).toEqual({
+      kind: 'entry',
+      title: [{ text: title, bold: true }],
+      dates: [{ text: dates, bold: true }],
+    });
   });
 });

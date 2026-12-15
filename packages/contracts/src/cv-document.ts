@@ -59,8 +59,10 @@ export const pageAndHeaderStyle = {
   headerLines: z.strictObject({ align, lines: z.array(z.strictObject({ size, gap: distance })).max(6) }),
 };
 
-export const marginsFit = (style: { page: { width: number; height: number }; margins: { top: number; right: number; bottom: number; left: number } }) =>
-  style.margins.left + style.margins.right < style.page.width && style.margins.top + style.margins.bottom < style.page.height;
+export const marginsFit = (style: {
+  page: { width: number; height: number };
+  margins: { top: number; right: number; bottom: number; left: number };
+}) => style.margins.left + style.margins.right < style.page.width && style.margins.top + style.margins.bottom < style.page.height;
 
 /**
  * The measured design of a document. Vertical distances are baseline to baseline, in PDF points,

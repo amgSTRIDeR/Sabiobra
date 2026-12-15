@@ -12,7 +12,13 @@ export async function renderDocument(document: CvDocument, style: DocumentStyle,
 
   document.sections.forEach((section, sectionIndex) => {
     writer.advance(sectionIndex === 0 ? style.afterHeader : style.heading.gapBefore);
-    writer.page.drawText(section.heading, { x: left, y: writer.y, size: style.heading.size, font: writer.bold, color: writer.textColor });
+    writer.page.drawText(section.heading, {
+      x: left,
+      y: writer.y,
+      size: style.heading.size,
+      font: writer.bold,
+      color: writer.textColor,
+    });
     if (style.heading.rule) writer.drawRule(style.heading.rule.offset, style.heading.rule.thickness);
 
     section.blocks.forEach((block, blockIndex) => {
@@ -26,7 +32,12 @@ export async function renderDocument(document: CvDocument, style: DocumentStyle,
         writer.drawWrapped(block.runs, textX, right - textX, size, 'left', () => {
           if (marked) return;
           marked = true;
-          writer.page.drawCircle({ x: left + style.bullet.markerOffset, y: writer.y + size * 0.32, size: style.bullet.markerRadius, color: writer.textColor });
+          writer.page.drawCircle({
+            x: left + style.bullet.markerOffset,
+            y: writer.y + size * 0.32,
+            size: style.bullet.markerRadius,
+            color: writer.textColor,
+          });
         });
       } else {
         const dates = wrapRuns(block.dates, right - left, writer.measureAt(size))[0] ?? [];

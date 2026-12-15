@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // LLM eval of job extraction on the synthetic fixtures. Runs only through `pnpm eval` in the one-off
-// `eval` container on the host network (PROJECT.md §14.1): it reaches Ollama on 127.0.0.1:11434 or,
-// when chosen, a cloud provider (ADR 0002). Cloud runs send the synthetic fixtures only and cost money.
+// `eval` container (PROJECT.md §14.1) against the chosen provider (ADR 0004). Runs send the synthetic
+// fixtures only and cost money.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { capturePage, DEFAULT_CAPTURE_LIMITS } from '@sabiobra/browser-tools';
 import { EXTRACT_PROMPT_VERSION, extractJob } from '@sabiobra/job-analyzer';

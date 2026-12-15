@@ -22,9 +22,7 @@ const extraction: JobExtraction = {
   schedule: null,
   salary: { text: '$120k', sourceBlockIds: ['b6'] },
   eligibility: [{ kind: 'hiring_location', text: 'We hire only in the US', sourceBlockIds: ['b2', 'b5'] }],
-  requirements: [
-    { text: 'Fluent English', importance: 'required', category: 'language', sourceBlockIds: ['b3'] },
-  ],
+  requirements: [{ text: 'Fluent English', importance: 'required', category: 'language', sourceBlockIds: ['b3'] }],
 };
 
 const criteria: UserContext['criteria'] = [
@@ -81,7 +79,7 @@ describe('buildCriterionRequest', () => {
     expect(user).toContain('Answer in Russian.');
   });
 
-  // Ollama reuses the evaluated prompt prefix, so only the criterion differs between requests.
+  // The prompt cache reuses the prefix, so only the criterion differs between requests.
   it('puts the criterion last, after everything that is the same for every criterion', () => {
     const other = buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b', { runInstruction: 'Answer in Russian.' });
     const otherUser = joinContinued(other.messages)[1]?.content ?? '';
@@ -104,7 +102,10 @@ describe('criteriaKey', () => {
   it.each([
     ['job', () => criteriaKey({ ...extraction, salary: null }, criteria, facts, 'qwen3:8b')],
     ['criteria', () => criteriaKey(extraction, criteria.slice(1), facts, 'qwen3:8b')],
-    ['importance', () => criteriaKey(extraction, [{ ...criteria[0]!, importance: 'important' }, criteria[1]!], facts, 'qwen3:8b')],
+    [
+      'importance',
+      () => criteriaKey(extraction, [{ ...criteria[0]!, importance: 'important' }, criteria[1]!], facts, 'qwen3:8b'),
+    ],
     ['facts', () => criteriaKey(extraction, criteria, [], 'qwen3:8b')],
     ['model', () => criteriaKey(extraction, criteria, facts, 'qwen3:4b')],
     ['run instruction', () => criteriaKey(extraction, criteria, facts, 'qwen3:8b', { runInstruction: 'Be strict.' })],
@@ -172,10 +173,7 @@ describe('checkCriteria', () => {
   const metByAbsence = { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not mentioned.' };
 
   it('asks about one criterion at a time, in order, and reports each', async () => {
-    const generate = vi
-      .fn()
-      .mockResolvedValueOnce(result(metByAbsence))
-      .mockResolvedValueOnce(result(notMet));
+    const generate = vi.fn().mockResolvedValueOnce(result(metByAbsence)).mockResolvedValueOnce(result(notMet));
     const signal = new AbortController().signal;
     const onCriterion = vi.fn();
 
@@ -187,7 +185,10 @@ describe('checkCriteria', () => {
     ]);
     expect(generate).toHaveBeenNthCalledWith(1, buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b'), signal);
     expect(generate).toHaveBeenNthCalledWith(2, buildCriterionRequest(extraction, criteria[1]!, facts, 'qwen3:8b'), signal);
-    expect(onCriterion.mock.calls).toEqual([[1, 2, 'c1'], [2, 2, 'c2']]);
+    expect(onCriterion.mock.calls).toEqual([
+      [1, 2, 'c1'],
+      [2, 2, 'c2'],
+    ]);
   });
 
   const mixed: UserContext['criteria'] = [
@@ -212,7 +213,16 @@ describe('checkCriteria', () => {
     const generate = vi.fn().mockResolvedValue(result(notMet));
     const onCriterion = vi.fn();
 
-    const results = await checkCriteria(generate, extraction, mixed, facts, 'qwen3:8b', new AbortController().signal, {}, onCriterion);
+    const results = await checkCriteria(
+      generate,
+      extraction,
+      mixed,
+      facts,
+      'qwen3:8b',
+      new AbortController().signal,
+      {},
+      onCriterion,
+    );
 
     expect(generate).toHaveBeenCalledTimes(1);
     expect(onCriterion.mock.calls).toEqual([[1, 3, 'c2']]);
@@ -266,7 +276,13 @@ describe('checkCriteria', () => {
       };
 
       await expect(check(job, generate)).resolves.toEqual([
-        { id: 'c1', status: 'not_met', sources: ['e2'], quote: 'You must be a US citizen.', reason: 'The job states this condition.' },
+        {
+          id: 'c1',
+          status: 'not_met',
+          sources: ['e2'],
+          quote: 'You must be a US citizen.',
+          reason: 'The job states this condition.',
+        },
       ]);
       expect(generate).not.toHaveBeenCalled();
     });
@@ -300,7 +316,10 @@ describe('checkCriteria', () => {
       const generate = vi.fn().mockResolvedValue(result(notMet));
       const job: JobExtraction = {
         ...extraction,
-        eligibility: [{ kind: 'hiring_location', text: 'We hire only in the US', sourceBlockIds: ['b2'] }, { kind: 'other', text: 'US citizens only', sourceBlockIds: ['b9'] }],
+        eligibility: [
+          { kind: 'hiring_location', text: 'We hire only in the US', sourceBlockIds: ['b2'] },
+          { kind: 'other', text: 'US citizens only', sourceBlockIds: ['b9'] },
+        ],
       };
 
       await check(job, generate);
@@ -315,7 +334,14 @@ describe('checkCriteria', () => {
         eligibility: [{ kind: 'residency', text: 'Permanent residents only', sourceBlockIds: ['b2'] }],
       };
 
-      const results = await checkCriteria(generate, job, [noCitizenship, ...criteria], facts, 'qwen3:8b', new AbortController().signal);
+      const results = await checkCriteria(
+        generate,
+        job,
+        [noCitizenship, ...criteria],
+        facts,
+        'qwen3:8b',
+        new AbortController().signal,
+      );
 
       expect(results.map((item) => item.status)).toEqual(['not_met', 'not_checked', 'not_checked']);
       expect(generate).not.toHaveBeenCalled();
@@ -406,9 +432,10 @@ describe('parseCriterion source names', () => {
 describe('parseCriterion quote in an uncited job item', () => {
   // The work mode reads "remote", so the model quotes the location's words while citing the work mode.
   it('adds the item that holds the quote to the sources', () => {
-    expect(
-      parse({ status: 'met', sources: ['workMode'], quote: 'Remote (US only)', reason: 'Remote.' }),
-    ).toMatchObject({ status: 'met', sources: ['workMode', 'location'] });
+    expect(parse({ status: 'met', sources: ['workMode'], quote: 'Remote (US only)', reason: 'Remote.' })).toMatchObject({
+      status: 'met',
+      sources: ['workMode', 'location'],
+    });
   });
 
   it('finds the item for a quote when only candidate facts are cited', () => {

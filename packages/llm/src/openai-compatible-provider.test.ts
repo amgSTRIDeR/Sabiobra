@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OpenAICompatibleProvider } from './openai-compatible-provider';
-import type { FetchFn } from './ollama-provider';
+import type { FetchFn } from './openai-compatible-provider';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -79,9 +79,9 @@ describe('OpenAICompatibleProvider.generate', () => {
   });
 
   it('keeps finish reason "length" for a cut-off answer', async () => {
-    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(
-      jsonResponse({ choices: [{ message: { content: '{"ti' }, finish_reason: 'length' }] }),
-    );
+    const fetchFn = vi
+      .fn<FetchFn>()
+      .mockResolvedValue(jsonResponse({ choices: [{ message: { content: '{"ti' }, finish_reason: 'length' }] }));
 
     await expect(providerWith(fetchFn).generate(request)).resolves.toMatchObject({
       finishReason: 'length',
@@ -90,9 +90,11 @@ describe('OpenAICompatibleProvider.generate', () => {
   });
 
   it('throws PROVIDER_REFUSED when the model declines', async () => {
-    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(
-      jsonResponse({ choices: [{ message: { content: null, refusal: 'I cannot help' }, finish_reason: 'stop' }] }),
-    );
+    const fetchFn = vi
+      .fn<FetchFn>()
+      .mockResolvedValue(
+        jsonResponse({ choices: [{ message: { content: null, refusal: 'I cannot help' }, finish_reason: 'stop' }] }),
+      );
 
     await expect(providerWith(fetchFn).generate(request)).rejects.toMatchObject({
       code: 'PROVIDER_REFUSED',
@@ -132,7 +134,9 @@ describe('OpenAICompatibleProvider.generate', () => {
 
   it('gives up after 300 seconds with MODEL_TIMEOUT', async () => {
     vi.useFakeTimers();
-    const result = providerWith(hangingFetch).generate(request).catch((caught: unknown) => caught);
+    const result = providerWith(hangingFetch)
+      .generate(request)
+      .catch((caught: unknown) => caught);
 
     await vi.advanceTimersByTimeAsync(300_000);
 

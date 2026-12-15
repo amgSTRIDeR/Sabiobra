@@ -34,7 +34,7 @@ describe('user context storage', () => {
     await expect(loadUserContext(memoryStorage())).resolves.toEqual({ status: 'loaded', context: EMPTY_USER_CONTEXT });
   });
 
-  it('reports unreadable saved data and leaves it untouched, so the user\'s text is never lost silently', async () => {
+  it("reports unreadable saved data and leaves it untouched, so the user's text is never lost silently", async () => {
     const storage = memoryStorage({ 'user.context': { version: 99, aboutMe: 'my text' } });
 
     await expect(loadUserContext(storage)).resolves.toEqual({ status: 'unreadable' });

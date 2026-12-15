@@ -1,12 +1,12 @@
 import { z } from './zod';
 
-/** Where an action's model runs (ADR 0002). Only `ollama` is local. */
-export const providerIdSchema = z.enum(['ollama', 'anthropic', 'openai-compatible']);
+/** The model provider (ADR 0004): Anthropic in the extension; OpenAI-compatible APIs for evals only. */
+export const providerIdSchema = z.enum(['anthropic', 'openai-compatible']);
 
-/** Reasoning depth for providers that support it; Ollama ignores it and runs without thinking. */
+/** Reasoning depth for providers that support it. */
 export const effortSchema = z.enum(['low', 'medium', 'high']);
 
-/** The model one action runs on (PROJECT.md §8.3). */
+/** The model a step runs on: the user's one model with the effort of that step (ADR 0004). */
 export const modelChoiceSchema = z.strictObject({
   provider: providerIdSchema,
   model: z.string().trim().min(1).max(200),
@@ -20,7 +20,7 @@ export function modelChoiceKey(choice: ModelChoice): string {
 
 const apiKeySchema = z.string().trim().min(1).max(500);
 
-// Loopback runtimes need their own decision (docs/implementation-plan.md, "Other local runtimes").
+// Local runtimes are not supported (ADR 0004), so a base URL never points at this machine.
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 const baseUrlSchema = z

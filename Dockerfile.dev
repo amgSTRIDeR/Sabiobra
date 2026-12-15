@@ -1,5 +1,5 @@
 # Development image for Sabiobra: Chrome MV3 extension in TypeScript (WXT, pnpm).
-# The browser and Ollama run on the host (PROJECT.md §14.1); this container
+# The browser runs on the host (PROJECT.md §14.1); this container
 # only builds, lints and tests the code.
 
 # Node.js LTS major; check the current Active LTS before changing it.

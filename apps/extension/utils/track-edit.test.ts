@@ -26,7 +26,9 @@ describe('track editing', () => {
   it('adds an empty track with a new ID and a trimmed name', () => {
     const library = addTrack(EMPTY_DOCUMENT_LIBRARY, '  Backend Engineer  ');
 
-    expect(library.tracks).toEqual([{ id: expect.any(String), name: 'Backend Engineer', instructions: '', cv: null, letter: null }]);
+    expect(library.tracks).toEqual([
+      { id: expect.any(String), name: 'Backend Engineer', instructions: '', cv: null, letter: null },
+    ]);
     expect(EMPTY_DOCUMENT_LIBRARY.tracks).toEqual([]);
   });
 

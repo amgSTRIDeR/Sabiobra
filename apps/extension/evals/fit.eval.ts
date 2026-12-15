@@ -1,6 +1,6 @@
 // LLM eval of matching, the eligibility check and the criteria check on hand-written extractions of the synthetic postings
 // (ADR 0002, C2). Runs only through `pnpm eval` in the one-off `eval` container (PROJECT.md §14.1);
-// cloud runs send the synthetic scenarios only and cost money.
+// runs send the synthetic scenarios only and cost money.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { GenerateResult } from '@sabiobra/contracts';
 import {
@@ -14,7 +14,15 @@ import {
   matchRequirements,
 } from '@sabiobra/job-analyzer';
 import { CHOICE, ensureProviderReady, MODEL_TEXT, printTokenTotals, Usage } from './eval-provider';
-import { criterionAnswerCheck, parseFitFixture, scoreFit, type CitationProblem, type FitEvalScore, type QuoteShape, type UnknownSourceKind } from './score-fit';
+import {
+  criterionAnswerCheck,
+  parseFitFixture,
+  scoreFit,
+  type CitationProblem,
+  type FitEvalScore,
+  type QuoteShape,
+  type UnknownSourceKind,
+} from './score-fit';
 
 const scenarios = import.meta.glob<string>('../../../tests/fixtures/fit/*.json', {
   query: '?raw',
@@ -49,7 +57,9 @@ beforeAll(ensureProviderReady);
 
 afterAll(() => {
   // Counts and labelled texts of the synthetic scenarios only, never model output.
-  console.log(`\nFit eval · match ${MATCH_PROMPT_VERSION} · eligibility ${ELIGIBILITY_PROMPT_VERSION} · criteria ${CRITERIA_PROMPT_VERSION} · ${MODEL_TEXT}`);
+  console.log(
+    `\nFit eval · match ${MATCH_PROMPT_VERSION} · eligibility ${ELIGIBILITY_PROMPT_VERSION} · criteria ${CRITERIA_PROMPT_VERSION} · ${MODEL_TEXT}`,
+  );
   console.table(
     rows.map((row) => ({
       scenario: row.scenario,
@@ -79,7 +89,9 @@ afterAll(() => {
       console.log(`${row.scenario} · criterion "${wrong.text}": ${wrong.got}, expected ${wrong.expected}`);
     }
     for (const item of row.rejected) {
-      console.log(`${row.scenario} · criterion "${item.text}": the model said ${item.said}, rejected for ${item.problem}${item.kinds.length > 0 ? ` (${item.kinds.join(', ')})` : ''}`);
+      console.log(
+        `${row.scenario} · criterion "${item.text}": the model said ${item.said}, rejected for ${item.problem}${item.kinds.length > 0 ? ` (${item.kinds.join(', ')})` : ''}`,
+      );
     }
     if (row.verdict.got !== row.verdict.expected) {
       console.log(`${row.scenario} · verdict ${row.verdict.got ?? 'none'}, expected ${row.verdict.expected ?? 'none'}`);
@@ -122,7 +134,9 @@ describe(`fit with ${MODEL_TEXT}`, () => {
     const rejected = fixture.criteria.flatMap(({ text }, index) => {
       const answer = answers.get(`c${index + 1}`);
       const check = answer === undefined ? null : criterionAnswerCheck(answer, fixture.extraction);
-      return check?.problem ? [{ text, said: check.said, problem: check.problem, kinds: [...check.unknownSources, ...check.quoteShapes] }] : [];
+      return check?.problem
+        ? [{ text, said: check.said, problem: check.problem, kinds: [...check.unknownSources, ...check.quoteShapes] }]
+        : [];
     });
 
     rows.push({

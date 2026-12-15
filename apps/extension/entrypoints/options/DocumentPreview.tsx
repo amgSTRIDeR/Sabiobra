@@ -6,7 +6,11 @@ function Runs(props: { runs: TextRun[] }) {
       {props.runs.map((run, index) => {
         const text = run.bold ? <strong>{run.text}</strong> : run.text;
         // Links are shown as text: the preview is for checking what was read, not for opening it.
-        return <span key={index} title={run.link}>{run.link ? <u>{text}</u> : text}</span>;
+        return (
+          <span key={index} title={run.link}>
+            {run.link ? <u>{text}</u> : text}
+          </span>
+        );
       })}
     </>
   );

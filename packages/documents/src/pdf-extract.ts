@@ -41,7 +41,10 @@ export interface RawPage {
  * the regular build with a bundled worker in the extension (ADR 0003).
  */
 export interface PdfJs {
-  getDocument(source: { data: Uint8Array; isEvalSupported: boolean; disableFontFace: boolean; fontExtraProperties: boolean }): { promise: Promise<unknown>; destroy(): Promise<void> };
+  getDocument(source: { data: Uint8Array; isEvalSupported: boolean; disableFontFace: boolean; fontExtraProperties: boolean }): {
+    promise: Promise<unknown>;
+    destroy(): Promise<void>;
+  };
   OPS: Record<string, number>;
 }
 
@@ -82,7 +85,12 @@ const BOLD_FONT = /bold|black|heavy|semibold|demi/i;
 
 export async function extractPages(data: Uint8Array, pdfjs: PdfJs): Promise<RawPage[]> {
   // pdf.js may detach the buffer it is given.
-  const task = pdfjs.getDocument({ data: data.slice(), isEvalSupported: false, disableFontFace: true, fontExtraProperties: true });
+  const task = pdfjs.getDocument({
+    data: data.slice(),
+    isEvalSupported: false,
+    disableFontFace: true,
+    fontExtraProperties: true,
+  });
   try {
     const document = (await task.promise) as PdfDocumentProxy;
     const pages: RawPage[] = [];
@@ -172,7 +180,13 @@ function readGraphics(operators: { fnArray: number[]; argsArray: unknown[] }, OP
       const ys = corners.map(([, y]) => y);
       const x = Math.min(...xs);
       const y = Math.min(...ys);
-      shapes.push({ x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, color: fills.has(paint) ? state.fill : state.stroke });
+      shapes.push({
+        x,
+        y,
+        width: Math.max(...xs) - x,
+        height: Math.max(...ys) - y,
+        color: fills.has(paint) ? state.fill : state.stroke,
+      });
     }
   });
   return { shapes, textColors };

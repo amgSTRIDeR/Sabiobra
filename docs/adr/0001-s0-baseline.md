@@ -1,6 +1,6 @@
 # ADR 0001: S0 walking skeleton baseline
 
-- Status: Accepted
+- Status: Accepted; historical baseline on a local model, which ADR 0004 removed
 - Date: 2026-12-03
 
 ## Context

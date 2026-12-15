@@ -34,12 +34,12 @@ export interface FitStages {
 
 export interface FitInput {
   capture: PageCapture;
-  /** The model of each step; steps may run on different providers (PROJECT.md §8.3). */
+  /** The model of each step: the one model with the effort code sets for the step (ADR 0004). */
   models: ActionModels;
   context: UserContext;
   /** Sent to every step but extraction, which stays neutral. */
   runInstruction: string;
-  /** Names a step's model in the progress, so the user sees which steps go to the cloud. */
+  /** Names a step's model in the progress, so the user sees where the data goes. */
   describeModel?: (choice: ModelChoice) => string;
 }
 

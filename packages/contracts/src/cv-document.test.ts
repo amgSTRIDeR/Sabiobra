@@ -8,7 +8,11 @@ const document = {
     lines: [
       [{ text: 'Backend Engineer (Go)', bold: true }],
       [{ text: 'Lisbon, Portugal · Remote' }],
-      [{ text: 'jordan@example.com', link: 'mailto:jordan@example.com' }, { text: ' · ' }, { text: 'github.com/jrivera', link: 'https://github.com/jrivera' }],
+      [
+        { text: 'jordan@example.com', link: 'mailto:jordan@example.com' },
+        { text: ' · ' },
+        { text: 'github.com/jrivera', link: 'https://github.com/jrivera' },
+      ],
     ],
   },
   sections: [
@@ -16,7 +20,11 @@ const document = {
     {
       heading: 'PROFESSIONAL EXPERIENCE',
       blocks: [
-        { kind: 'entry', title: [{ text: 'Software Engineer | Example Corp', bold: true }], dates: [{ text: 'Jan 2021 - Present', bold: true }] },
+        {
+          kind: 'entry',
+          title: [{ text: 'Software Engineer | Example Corp', bold: true }],
+          dates: [{ text: 'Jan 2021 - Present', bold: true }],
+        },
         { kind: 'bullet', runs: [{ text: 'Built payment APIs in Go.' }] },
       ],
     },
@@ -29,7 +37,14 @@ const style = {
   margins: { top: 44, right: 36, bottom: 36, left: 36 },
   colors: { text: '#111111', link: '#1a56a6', rule: '#555555' },
   name: { size: 21, align: 'center' },
-  headerLines: { align: 'center', lines: [{ size: 11, gap: 16.5 }, { size: 9.6, gap: 13.5 }, { size: 9.6, gap: 12 }] },
+  headerLines: {
+    align: 'center',
+    lines: [
+      { size: 11, gap: 16.5 },
+      { size: 9.6, gap: 13.5 },
+      { size: 9.6, gap: 12 },
+    ],
+  },
   afterHeader: 16.5,
   heading: { size: 10.6, gapBefore: 17, gapAfter: 15, rule: { offset: 3, thickness: 0.75 } },
   body: { size: 9.8, lineGap: 12 },
@@ -62,7 +77,10 @@ describe('documentStyleSchema', () => {
 
   it.each([
     ['a colour that is not hex', { ...style, colors: { ...style.colors, link: 'blue' } }],
-    ['margins wider than the page', { ...style, margins: { top: 36, right: 200, bottom: 36, left: 200 }, page: { width: 300, height: 792 } }],
+    [
+      'margins wider than the page',
+      { ...style, margins: { top: 36, right: 200, bottom: 36, left: 200 }, page: { width: 300, height: 792 } },
+    ],
     ['a zero font size', { ...style, body: { size: 0, lineGap: 12 } }],
   ])('rejects %s', (_case, input) => {
     expect(documentStyleSchema.safeParse(input).success).toBe(false);

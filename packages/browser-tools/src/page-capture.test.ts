@@ -67,7 +67,7 @@ describe('capturePage', () => {
     const html = `<div><strong>What you'll do</strong><ul><li>Own features</li></ul>
       <strong>What you bring</strong><br><ul><li>3+ years of TypeScript</li></ul>Apply today</div>`;
 
-    expect(texts(html)).toEqual(['What you\'ll do', 'Own features', 'What you bring', '3+ years of TypeScript', 'Apply today']);
+    expect(texts(html)).toEqual(["What you'll do", 'Own features', 'What you bring', '3+ years of TypeScript', 'Apply today']);
   });
 
   it('reports a selection inside the text between nested blocks for that part only', () => {
@@ -79,7 +79,9 @@ describe('capturePage', () => {
 
     const capture = capturePage(document, roomyLimits);
 
-    expect(capture.blocks.filter((block) => capture.selectedBlockIds.includes(block.id)).map((block) => block.text)).toEqual(['Outro']);
+    expect(capture.blocks.filter((block) => capture.selectedBlockIds.includes(block.id)).map((block) => block.text)).toEqual([
+      'Outro',
+    ]);
     document.getSelection()?.removeAllRanges();
   });
 
@@ -341,9 +343,7 @@ describe('capturePage of the selection only', () => {
     const limits = { ...roomyLimits, maxTotalChars: 100 };
 
     expect(capturePage(document, limits).selectedBlockIds).toEqual([]);
-    expect(capturePage(document, limits, 'selection').blocks).toEqual([
-      { id: 'b1', kind: 'text', text: 'Job description' },
-    ]);
+    expect(capturePage(document, limits, 'selection').blocks).toEqual([{ id: 'b1', kind: 'text', text: 'Job description' }]);
   });
 
   it('marks a selection longer than the limit as truncated', () => {
@@ -362,9 +362,7 @@ describe('capturePage of the selection only', () => {
     select(text('#side'), text('#side'));
 
     expect(capturePage(document, roomyLimits).blocks.map((block) => block.text)).toEqual(['Posting']);
-    expect(capturePage(document, roomyLimits, 'selection').blocks.map((block) => block.text)).toEqual([
-      'Full job description',
-    ]);
+    expect(capturePage(document, roomyLimits, 'selection').blocks.map((block) => block.text)).toEqual(['Full job description']);
   });
 
   it('still leaves out hidden text inside the selection', () => {

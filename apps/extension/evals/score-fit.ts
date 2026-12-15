@@ -21,7 +21,10 @@ import {
 const accepted = <T extends string>(status: z.ZodEnum<{ [K in T]: K }>) =>
   z.union([
     status.transform((value): [T, ...T[]] => [value]),
-    z.array(status).min(2).transform((values) => values as [T, ...T[]]),
+    z
+      .array(status)
+      .min(2)
+      .transform((values) => values as [T, ...T[]]),
   ]);
 
 const matchStatusSchema = z.enum(['matched', 'partial', 'not_evidenced', 'unknown']);
@@ -103,7 +106,11 @@ export function scoreFit(
     status: expected.find((status) => status === eligibility[index]?.status) ?? expected[0],
     factIds: [],
   }));
-  const expectedMatches = fixture.matches.map(({ expected }, index) => ({ id: `r${index + 1}`, status: expected[0], factIds: [] }));
+  const expectedMatches = fixture.matches.map(({ expected }, index) => ({
+    id: `r${index + 1}`,
+    status: expected[0],
+    factIds: [],
+  }));
   // An accepted status the model picked stands as expected, so only a wrong criterion makes the verdict wrong.
   const expectedCriteria = fixture.criteria.map(({ expected }, index) => ({
     id: `c${index + 1}`,
@@ -144,7 +151,9 @@ function unknownSourceKind(source: string, extraction: JobExtraction): UnknownSo
   if (source.includes('.')) return 'path';
   if (/^b\d+$/i.test(source)) return 'block';
   // An item ID beyond the lists, or a fact this job does not state.
-  const missingFacts = Object.entries(extraction).filter(([, value]) => value === null).map(([name]) => key(name));
+  const missingFacts = Object.entries(extraction)
+    .filter(([, value]) => value === null)
+    .map(([name]) => key(name));
   if (/^[er]\d+$/i.test(source) || missingFacts.includes(key(source))) return 'missing_item';
   if ((eligibilityKindSchema.options as readonly string[]).includes(source)) return 'eligibility_kind';
   return 'other';
@@ -157,14 +166,21 @@ function unknownSourceKind(source: string, extraction: JobExtraction): UnknownSo
  */
 export type QuoteShape = 'empty' | 'quote_marks' | 'ellipsis' | 'found_ignoring_punctuation' | 'words_in_job' | 'new_words';
 
-const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim();
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}+#]+/gu, ' ')
+    .trim();
 
 function quoteShapes(quote: string, extraction: JobExtraction): QuoteShape[] {
   const quoteWords = words(quote);
   if (quoteWords === '') return ['empty'];
   const refs = jobRefs(extraction);
-  const texts = [...Object.values(refs.facts), ...refs.eligibility.map(({ text }) => text), ...refs.requirements.map(({ text }) => text)]
-    .map(words);
+  const texts = [
+    ...Object.values(refs.facts),
+    ...refs.eligibility.map(({ text }) => text),
+    ...refs.requirements.map(({ text }) => text),
+  ].map(words);
   const jobWords = new Set(texts.flatMap((text) => text.split(' ')));
   const shapes: QuoteShape[] = [];
   if (/^\s*["'“”‘’«»]|["'“”‘’«»]\s*$/.test(quote)) shapes.push('quote_marks');
@@ -180,7 +196,11 @@ const candidateFact = (source: string) => /^f\d+$/.test(source.split(/[./]/).pop
 /** Whether the analyzer reads the cited name as a job item, by its own parser. */
 function namesJobItem(source: string, extraction: JobExtraction): boolean {
   const probe = { status: 'unclear', sources: [source], quote: '', reason: '' };
-  const result = { content: JSON.stringify(probe), finishReason: 'stop', usage: { promptTokens: null, outputTokens: null, totalDurationMs: null } };
+  const result = {
+    content: JSON.stringify(probe),
+    finishReason: 'stop',
+    usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+  };
   return parseCriterion(result, extraction, 'c').sources.length > 0;
 }
 

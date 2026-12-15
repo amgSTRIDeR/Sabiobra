@@ -75,7 +75,7 @@ describe('buildExtractionRequest', () => {
     expect(JSON.parse(data ?? '')).toEqual({ pageTitle: capture.title, blocks: capture.blocks });
   });
 
-  // Ollama turns `format` into a grammar only; the model learns what the fields mean from the prompt.
+  // Structured output constrains the form only; the model learns what the fields mean from the prompt.
   it('shows the model the JSON Schema it must follow, before the data', () => {
     const request = buildExtractionRequest(capture, 'qwen3:8b');
     const user = joinContinued(request.messages)[1]?.content ?? '';
@@ -172,8 +172,14 @@ describe('parseExtraction', () => {
     ['a blank eligibility condition', result({ ...extraction, eligibility: [{ ...condition, text: ' ' }] })],
     ['a requirement without sources', result({ ...extraction, requirements: [{ ...requirement, sourceBlockIds: [] }] })],
     ['a blank requirement', result({ ...extraction, requirements: [{ ...requirement, text: '  ' }] })],
-    ['a requirement citing a missing block', result({ ...extraction, requirements: [{ ...requirement, sourceBlockIds: ['b2', 'b9'] }] })],
-    ['an eligibility condition citing a missing block', result({ ...extraction, eligibility: [{ ...condition, sourceBlockIds: ['b9'] }] })],
+    [
+      'a requirement citing a missing block',
+      result({ ...extraction, requirements: [{ ...requirement, sourceBlockIds: ['b2', 'b9'] }] }),
+    ],
+    [
+      'an eligibility condition citing a missing block',
+      result({ ...extraction, eligibility: [{ ...condition, sourceBlockIds: ['b9'] }] }),
+    ],
     ['a fact citing a missing block', result({ ...extraction, salary: { text: '$120k', sourceBlockIds: ['b0'] } })],
     ['a work mode citing a missing block', result({ ...extraction, workMode: { modes: ['remote'], sourceBlockIds: ['b9'] } })],
   ])('rejects %s with SCHEMA_INVALID', (_case, invalid) => {
@@ -203,7 +209,7 @@ describe('extractJob', () => {
   });
 
   it('passes runtime errors through unchanged', async () => {
-    const failure = Object.assign(new Error('Ollama is not reachable'), { code: 'RUNTIME_UNAVAILABLE' });
+    const failure = Object.assign(new Error('The model provider is not reachable'), { code: 'RUNTIME_UNAVAILABLE' });
     const generate = vi.fn().mockRejectedValue(failure);
 
     await expect(extractJob(generate, capture, 'qwen3:8b', new AbortController().signal)).rejects.toBe(failure);

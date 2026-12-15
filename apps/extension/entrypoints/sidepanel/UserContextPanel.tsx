@@ -29,10 +29,9 @@ interface CriterionRow {
 }
 
 let nextKey = 0;
-const toRows = (context: UserContext): CriterionRow[] =>
-  context.criteria.map((criterion) => ({ key: nextKey++, ...criterion }));
+const toRows = (context: UserContext): CriterionRow[] => context.criteria.map((criterion) => ({ key: nextKey++, ...criterion }));
 
-/** Collapsible editor for what the user tells the app about themselves; saved locally only. */
+/** Collapsible editor for what the user tells the app about themselves; saved in this browser only. */
 export function UserContextPanel(props: { state: UserContextState; onSave: (context: UserContext) => Promise<void> }) {
   const { state, onSave } = props;
   const saved = state.status === 'loaded' ? state.context : EMPTY_USER_CONTEXT;
@@ -79,14 +78,11 @@ export function UserContextPanel(props: { state: UserContextState; onSave: (cont
 
   return (
     <details open={!filled}>
-      <summary>
-        About me &amp; criteria{filled && ` · ${saved.criteria.length} criteria`}
-      </summary>
+      <summary>About me &amp; criteria{filled && ` · ${saved.criteria.length} criteria`}</summary>
 
       {state.status === 'unreadable' && (
         <p role="alert">
-          Your saved details could not be read and were left unchanged. Saving replaces them with what you enter
-          here.
+          Your saved details could not be read and were left unchanged. Saving replaces them with what you enter here.
         </p>
       )}
 

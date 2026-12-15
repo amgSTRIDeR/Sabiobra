@@ -115,7 +115,8 @@ export function parseBlockText(text: string, links: ReadonlyMap<string, string>)
     }
     const [, label = '', id = ''] = match;
     const url = links.get(id);
-    if (url === undefined) throw new SchemaInvalidError(`Unknown link ${JSON.stringify(id)}: use only link IDs from the CV, such as L1`);
+    if (url === undefined)
+      throw new SchemaInvalidError(`Unknown link ${JSON.stringify(id)}: use only link IDs from the CV, such as L1`);
     push(label, url);
   }
   push(normalized.slice(position));
