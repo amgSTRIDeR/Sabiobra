@@ -1,8 +1,6 @@
 import type { TextRun } from '@sabiobra/contracts';
 
-export interface Measure {
-  (text: string, bold: boolean): number;
-}
+export type Measure = (text: string, bold: boolean) => number;
 
 /** A piece of one laid-out line, in one weight and with at most one link. */
 export interface Segment {

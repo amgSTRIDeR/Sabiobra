@@ -73,7 +73,7 @@ function json(body: unknown): Response {
 function recordingFetch() {
   return vi.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = String(input instanceof Request ? input.url : input);
-    const body = JSON.parse(String(init?.body)) as Record<string, any>;
+    const body = JSON.parse(String(init?.body)) as { model: string; output_config: { format: { schema: unknown } } };
     if (url.startsWith('https://api.anthropic.com/')) {
       return json({
         id: 'msg',

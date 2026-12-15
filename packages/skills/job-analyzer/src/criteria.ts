@@ -1,4 +1,4 @@
-import { type GenerateRequest, type GenerateResult, type RuleCondition, type UserContext } from '@sabiobra/contracts';
+import type { GenerateRequest, GenerateResult, RuleCondition, UserContext } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import type { JobExtraction } from './extraction';
@@ -35,10 +35,10 @@ function jobItemBlocks(extraction: JobExtraction): Map<string, string[]> {
     const fact = extraction[name];
     if (fact !== null) blocks.set(name, fact.sourceBlockIds);
   }
-  extraction.eligibility.forEach((item, index) => blocks.set(`e${index + 1}`, item.sourceBlockIds));
+  for (const [index, item] of extraction.eligibility.entries()) blocks.set(`e${index + 1}`, item.sourceBlockIds);
   // The whole list, possibly empty: the evidence that the job states no condition of some kind.
   blocks.set('eligibility', [...new Set(extraction.eligibility.flatMap((item) => item.sourceBlockIds))]);
-  extraction.requirements.forEach((item, index) => blocks.set(`r${index + 1}`, item.sourceBlockIds));
+  for (const [index, item] of extraction.requirements.entries()) blocks.set(`r${index + 1}`, item.sourceBlockIds);
   return blocks;
 }
 

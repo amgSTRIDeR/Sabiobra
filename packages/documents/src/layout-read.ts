@@ -108,7 +108,7 @@ export function readLayout(pages: RawPage[], measure: Measure): { document: CvDo
       push(beforeHeading, gap(last, section.heading));
     }
     section.blocks.forEach(({ block, lines: blockLines }, blockIndex) => {
-      blockLines.slice(1).forEach((line, lineIndex) => push(wraps, gap(blockLines[lineIndex]!, line)));
+      for (const [lineIndex, line] of blockLines.slice(1).entries()) push(wraps, gap(blockLines[lineIndex]!, line));
       if (blockIndex === 0) push(afterHeading, gap(section.heading, blockLines[0]!));
       else
         push(block.kind === 'entry' ? entryGaps : blockGaps, gap(section.blocks[blockIndex - 1]!.lines.at(-1)!, blockLines[0]!));
@@ -351,7 +351,8 @@ export function joinRuns(head: TextRun[], tail: TextRun[]): TextRun[] {
   const last = joined.at(-1);
   // A browser also breaks after a hyphen inside a word ("LLM-" / "powered").
   const hyphenated = last !== undefined && /[\p{L}\p{N}]-$/u.test(last.text);
-  tail.forEach((run, index) => appendRun(joined, index === 0 && !hyphenated ? { ...run, text: ` ${run.text}` } : run));
+  for (const [index, run] of tail.entries())
+    appendRun(joined, index === 0 && !hyphenated ? { ...run, text: ` ${run.text}` } : run);
   return joined;
 }
 

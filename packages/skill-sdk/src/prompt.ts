@@ -61,8 +61,8 @@ export function assemblePrompt(definition: PromptDefinition, input: PromptInput)
   ].join('\n\n');
 
   // JSON allows <, so the data cannot contain a literal closing tag of its section.
-  const escape = (json: string) => json.replaceAll('<', '\\u003c');
-  const dataParts = splitJson(value, input.cacheAfter ?? []).map(escape);
+  const escapeTags = (json: string) => json.replaceAll('<', '\\u003c');
+  const dataParts = splitJson(value, input.cacheAfter ?? []).map(escapeTags);
   dataParts[0] = `<${tag}>\n${dataParts[0]}`;
   dataParts[dataParts.length - 1] = `${dataParts[dataParts.length - 1]}\n</${tag}>`;
   const userParts = [`${head}\n\n`, ...dataParts];

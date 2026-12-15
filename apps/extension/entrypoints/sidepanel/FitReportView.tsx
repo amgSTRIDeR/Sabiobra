@@ -107,7 +107,7 @@ function CriterionItem({ item }: { item: CriterionLine }) {
   return (
     <li className="fit-reason" title={item.criterion}>
       {item.dealbreaker && (
-        <span className="fit-tag" title="Dealbreaker" aria-label="Dealbreaker">
+        <span className="fit-tag" title="Dealbreaker" role="img" aria-label="Dealbreaker">
           ⛔{' '}
         </span>
       )}

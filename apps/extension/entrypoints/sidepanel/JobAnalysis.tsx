@@ -80,6 +80,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
   };
 
   // Back on this tab: join the analysis that is still running for it, or show an earlier result.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `follow` only sets state; listing it would rerun this on every render.
   useEffect(() => {
     if (state.status !== 'idle') return;
     if (ownRunning) {
@@ -97,7 +98,6 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
     if (earlier) {
       setState({ status: 'done', result: earlier, durationMs: null, scope: page.scope, blockCount: page.capture.blocks.length });
     }
-    // `follow` is left out on purpose: it only sets state, and listing it would rerun this on every render.
   }, [ownRunning, ready, page, userContext, runInstruction, state.status]);
 
   const analyze = async ({ models, providers }: ReadyModels, kind: Kind) => {

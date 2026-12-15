@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ModelChoice, ProviderSettings } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { ANTHROPIC_ORIGIN } from '@sabiobra/llm';
@@ -40,8 +40,8 @@ export function ModelsPanel(props: { onReady: (ready: ReadyModels | null) => voi
   }, []);
 
   const configured = providers.anthropic !== undefined;
-  const ready = saved !== null && configured ? stepModels(saved) : null;
-  useEffect(() => onReady(ready === null ? null : { models: ready, providers }), [JSON.stringify(ready), providers, onReady]);
+  const ready = useMemo(() => (saved !== null && configured ? stepModels(saved) : null), [saved, configured]);
+  useEffect(() => onReady(ready === null ? null : { models: ready, providers }), [ready, providers, onReady]);
 
   const saveChosenModel = async () => {
     const choice: ModelChoice = { provider: 'anthropic', model: draft.trim() };

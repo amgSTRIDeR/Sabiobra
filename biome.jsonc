@@ -1,0 +1,60 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    // Code only: Markdown tables and YAML stay as written.
+    "includes": ["**", "!**/*.md", "!**/*.yaml", "!**/*.yml", "!.devcontainer", "!tests/fixtures", "!**/__snapshots__"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 130
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "all",
+      "semicolons": "always",
+      "arrowParentheses": "always"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // `noUncheckedIndexedAccess` is on, so `!` marks an index the code has already checked.
+        "noNonNullAssertion": "off"
+      },
+      "complexity": {
+        // An explicit `x !== null && x.y` narrows `x` for the rest of the expression and its callbacks.
+        "useOptionalChain": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Read-only views of a parsed document or a model answer: lists have no IDs and never reorder.
+      "includes": [
+        "apps/extension/entrypoints/options/DocumentPreview.tsx",
+        "apps/extension/entrypoints/sidepanel/ExtractionView.tsx"
+      ],
+      "linter": { "rules": { "suspicious": { "noArrayIndexKey": "off" } } }
+    }
+  ],
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        // Imports stay grouped as written.
+        "organizeImports": "off"
+      }
+    }
+  }
+}
