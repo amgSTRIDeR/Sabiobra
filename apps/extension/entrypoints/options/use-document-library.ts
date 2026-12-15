@@ -19,7 +19,7 @@ export function useDocumentLibrary(): { state: DocumentLibraryState; save: (libr
 
   const save = useCallback(async (library: DocumentLibrary) => {
     await saveDocumentLibrary(browser.storage.local, library);
-    setState({ status: 'loaded', library });
+    setState({ status: 'loaded', library, outdated: false });
   }, []);
 
   return { state, save };

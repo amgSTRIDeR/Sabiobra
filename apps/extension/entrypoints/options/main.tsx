@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DocumentsPage } from './DocumentsPage';
+import { LibraryPage } from './LibraryPage';
 import './options.css';
 
 const root = document.getElementById('root');
@@ -10,7 +10,7 @@ createRoot(root).render(
   <StrictMode>
     <main>
       <h1>Sabiobra settings</h1>
-      <DocumentsPage />
+      <LibraryPage />
     </main>
   </StrictMode>,
 );

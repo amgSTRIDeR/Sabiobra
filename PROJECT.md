@@ -24,7 +24,7 @@ The user works with three things:
 
 ### 1.2. Status
 
-Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the Claude API provider with one model, reading the user's CV and letter PDFs and rendering them anew in the same design, the compact CV view and CV patches. Planned: skills and the library page, CV and letter generation, texts, the form card and Autofill. `docs/implementation-plan.md` tracks the stages.
+Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches. Planned: skills, CV and letter generation, texts, the form card and Autofill. `docs/implementation-plan.md` tracks the stages.
 
 ## 2. Scope
 
