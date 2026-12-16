@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { modelChoiceKey, type ModelChoice, type UserContext } from '@sabiobra/contracts';
+import { modelChoiceKey, type Capability, type ModelChoice, type Skill, type UserContext } from '@sabiobra/contracts';
 import { TaskBusyError } from '@sabiobra/core';
 import { aboutMeFacts, extractionKey, extractJob } from '@sabiobra/job-analyzer';
 import { analysisRunner, fitStages, type AnalysisMeta, type PanelResult } from '@/utils/analysis-cache';
@@ -19,9 +19,11 @@ type Scope = AnalysisMeta['scope'];
 
 type AnalysisState =
   | { status: 'idle' }
-  | { status: 'analyzing'; kind: Kind; scope: Scope }
+  | { status: 'analyzing'; skillName: string; scope: Scope }
   | {
       status: 'done';
+      /** Null for a result from earlier in this session, which any skill may have produced. */
+      skill: Skill | null;
       result: PanelResult;
       /** Null when the result was reused from earlier in this session. */
       durationMs: number | null;
@@ -35,27 +37,37 @@ const subscribe = (listener: () => void) => analysisRunner.subscribe(listener);
 const getRunning = () => analysisRunner.current;
 const hasPermission = (originPattern: string) => browser.permissions.contains({ origins: [originPattern] });
 
+/** Parts of a skill that this version cannot run yet; the skill runs its analysis and says so. */
+const LATER: Partial<Record<Capability, string>> = { cv: 'a CV', 'cover-letter': 'a cover letter', text: 'a text' };
+
+const canRun = (skill: Skill) => skill.capabilities.includes('analyze');
+
 /**
- * Analyses one captured page: "Analyze job" extracts the posting, "Check fit" also matches it with
- * About me and checks the criteria. The work runs in the panel-wide runner, so leaving this tab does
- * not stop it; coming back joins it or shows its result.
+ * Runs the user's skills on one captured page. Analysis is the part that runs today: with About me
+ * or criteria it checks fit under the skill's instruction, without them it reads the job's
+ * requirements. The work runs in the panel-wide runner, so leaving this tab does not stop it;
+ * coming back joins it or shows its result.
  */
-export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null; userContext: UserContext | null }) {
-  const { page, ready, userContext } = props;
+export function JobAnalysis(props: {
+  page: ActivePage;
+  ready: ReadyModels | null;
+  userContext: UserContext | null;
+  skills: Skill[] | null;
+}) {
+  const { page, ready, userContext, skills } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
-  // The instruction of the skill that runs goes here once skills run from the panel (PROJECT.md §7.3).
-  const skillInstruction = '';
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const tabId = page.target.tabId;
   const ownRunning = running !== null && running.meta.tabId === tabId ? running : null;
   const busyElsewhere = running !== null && ownRunning === null;
 
-  const follow = async (promise: Promise<{ value: PanelResult; reused: boolean }>, meta: AnalysisMeta) => {
+  const follow = async (promise: Promise<{ value: PanelResult; reused: boolean }>, meta: AnalysisMeta, skill: Skill | null) => {
     try {
       const { value, reused } = await promise;
       setState({
         status: 'done',
+        skill,
         result: value,
         durationMs: reused ? null : performance.now() - meta.startedAt,
         scope: meta.scope,
@@ -63,7 +75,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
       });
     } catch (error) {
       if (error instanceof TaskBusyError) {
-        setState({ status: 'failed', message: 'Another analysis is running in this panel. Cancel it or wait.' });
+        setState({ status: 'failed', message: 'Another skill is running in this panel. Cancel it or wait.' });
         return;
       }
       const failure = analysisFailure(error);
@@ -77,39 +89,58 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
     }
   };
 
-  // Back on this tab: join the analysis that is still running for it, or show an earlier result.
+  const hasProfile = userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
+
+  // Back on this tab: join the skill that is still running for it, or show an earlier result.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `follow` only sets state; listing it would rerun this on every render.
   useEffect(() => {
     if (state.status !== 'idle') return;
     if (ownRunning) {
-      setState({ status: 'analyzing', kind: ownRunning.meta.kind, scope: ownRunning.meta.scope });
-      void follow(ownRunning.promise, ownRunning.meta);
+      setState({ status: 'analyzing', skillName: ownRunning.meta.skillName, scope: ownRunning.meta.scope });
+      void follow(ownRunning.promise, ownRunning.meta, null);
       return;
     }
     if (ready === null) return;
     const { models } = ready;
+    // The fit check of any skill, in the order of the skills, then the plain extraction.
     const fit =
-      userContext === null
+      userContext === null || !hasProfile
         ? undefined
-        : analysisRunner.peek(fitKey({ capture: page.capture, models, context: userContext, skillInstruction }));
-    const earlier = fit ?? analysisRunner.peek(extractionKey(page.capture, modelChoiceKey(models['job-analyzer.extract'])));
+        : (skills ?? []).filter(canRun).reduce<{ skill: Skill; result: PanelResult } | undefined>((found, skill) => {
+            if (found) return found;
+            const result = analysisRunner.peek(
+              fitKey({ capture: page.capture, models, context: userContext, skillInstruction: skill.instruction }),
+            );
+            return result ? { skill, result } : undefined;
+          }, undefined);
+    const extraction = analysisRunner.peek(extractionKey(page.capture, modelChoiceKey(models['job-analyzer.extract'])));
+    const earlier = fit ?? (extraction ? { skill: null, result: extraction } : undefined);
     if (earlier) {
-      setState({ status: 'done', result: earlier, durationMs: null, scope: page.scope, blockCount: page.capture.blocks.length });
+      setState({
+        status: 'done',
+        skill: earlier.skill,
+        result: earlier.result,
+        durationMs: null,
+        scope: page.scope,
+        blockCount: page.capture.blocks.length,
+      });
     }
-  }, [ownRunning, ready, page, userContext, skillInstruction, state.status]);
+  }, [ownRunning, ready, page, userContext, hasProfile, skills, state.status]);
 
-  const analyze = async ({ models, providers }: ReadyModels, kind: Kind) => {
+  const run = async ({ models, providers }: ReadyModels, skill: Skill) => {
     const generator = (choice: ModelChoice) => generateFor(choice, buildProviders(providers));
     const { scope, capture } = page;
-    setState({ status: 'analyzing', kind, scope });
+    // Without About me or criteria there is nothing to check the job against: read its requirements.
+    const kind: Kind = hasProfile ? 'fit' : 'extraction';
+    setState({ status: 'analyzing', skillName: skill.name, scope });
     const startedAt = performance.now();
-    const meta: AnalysisMeta = { tabId, kind, scope, blockCount: capture.blocks.length, startedAt };
+    const meta: AnalysisMeta = { tabId, kind, skillName: skill.name, scope, blockCount: capture.blocks.length, startedAt };
     if (kind === 'fit' && userContext !== null) {
       const input = {
         capture,
         models,
         context: userContext,
-        skillInstruction,
+        skillInstruction: skill.instruction,
         describeModel: modelLabel,
       };
       await follow(
@@ -125,6 +156,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           meta,
         ),
         meta,
+        skill,
       );
     } else {
       const extract = models['job-analyzer.extract'];
@@ -144,23 +176,23 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
           meta,
         ),
         meta,
+        skill,
       );
     }
   };
 
   const noText = page.capture.blocks.length === 0;
   const cannotStart = ready === null || noText || busyElsewhere;
-  const hasProfile = userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
-  const start = (kind: Kind) => {
-    if (ready !== null) void analyze(ready, kind);
+  const start = (skill: Skill) => {
+    if (ready !== null) void run(ready, skill);
   };
 
   return (
-    <section aria-label="Job analysis">
+    <section aria-label="Skills">
       {state.status === 'analyzing' ? (
         <>
           <p role="status">
-            {state.kind === 'fit' ? 'Checking fit' : 'Analyzing'} {state.scope === 'selection' ? 'the selection' : 'the page'}
+            {state.skillName} on {state.scope === 'selection' ? 'the selection' : 'the page'}
             {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… this can take a few minutes. You can switch tabs meanwhile.
           </p>
           <button type="button" onClick={() => analysisRunner.cancel()}>
@@ -169,40 +201,53 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         </>
       ) : (
         <>
-          <button type="button" onClick={() => start('extraction')} disabled={cannotStart}>
-            Analyze job
-          </button>{' '}
-          <button
-            type="button"
-            onClick={() => start('fit')}
-            disabled={cannotStart || !hasProfile}
-            title={hasProfile ? 'Analyze the job, then match it with About me and check your criteria' : undefined}
-          >
-            Check fit
-          </button>
-          {!hasProfile && userContext !== null && <p>Add About me or criteria in settings to check fit.</p>}
+          {skills?.length === 0 && (
+            <p>
+              No skills yet.{' '}
+              <button type="button" onClick={() => void browser.runtime.openOptionsPage()}>
+                Add one in settings
+              </button>
+            </p>
+          )}
+          {skills?.map((skill) => (
+            <span key={skill.id}>
+              <button
+                type="button"
+                onClick={() => start(skill)}
+                disabled={cannotStart || !canRun(skill)}
+                title={canRun(skill) ? undefined : 'Skills without "Check fit" run in a next version.'}
+              >
+                {skill.name}
+              </button>{' '}
+            </span>
+          ))}
+          {!hasProfile && userContext !== null && (
+            <p>
+              <small>
+                Without About me or criteria a skill only reads the job's requirements. Add them in settings to check fit.
+              </small>
+            </p>
+          )}
         </>
       )}
       {busyElsewhere && state.status !== 'analyzing' && (
         <p role="status">
-          Another analysis is running in this panel.{' '}
+          Another skill is running in this panel.{' '}
           <button type="button" onClick={() => analysisRunner.cancel()}>
             Cancel it
           </button>
         </p>
       )}
-      {ready === null && state.status !== 'analyzing' && (
-        <p>Add a Claude API key and choose a model in settings to analyze this page.</p>
-      )}
       {noText && <p>This page has no readable text to analyze.</p>}
 
-      {state.status === 'cancelled' && <p role="status">Analysis cancelled.</p>}
+      {state.status === 'cancelled' && <p role="status">Cancelled.</p>}
       {state.status === 'failed' && <p role="alert">{state.message}</p>}
       {state.status === 'done' && (
         <>
           <p>
             <small>
-              {state.scope === 'selection' ? `Selection of ${state.blockCount} block(s)` : 'Whole page'} ·{' '}
+              {state.skill?.name ?? 'Earlier result'} ·{' '}
+              {state.scope === 'selection' ? `selection of ${state.blockCount} block(s)` : 'whole page'} ·{' '}
               {state.durationMs === null ? 'from earlier in this session' : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
             </small>
           </p>
@@ -215,8 +260,18 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
             usage={state.result.kind === 'fit' ? state.result.report.usage : state.result.usage}
             earlierRun={state.durationMs === null}
           />
+          {state.skill !== null && <LaterParts skill={state.skill} />}
         </>
       )}
     </section>
+  );
+}
+
+/** What else the skill is set to do; this version runs only its analysis. */
+function LaterParts(props: { skill: Skill }) {
+  const later = props.skill.capabilities.flatMap((capability) => LATER[capability] ?? []);
+  if (later.length === 0) return null;
+  return (
+    <p role="note">This skill also writes {later.join(', ')}. That part comes in a next version; the analysis above is done.</p>
   );
 }

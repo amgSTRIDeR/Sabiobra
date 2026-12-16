@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useReadyModels } from '@/hooks/use-ready-models';
+import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
 import { JobAnalysis } from './JobAnalysis';
 import { PageReadError, readActivePage, type ActivePage, type ReadScope } from './read-page';
@@ -18,6 +19,7 @@ export function App() {
   const ready = useReadyModels();
   const access = usePageAccess();
   const userContext = useUserContext();
+  const skills = useSavedSkills();
   const [notice, setNotice] = useState<string | null>(null);
 
   // A capture of a page that is no longer shown is stale; its analysis keeps running in the panel.
@@ -58,6 +60,7 @@ export function App() {
     <main>
       <h1>Sabiobra</h1>
       <SetupStatus ready={ready} />
+      {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
       <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
       {state.status === 'reading' && (
         <p role="status">{state.scope === 'selection' ? 'Reading the selection…' : 'Reading the page…'}</p>
@@ -117,6 +120,7 @@ export function App() {
           page={page}
           ready={ready ?? null}
           userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
+          skills={skills === 'unreadable' ? null : skills}
         />
       )}
     </main>

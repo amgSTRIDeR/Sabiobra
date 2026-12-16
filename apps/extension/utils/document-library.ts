@@ -3,7 +3,7 @@ import { z } from '@sabiobra/contracts/zod';
 import type { SettingsStorage } from './model-setting';
 
 // chrome.storage.local until storage moves to Dexie (ADR 0003).
-const LIBRARY_KEY = 'documents.library';
+export const LIBRARY_KEY = 'documents.library';
 
 /**
  * Versions 1 and 2 held tracks and general instructions. They are not migrated (ADR 0004): the

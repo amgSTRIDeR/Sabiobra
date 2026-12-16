@@ -10,10 +10,10 @@ import {
   type Skills,
 } from '@sabiobra/contracts';
 import type { SettingsStorage } from './model-setting';
-import type { SkillTemplate } from './skill-templates';
+import { SKILL_TEMPLATES, type SkillTemplate } from './skill-templates';
 import { claudePrice } from './usage';
 
-const SKILLS_KEY = 'skills';
+export const SKILLS_KEY = 'skills';
 const MAX_NAME = 60;
 
 export type LoadedSkills = { status: 'loaded'; skills: Skills } | { status: 'unreadable' };
@@ -114,4 +114,13 @@ function freeName(skills: Skills, name: string): string {
   const taken = new Set(skills.skills.map((skill) => skill.name.toLowerCase()));
   if (!taken.has(name.toLowerCase())) return name;
   for (let n = 2; ; n++) if (!taken.has(`${name} (${n})`.toLowerCase())) return `${name} (${n})`;
+}
+
+/** Saves the shipped templates as the user's first skills, unless skills were ever saved (ADR 0004, decision 7). */
+export async function seedDefaultSkills(storage: SettingsStorage): Promise<void> {
+  if ((await storage.get(SKILLS_KEY))[SKILLS_KEY] !== undefined) return;
+  await saveSkills(
+    storage,
+    SKILL_TEMPLATES.reduce<Skills>((skills, template) => addSkill(skills, template), EMPTY_SKILLS),
+  );
 }

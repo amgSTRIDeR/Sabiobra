@@ -1,4 +1,5 @@
 import { accessIndicator, probePageAccess, type ExecuteScript } from '@/utils/page-access';
+import { seedDefaultSkills } from '@/utils/skills';
 
 export default defineBackground(() => {
   const executeScript: ExecuteScript = (injection) => browser.scripting.executeScript(injection);
@@ -10,6 +11,9 @@ export default defineBackground(() => {
   }
 
   void browser.action.setBadgeBackgroundColor({ color: '#1a7f37' });
+
+  // The shipped templates become the first skills; an update keeps the ones already saved.
+  browser.runtime.onInstalled.addListener(() => void seedDefaultSkills(browser.storage.local));
 
   // Handled here instead of `openPanelOnActionClick`: that path does not grant activeTab.
   // An action click grants activeTab for the clicked tab; clicking again with the panel

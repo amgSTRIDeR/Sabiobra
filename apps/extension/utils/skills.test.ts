@@ -14,6 +14,7 @@ import {
   instructionCost,
   loadSkills,
   removeSkill,
+  seedDefaultSkills,
   saveSkills,
   SkillEditError,
   skillProblems,
@@ -182,5 +183,31 @@ describe('skills storage', () => {
 
     await expect(loadSkills(storage)).resolves.toEqual({ status: 'unreadable' });
     expect(storage.data.skills).toEqual(stored);
+  });
+});
+
+describe('seedDefaultSkills', () => {
+  it('saves one skill per template when nothing was saved, once', async () => {
+    const storage = memoryStorage();
+
+    await seedDefaultSkills(storage);
+    const loaded = await loadSkills(storage);
+    if (loaded.status !== 'loaded') throw new Error('unreadable');
+    expect(loaded.skills.skills.map((skill) => [skill.name, skill.templateId])).toEqual(
+      SKILL_TEMPLATES.map((t) => [t.name, t.id]),
+    );
+
+    await seedDefaultSkills(storage);
+    await expect(loadSkills(storage)).resolves.toEqual(loaded);
+  });
+
+  it('leaves saved skills alone, even an empty list or an unreadable one', async () => {
+    for (const stored of [{ version: 1, skills: [] }, { version: 7 }]) {
+      const storage = memoryStorage({ skills: stored });
+
+      await seedDefaultSkills(storage);
+
+      expect(storage.data.skills).toEqual(stored);
+    }
   });
 });
