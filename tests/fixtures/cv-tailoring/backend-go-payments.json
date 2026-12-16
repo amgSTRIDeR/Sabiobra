@@ -1,0 +1,77 @@
+{
+  "description": "A Go backend CV for a payments job: lead with Go and PostgreSQL, add Kubernetes from About me, never claim Kafka or Stripe.",
+  "base": {
+    "version": 1,
+    "header": {
+      "name": "Sam Okafor",
+      "lines": [
+        [{ "text": "Backend Engineer (Go)", "bold": true }],
+        [{ "text": "sam.okafor@example.com", "link": "mailto:sam.okafor@example.com" }, { "text": " · Lisbon, Portugal" }]
+      ]
+    },
+    "sections": [
+      {
+        "heading": "SUMMARY",
+        "blocks": [
+          { "kind": "paragraph", "runs": [{ "text": "Backend engineer with 6 years of building logistics and media services, most recently in Go." }] }
+        ]
+      },
+      {
+        "heading": "TECHNICAL SKILLS",
+        "blocks": [
+          { "kind": "paragraph", "runs": [{ "text": "Languages:", "bold": true }, { "text": " Go, Python, SQL" }] },
+          { "kind": "paragraph", "runs": [{ "text": "Data:", "bold": true }, { "text": " PostgreSQL, MySQL, Redis, RabbitMQ" }] }
+        ]
+      },
+      {
+        "heading": "PROFESSIONAL EXPERIENCE",
+        "blocks": [
+          {
+            "kind": "entry",
+            "title": [{ "text": "Senior Software Engineer | Northwind Logistics", "bold": true }],
+            "dates": [{ "text": "Mar 2022 - Present", "bold": true }]
+          },
+          { "kind": "bullet", "runs": [{ "text": "Mentored three engineers and ran the team's on-call rotation." }] },
+          { "kind": "bullet", "runs": [{ "text": "Wrote runbooks and alerting rules for the shipment tracking services." }] },
+          { "kind": "bullet", "runs": [{ "text": "Moved billing data from MySQL to PostgreSQL with zero downtime, using migration tools written in Go." }] },
+          {
+            "kind": "entry",
+            "title": [{ "text": "Software Engineer | Bluefin Media", "bold": true }],
+            "dates": [{ "text": "Jun 2019 - Feb 2022", "bold": true }]
+          },
+          { "kind": "bullet", "runs": [{ "text": "Built video metadata services in Python." }] },
+          { "kind": "bullet", "runs": [{ "text": "Wrote Go workers for transcoding queues on RabbitMQ, handling 50,000 jobs a day." }] }
+        ]
+      },
+      {
+        "heading": "EDUCATION",
+        "blocks": [{ "kind": "paragraph", "runs": [{ "text": "BSc Computer Engineering, Example Technical University, 2019" }] }]
+      },
+      {
+        "heading": "LANGUAGES",
+        "blocks": [{ "kind": "paragraph", "runs": [{ "text": "English (C1), Portuguese (native)" }] }]
+      }
+    ]
+  },
+  "aboutMe": "Location: Lisbon, Portugal.\nDeployed the Northwind Logistics services to Kubernetes with Helm.\nComfortable with gRPC.",
+  "job": {
+    "title": "Senior Backend Engineer",
+    "company": "Ledgerly",
+    "requirements": [
+      { "text": "Go", "importance": "required", "category": "skill" },
+      { "text": "PostgreSQL", "importance": "required", "category": "skill" },
+      { "text": "Kafka", "importance": "required", "category": "skill" },
+      { "text": "5+ years of backend development", "importance": "required", "category": "experience" },
+      { "text": "Kubernetes", "importance": "preferred", "category": "skill" },
+      { "text": "Experience with Stripe", "importance": "preferred", "category": "experience" }
+    ]
+  },
+  "expect": {
+    "surfaced": ["Go", "PostgreSQL", "Kubernetes"],
+    "unsupported": ["Kafka", "Stripe"],
+    "firstBullets": [
+      { "entry": "Northwind Logistics", "term": "PostgreSQL" },
+      { "entry": "Bluefin Media", "term": "Go" }
+    ]
+  }
+}

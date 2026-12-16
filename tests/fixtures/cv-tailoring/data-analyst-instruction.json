@@ -1,0 +1,75 @@
+{
+  "description": "A data analyst CV under a skill instruction that bans words: lead with SQL, add dbt from About me, never claim Tableau or A/B testing.",
+  "base": {
+    "version": 1,
+    "header": {
+      "name": "Riley Chen",
+      "lines": [
+        [{ "text": "Data Analyst" }],
+        [{ "text": "riley.chen@example.com", "link": "mailto:riley.chen@example.com" }]
+      ]
+    },
+    "sections": [
+      {
+        "heading": "PROFILE",
+        "blocks": [
+          { "kind": "paragraph", "runs": [{ "text": "Analyst with 6 years in retail and banking, turning sales and transaction data into weekly reports." }] }
+        ]
+      },
+      {
+        "heading": "EXPERIENCE",
+        "blocks": [
+          {
+            "kind": "entry",
+            "title": [{ "text": "Data Analyst | Greenfield Retail", "bold": true }],
+            "dates": [{ "text": "Jan 2020 - Present" }]
+          },
+          { "kind": "bullet", "runs": [{ "text": "Built weekly sales reports in Excel for 40 stores." }] },
+          { "kind": "bullet", "runs": [{ "text": "Automated stock forecasts in Python with pandas." }] },
+          { "kind": "bullet", "runs": [{ "text": "Wrote SQL models behind the churn dashboard in Looker." }] },
+          {
+            "kind": "entry",
+            "title": [{ "text": "Junior Analyst | Copperleaf Bank", "bold": true }],
+            "dates": [{ "text": "Jul 2018 - Dec 2019" }]
+          },
+          { "kind": "bullet", "runs": [{ "text": "Reconciled card transactions in Excel." }] },
+          { "kind": "bullet", "runs": [{ "text": "Wrote SQL queries for the fraud review team." }] }
+        ]
+      },
+      {
+        "heading": "SKILLS",
+        "blocks": [{ "kind": "paragraph", "runs": [{ "text": "Excel, SQL, Python (pandas), Looker" }] }]
+      },
+      {
+        "heading": "EDUCATION",
+        "blocks": [{ "kind": "paragraph", "runs": [{ "text": "BA Economics, Example State University, 2018" }] }]
+      },
+      {
+        "heading": "CERTIFICATIONS",
+        "blocks": [{ "kind": "paragraph", "runs": [{ "text": "Example Data Analytics Certificate, 2019" }] }]
+      }
+    ]
+  },
+  "aboutMe": "Built dbt models for the Greenfield Retail warehouse.\nWorking hours: CET.",
+  "skillInstruction": "Keep the profile to two sentences. Never use the words \"passionate\" or \"results-driven\".",
+  "job": {
+    "title": "Senior Data Analyst",
+    "company": "Fernway",
+    "requirements": [
+      { "text": "SQL", "importance": "required", "category": "skill" },
+      { "text": "dbt", "importance": "required", "category": "skill" },
+      { "text": "Tableau", "importance": "required", "category": "skill" },
+      { "text": "Python", "importance": "preferred", "category": "skill" },
+      { "text": "A/B testing", "importance": "preferred", "category": "experience" }
+    ]
+  },
+  "expect": {
+    "surfaced": ["SQL", "dbt"],
+    "unsupported": ["Tableau", "A/B testing"],
+    "firstBullets": [
+      { "entry": "Greenfield Retail", "term": "SQL" },
+      { "entry": "Copperleaf Bank", "term": "SQL" }
+    ],
+    "banned": ["passionate", "results-driven"]
+  }
+}

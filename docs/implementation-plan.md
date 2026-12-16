@@ -59,7 +59,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache. Done: `cv-builder.tailor` 0.1.0 (`tailorCv`) with About me as facts and one repair when the patch rejects an operation; to do: run it from the Side Panel with its effort, and the eval.
 - [ ] Fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
 - [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction.
-- [ ] Evals on synthetic CVs and postings.
+- [ ] Evals on synthetic CVs and postings. Done: `tailoring.eval.ts` on three scenarios (fixed facts, unsupported skills, skills in the headline and first section, first bullets, banned words, length); to do: the first run and its results.
 - [ ] Property tests for the PDF roundtrip with fast-check (dependency to approve).
 - [ ] Known difference: the 4.5 pt indent of skill lines is not kept.
 
