@@ -1,3 +1,13 @@
 export { applyCvPatch, type CvOperation } from './cv-patch';
 export { cvView, HEADLINE_ID, isFixedSection, parseBlockText, type CvView, type ViewRef } from './cv-view';
 export { type BaseCvCandidate, type BaseCvPick, type BaseCvScore, type JobRequirement, pickBaseCv } from './pick-base-cv';
+export {
+  buildTailorRequest,
+  parseTailor,
+  TAILOR_PROMPT,
+  TAILOR_PROMPT_VERSION,
+  type TailoredCv,
+  type TailorInput,
+  type TailorJob,
+  tailorCv,
+} from './tailor';
