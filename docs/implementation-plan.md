@@ -55,7 +55,7 @@ A short record of finished work; details are in the commits and ADRs.
 
 ## CV — Tailored CV (ADR 0003)
 
-- [ ] Pick the base CV among the skill's files by skill overlap; ask the model only without a clear winner; the user can change it.
+- [ ] Pick the base CV among the skill's files by skill overlap; ask the model only without a clear winner; the user can change it. Done: `pickBaseCv` scores skill and experience requirements by the share of their terms each CV holds (required 2, preferred 1) and returns a clear winner or the close CVs; to do: `cv-builder.select` for a tie and the choice in the Side Panel.
 - [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache.
 - [ ] Fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
 - [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction.
