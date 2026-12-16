@@ -13,8 +13,8 @@ export { joinContinued } from './llm';
 export {
   criterionImportanceSchema,
   criterionRuleSchema,
+  criterionSchema,
   EMPTY_USER_CONTEXT,
-  MAX_RUN_INSTRUCTION_LENGTH,
   ruleConditionSchema,
   userContextSchema,
 } from './user-context';
@@ -40,11 +40,22 @@ export {
   documentLibrarySchema,
   EMPTY_DOCUMENT_LIBRARY,
   libraryDocumentSchema,
+  libraryFileSchema,
   libraryLetterSchema,
-  MAX_GENERAL_INSTRUCTION_LENGTH,
-  MAX_TRACK_INSTRUCTIONS_LENGTH,
-  trackSchema,
+  MAX_LIBRARY_FILES,
 } from './document-library';
-export type { DocumentLibrary, LibraryDocument, LibraryLetter, Track } from './document-library';
+export type { DocumentLibrary, LibraryDocument, LibraryFile, LibraryLetter } from './document-library';
 export { letterDocumentSchema, letterStyleSchema } from './letter-document';
 export type { LetterDocument, LetterStyle } from './letter-document';
+export { EMPTY_FORM_CARD, formCardSchema } from './form-card';
+export type { FormCard } from './form-card';
+export {
+  CAPABILITIES,
+  capabilitySchema,
+  EMPTY_SKILLS,
+  MAX_SKILL_INSTRUCTION_LENGTH,
+  MAX_SKILLS,
+  skillSchema,
+  skillsSchema,
+} from './skill';
+export type { Capability, Skill, Skills } from './skill';

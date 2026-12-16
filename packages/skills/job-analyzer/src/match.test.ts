@@ -80,8 +80,8 @@ describe('buildMatchRequest', () => {
     expect(user.indexOf(JSON.stringify(request.responseSchema))).toBeLessThan(user.indexOf('<match_input>'));
   });
 
-  it('adds the run instruction', () => {
-    const request = buildMatchRequest(extraction, facts, 'qwen3:8b', { runInstruction: 'Skip soft skills.' });
+  it('adds the skill instruction', () => {
+    const request = buildMatchRequest(extraction, facts, 'qwen3:8b', { skillInstruction: 'Skip soft skills.' });
 
     expect(joinContinued(request.messages)[1]?.content).toContain('Skip soft skills.');
   });
@@ -95,20 +95,20 @@ describe('buildMatchRequest', () => {
 });
 
 describe('matchKey', () => {
-  const key = matchKey(extraction, facts, 'qwen3:8b', { runInstruction: 'Skip soft skills.' });
+  const key = matchKey(extraction, facts, 'qwen3:8b', { skillInstruction: 'Skip soft skills.' });
 
-  it('ignores spacing around the run instruction', () => {
-    expect(matchKey(extraction, facts, 'qwen3:8b', { runInstruction: ' Skip soft skills.\n' })).toBe(key);
+  it('ignores spacing around the skill instruction', () => {
+    expect(matchKey(extraction, facts, 'qwen3:8b', { skillInstruction: ' Skip soft skills.\n' })).toBe(key);
   });
 
   it.each([
     [
       'requirements',
-      () => matchKey({ ...extraction, requirements: [] }, facts, 'qwen3:8b', { runInstruction: 'Skip soft skills.' }),
+      () => matchKey({ ...extraction, requirements: [] }, facts, 'qwen3:8b', { skillInstruction: 'Skip soft skills.' }),
     ],
-    ['facts', () => matchKey(extraction, facts.slice(1), 'qwen3:8b', { runInstruction: 'Skip soft skills.' })],
-    ['model', () => matchKey(extraction, facts, 'qwen3:4b', { runInstruction: 'Skip soft skills.' })],
-    ['run instruction', () => matchKey(extraction, facts, 'qwen3:8b')],
+    ['facts', () => matchKey(extraction, facts.slice(1), 'qwen3:8b', { skillInstruction: 'Skip soft skills.' })],
+    ['model', () => matchKey(extraction, facts, 'qwen3:4b', { skillInstruction: 'Skip soft skills.' })],
+    ['skill instruction', () => matchKey(extraction, facts, 'qwen3:8b')],
   ])('changes with the %s', (_case, other) => {
     expect(other()).not.toBe(key);
   });

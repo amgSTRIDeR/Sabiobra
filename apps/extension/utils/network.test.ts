@@ -24,10 +24,9 @@ const capture: PageCapture = {
 };
 
 const context: UserContext = {
-  version: 1,
+  version: 2,
   aboutMe: 'Location: Montevideo, Uruguay.\nProgramming: TypeScript, 4 years.',
   criteria: [{ text: 'Remote work from Uruguay', importance: 'dealbreaker' }],
-  defaultRunInstruction: '',
 };
 
 const ANSWERS = {
@@ -106,7 +105,7 @@ async function hostsOfRun(model: ModelChoice): Promise<string[]> {
   await checkFit(
     (choice) => generateFor(choice, providers),
     stages(),
-    { capture, models: stepModels(model), context, runInstruction: '' },
+    { capture, models: stepModels(model), context, skillInstruction: '' },
     new AbortController().signal,
     () => {},
   );

@@ -1,0 +1,19 @@
+{
+  "description": "A plain remote job whose location names the company's headquarters, not a hiring limit.",
+  "aboutMe": "Location: Montevideo, Uruguay.\nCitizenship: Uruguayan; I may work in Uruguay.\nRemote only; not willing to relocate.\nExperience: 4 years of TypeScript and React.",
+  "extraction": {
+    "title": { "text": "Data Engineer", "sourceBlockIds": ["b1"] },
+    "company": { "text": "Halvard", "sourceBlockIds": ["b2"] },
+    "workMode": { "modes": ["remote"], "sourceBlockIds": ["b2"] },
+    "location": { "text": "Remote · Headquarters: San Francisco, CA", "sourceBlockIds": ["b2"] },
+    "employmentType": null,
+    "schedule": null,
+    "salary": null,
+    "eligibility": [],
+    "requirements": []
+  },
+  "eligibility": [{ "expected": "unknown", "why": "Headquarters is not a hiring condition and remote work is not limited" }],
+  "criteria": [
+    { "text": "I can work remotely from Uruguay", "importance": "dealbreaker", "expected": "unclear", "why": "The headquarters does not limit where remote work is allowed from" }
+  ]
+}

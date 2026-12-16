@@ -64,16 +64,15 @@ export const MATCH_PROMPT: PromptDefinition = {
   id: 'job-analyzer.match',
   version: MATCH_PROMPT_VERSION,
   lockedRules: LOCKED_RULES,
-  defaultInstructions: INSTRUCTIONS,
+  capabilityInstruction: INSTRUCTIONS,
   contractReminder: CONTRACT_REMINDER,
-  maxInstructionsLength: 4_000,
 };
 
 const GENERATION = { temperature: 0, maxOutputTokens: 2048, contextLimit: 8192 } as const;
 
 export interface FitOptions {
-  /** The user's instruction for this run, from the Side Panel. */
-  runInstruction?: string;
+  /** The instruction of the skill that runs; extraction never gets it, so one extraction serves every skill. */
+  skillInstruction?: string;
 }
 
 /** Fingerprint of the matching inputs, for reusing a result in memory. */
@@ -82,7 +81,7 @@ export function matchKey(extraction: JobExtraction, facts: CandidateFact[], mode
     MATCH_PROMPT.id,
     MATCH_PROMPT_VERSION,
     model,
-    options.runInstruction?.trim() ?? '',
+    options.skillInstruction?.trim() ?? '',
     requirementRefs(extraction),
     facts,
   ]);
@@ -97,7 +96,7 @@ export function buildMatchRequest(
   return {
     model,
     messages: assemblePrompt(MATCH_PROMPT, {
-      runInstruction: options.runInstruction,
+      skillInstruction: options.skillInstruction,
       // About me first: it is the same for every job, so it stays in the provider's prompt cache.
       data: { tag: 'match_input', value: { candidateFacts: facts, requirements: requirementRefs(extraction) } },
       cacheAfter: ['candidateFacts'],

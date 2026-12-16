@@ -1,0 +1,16 @@
+{
+  "description": "A country label and the company's headquarters without any words that limit hiring: no eligibility condition.",
+  "title": "Support Engineer",
+  "requirements": [
+    { "text": "2+ years in technical support for a SaaS product", "importance": "required", "evidence": "2+ years in technical support for a SaaS product" },
+    { "text": "Working knowledge of SQL", "importance": "required", "evidence": "Working knowledge of SQL" },
+    { "text": "Fluent written English", "importance": "required", "evidence": "Fluent written English" },
+    { "text": "Experience with Zendesk", "importance": "preferred", "evidence": "Experience with Zendesk" }
+  ],
+  "eligibility": [],
+  "notRequirements": [
+    "Answer technical questions from clinic staff by email and chat.",
+    "Reproduce bugs and hand them to the engineering team."
+  ],
+  "mustNotCapture": []
+}

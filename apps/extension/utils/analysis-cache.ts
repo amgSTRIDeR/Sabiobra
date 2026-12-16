@@ -9,13 +9,15 @@ export type PanelResult =
 export interface AnalysisMeta {
   tabId: number;
   kind: PanelResult['kind'];
+  /** The skill that started the task, shown while it runs. */
+  skillName: string;
   scope: 'page' | 'selection';
   blockCount: number;
   /** `performance.now()` of this panel when the task started. */
   startedAt: number;
 }
 
-/** Results of each stage in this panel session, shared by "Analyze job" and "Check fit". */
+/** Results of each stage in this panel session, shared by every skill. */
 export const fitStages: FitStages = {
   extraction: new ResultCache<JobExtraction>(20),
   eligibility: new ResultCache<EligibilityCheck[]>(20),

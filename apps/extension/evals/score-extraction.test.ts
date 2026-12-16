@@ -79,7 +79,18 @@ describe('scoreExtraction', () => {
   });
 
   it('counts expected eligibility conditions found with the right kind', () => {
-    expect(score.eligibility).toEqual({ expected: 2, found: 1 });
+    expect(score.eligibility).toEqual({ expected: 2, found: 1, unexpected: 1 });
+  });
+
+  // "Brazil (Remote)" taken for a hiring condition: a condition the posting does not state.
+  it('counts extracted conditions that match no expected one, such as a location label', () => {
+    const label = { kind: 'hiring_location' as const, text: 'Brazil (Remote)', sourceBlockIds: ['b1'] };
+
+    expect(scoreExtraction(capture, { ...extraction, eligibility: [label] }, expected).eligibility).toEqual({
+      expected: 2,
+      found: 0,
+      unexpected: 1,
+    });
   });
 });
 

@@ -32,19 +32,24 @@ A short record of finished work; details are in the commits and ADRs.
 
 - [ ] Language detection: non-English postings stop with `UNSUPPORTED_LANGUAGE`.
 - [ ] `job-analyzer.criteria` 0.3.2 from the first fit eval (ADR 0002): quote the job's own words; answer a criterion whose case does not arise from the item that shows it; keep "no such condition, so met" to conditions on who can be hired; read a stated refusal ("We do not sponsor visas") as not met.
-- [ ] `job-analyzer.match`: a listed skill or stated experience is `matched`, not `partial`; "equivalent experience" counts for a degree requirement. Matching on `claude-haiku-5-5` varies between runs; run it again before changing the prompt.
+- [ ] `job-analyzer.match`: a listed skill or stated experience is `matched`, not `partial` (RxJS in `frontend-in-candidate-city` and "SaaS product experience" in `software-engineer-in-canada` were `partial` in most runs of 2026-12-16); "equivalent experience" counts for a degree requirement. Matching on `claude-haiku-5-5` varies between runs; run it again before changing the prompt.
 - [ ] Accept a quote found in the job even when the model also cites an unknown source.
-- [ ] Eligibility: run the fit eval on prompt 0.1.1 (`frontend-in-candidate-city`, `unknown` for "Remote (EU time zones)"); add an eligibility-only eval set (LATAM, "US persons", on-site offices, country-of-residence work authorization); decide whether a `relocation` rule needs the model for "relocation assistance available".
+- [x] Location labels (2026-12-16, extract 0.6.0, eligibility 0.2.0, criteria 0.4.4, `claude-haiku-5-5`): a label such as "Brazil (Remote)" is not a hiring condition, and code never fails the stated location. Location eval 5/5, extraction 9/9 with no unexpected conditions, fit criteria 17/17 and every verdict right in the last run; the remaining misses are `partial` matches (see `job-analyzer.match`).
+- [ ] Eligibility: extend the location set ("US persons", on-site offices, country-of-residence work authorization); decide whether a `relocation` rule needs the model for "relocation assistance available"; run each eval scenario three times and report the share of right answers instead of one run.
 - [ ] Long postings: a fixture that reproduces the cut-off extraction of 2026-12-04; log the step and reason of a `SchemaInvalidError` to the console.
 - [ ] Later: send the criteria requests in parallel; report usage of a cancelled or failed run.
 
 ## K — Profile, library, skills (ADR 0004)
 
-- [ ] `contracts`: form card schema; `Skill` (id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID); library file records. Rejection tests.
-- [ ] Library: one list of CV and letter files instead of tracks. Migration: each track becomes its files plus one skill with the track's instructions and the general instruction appended. Tests on fixtures of the old format.
-- [ ] Options → Profile: About me, criteria and the form card in one place; Options → Library; Options → Skills with templates, instruction editor, length limit and the approximate prompt size and cost per run.
-- [ ] Prompt assembly with the layers of `PROJECT.md` §7.3: capability instruction and general analysis instruction as app layers, the skill instruction as a user layer. Tests: layer order, locked rules always present, user text never after the contract reminder.
-- [ ] Side Panel: skill buttons, run instruction, results per capability; after an analysis, the skills that apply (code, no model call).
+- [x] `contracts`: form card schema; `Skill` (id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID); library file records. Rejection tests.
+- [x] Library: one list of CV and letter files instead of tracks, Options → Library with upload, preview and delete. No migration (ADR 0004): a library of the old version starts empty with a notice, and the first save replaces it.
+- [x] Form card: its own storage key, never part of a prompt; editor in Options → Profile with field checks.
+- [x] Settings move to Options: the Claude API key and model, About me and criteria; the side panel keeps a setup status and follows changes in storage. The run instruction and the saved default instruction are removed: only skills carry instructions (`user.context` version 2, version 1 migrated).
+- [x] Site access (ADR 0005): "Always allow on <host>" after the first click on the icon, the Alt+Shift+J shortcut, Options → Sites with Remove; clearer messages about what was read and how to use a selection.
+- [x] Options → Skills with templates, instruction editor, length limit and the approximate prompt size and cost per run; checks before a run (missing CV, letter or deleted file).
+- [x] Prompt assembly with the layers of `PROJECT.md` §7.3: locked rules and the capability instruction as app layers, the skill instruction (up to 8,000 characters) as a user layer; app layers can no longer be replaced. Tests: layer order, locked rules always present, user text never after the contract reminder. For `analyze` the general analysis instruction is the capability instruction of `job-analyzer`.
+- [x] Side Panel: a button per skill; a skill with `analyze` checks fit under its instruction (or reads the requirements without About me and criteria) and says which of its parts come later. Default skills from the templates are saved on install.
+- [ ] Side Panel: results per capability once `cv`, `cover-letter` and `text` run; "stop when not a fit"; after an analysis, the skills that apply (code, no model call).
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.
 - [ ] Full export and deletion of the profile, library, skills and settings (never the key).
 

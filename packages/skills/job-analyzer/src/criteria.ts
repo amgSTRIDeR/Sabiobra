@@ -6,7 +6,7 @@ import type { CriterionResult } from './fit';
 import { requirementRefs, type CandidateFact, type FitOptions } from './match';
 import { parseJson } from './parse-json';
 
-export const CRITERIA_PROMPT_VERSION = '0.3.1';
+export const CRITERIA_PROMPT_VERSION = '0.4.4';
 
 type Criteria = UserContext['criteria'];
 
@@ -75,11 +75,12 @@ For "met" and "not_met", quote is the exact words of one cited job item that dec
 const INSTRUCTIONS = `- status "met": the job clearly satisfies the criterion. Cite the job items that show it in sources and quote the deciding words.
 - status "not_met": the job clearly conflicts with the criterion. Cite the job items that show it in sources and quote the deciding words.
 - status "unclear": the job does not mention what the criterion is about, or what it states is ambiguous. Use empty sources and an empty quote.
-- A criterion that rules a condition out, such as "no citizenship requirement" or "no security clearance", is "met" when no eligibility condition or requirement states that condition: cite only "eligibility" with an empty quote. It is "not_met" when one states it: cite and quote it.
-- Different conditions are not the same: a background check is not a security clearance, an office location is not a citizenship requirement.
+- A criterion that rules out a legal or geographic condition on who can be hired, such as "no citizenship requirement" or "no security clearance", is "met" when no eligibility condition or requirement states that condition: cite only "eligibility" with an empty quote. It is "not_met" when one states it: cite and quote it. Anything else the job does not mention, such as on-call duty or overtime, is "unclear": the eligibility list does not cover it.
+- Different conditions are not the same: a background check is not a security clearance, an office location is not a citizenship requirement, and a condition to already live somewhere is not a requirement to move there.
 - A criterion that applies only in some cases, such as "on-site jobs must be in Uruguay", is "met" when its case does not arise.
 - Use the candidate facts to judge criteria about the job seeker, such as their location or languages.
-- A job that hires only in certain places does not allow work from elsewhere, remote or not.
+- A job whose eligibility conditions limit hiring to certain places does not allow work from elsewhere, remote or not. That is about where one may work from: a criterion about the work arrangement alone, such as working remotely or having no office days, is judged by workMode: cite "workMode" and quote its value exactly as given, such as remote or hybrid, onsite.
+- The stated location alone, such as "Brazil (Remote)" or "United States (Remote)", says where the job is listed, not where remote work is allowed from: a criterion about working from another place is "unclear" unless an eligibility condition or the location itself limits it with words such as "only". The company's headquarters is never such a limit.
 - quote: at most 20 words.
 - reason: at most 12 words on what decides the status, such as "Contract type not stated". Write it in English unless the user's instruction asks for another language.`;
 
@@ -91,9 +92,8 @@ export const CRITERIA_PROMPT: PromptDefinition = {
   id: 'job-analyzer.criteria',
   version: CRITERIA_PROMPT_VERSION,
   lockedRules: LOCKED_RULES,
-  defaultInstructions: INSTRUCTIONS,
+  capabilityInstruction: INSTRUCTIONS,
   contractReminder: CONTRACT_REMINDER,
-  maxInstructionsLength: 4_000,
 };
 
 const GENERATION = { temperature: 0, maxOutputTokens: 512, contextLimit: 8192 } as const;
@@ -110,7 +110,7 @@ export function criteriaKey(
     CRITERIA_PROMPT.id,
     CRITERIA_PROMPT_VERSION,
     model,
-    options.runInstruction?.trim() ?? '',
+    options.skillInstruction?.trim() ?? '',
     jobRefs(extraction),
     criteria,
     facts,
@@ -128,7 +128,7 @@ export function buildCriterionRequest(
   return {
     model,
     messages: assemblePrompt(CRITERIA_PROMPT, {
-      runInstruction: options.runInstruction,
+      skillInstruction: options.skillInstruction,
       data: {
         tag: 'criteria_input',
         value: {

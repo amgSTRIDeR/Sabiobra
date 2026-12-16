@@ -15,6 +15,10 @@ import linkedinExpected from '../../../tests/fixtures/job-postings/linkedin-styl
 import linkedinHtml from '../../../tests/fixtures/job-postings/linkedin-style.html?raw';
 import noiseExpected from '../../../tests/fixtures/job-postings/job-board-noise.expected.json?raw';
 import noiseHtml from '../../../tests/fixtures/job-postings/job-board-noise.html?raw';
+import qaOnlyExpected from '../../../tests/fixtures/job-postings/qa-engineer-brazil-only.expected.json?raw';
+import qaOnlyHtml from '../../../tests/fixtures/job-postings/qa-engineer-brazil-only.html?raw';
+import supportLabelExpected from '../../../tests/fixtures/job-postings/support-engineer-brazil-label.expected.json?raw';
+import supportLabelHtml from '../../../tests/fixtures/job-postings/support-engineer-brazil-label.html?raw';
 import { capturePage, DEFAULT_CAPTURE_LIMITS } from './page-capture';
 
 // Labels for synthetic postings; `evidence` is the exact text that states the item on the page.
@@ -62,6 +66,8 @@ const FIXTURES = [
   { name: 'linkedin-style', html: linkedinHtml, expected: linkedinExpected },
   { name: 'job-board-noise', html: noiseHtml, expected: noiseExpected },
   { name: 'frontend-engineer-montevideo', html: montevideoHtml, expected: montevideoExpected },
+  { name: 'support-engineer-brazil-label', html: supportLabelHtml, expected: supportLabelExpected },
+  { name: 'qa-engineer-brazil-only', html: qaOnlyHtml, expected: qaOnlyExpected },
 ];
 
 /** Replaces the test window's document with the fixture, keeping the window for getComputedStyle. */

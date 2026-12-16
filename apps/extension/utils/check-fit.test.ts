@@ -37,13 +37,12 @@ const extraction: JobExtraction = {
 };
 
 const context: UserContext = {
-  version: 1,
+  version: 2,
   aboutMe: 'Location: Montevideo, Uruguay.\nProgramming: TypeScript, 4 years.',
   criteria: [
     { text: 'Remote work from Uruguay', importance: 'dealbreaker' },
     { text: 'No security clearance', importance: 'dealbreaker' },
   ],
-  defaultRunInstruction: '',
 };
 
 const met = { status: 'met', sources: ['eligibility'], quote: '', reason: 'Not stated.' };
@@ -87,7 +86,7 @@ function stages(): FitStages {
 
 const haiku: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5' };
 const models = { 'job-analyzer.extract': haiku, 'job-analyzer.match': haiku, 'job-analyzer.criteria': haiku };
-const input = { capture, models, context, runInstruction: 'Answer in Russian.' };
+const input = { capture, models, context, skillInstruction: 'Answer in Russian.' };
 
 describe('checkFit', () => {
   it('runs extraction, the eligibility check, the criteria check and matching, reporting each step', async () => {
@@ -249,7 +248,7 @@ describe('checkFit', () => {
     ]);
   });
 
-  it('sends the run instruction to every step but extraction', async () => {
+  it('sends the skill instruction to every step but extraction', async () => {
     const generate = fakeModel();
 
     await checkFit(
@@ -361,12 +360,8 @@ describe('fitKey', () => {
     ],
     ['About me', () => fitKey({ ...input, context: { ...context, aboutMe: 'Other' } })],
     ['criteria', () => fitKey({ ...input, context: { ...context, criteria: [] } })],
-    ['run instruction', () => fitKey({ ...input, runInstruction: '' })],
+    ['skill instruction', () => fitKey({ ...input, skillInstruction: '' })],
   ])('changes with the %s', (_case, other) => {
     expect(other()).not.toBe(key);
-  });
-
-  it('ignores the saved default instruction, which reaches the run only through the run instruction', () => {
-    expect(fitKey({ ...input, context: { ...context, defaultRunInstruction: 'Other' } })).toBe(key);
   });
 });

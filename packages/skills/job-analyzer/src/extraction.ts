@@ -3,7 +3,7 @@ import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import { parseJson } from './parse-json';
 
-export const EXTRACT_PROMPT_VERSION = '0.5.1';
+export const EXTRACT_PROMPT_VERSION = '0.6.0';
 
 // Block ID format and blank text are checked in code, not in the schema sent to the provider:
 // regex patterns are poorly supported by constrained decoding.
@@ -70,7 +70,8 @@ const INSTRUCTIONS = `- title: the job title of the posting, usually its main he
 - employmentType: the contract type, such as full-time, part-time, contractor or B2B. Use null if the posting does not say.
 - schedule: working hours, time zone overlap and travel. Use null if the posting does not say.
 - salary: the pay range with its currency and period, exactly as stated. Use null if the posting does not state pay.
-- eligibility: each legal or geographic condition on who can be hired: countries the company hires in (hiring_location), mandatory relocation (relocation), the right to work in a country (work_authorization), whether visas are sponsored (visa_sponsorship), citizenship (citizenship), permanent residency or residence (residency), security clearance or eligibility for it (security_clearance), export control rules such as ITAR (export_control). Use other for any further legal condition. Use an empty list if the posting states none.
+- eligibility: each legal or geographic condition on who can be hired: countries or places the company limits hiring to (hiring_location), mandatory relocation (relocation), the right to work in a country (work_authorization), whether visas are sponsored (visa_sponsorship), citizenship (citizenship), permanent residency or residence (residency), security clearance or eligibility for it (security_clearance), export control rules such as ITAR (export_control). Use other for any further legal condition. Use an empty list if the posting states none.
+- hiring_location only with words that limit who may be hired, such as "only", "must be based in", "open to candidates residing in" or "we hire in": "Remote (US only)" is one. A place named without such words, such as "Brazil (Remote)" or "United States (Remote)", the company's headquarters and an office address are not conditions; keep them in location.
 - requirements: every qualification a candidate must or should have: skills, tools, years of experience, languages, degrees, certificates. Include every item under a nice-to-have, preferred, bonus or plus heading, as "preferred".
 - Requirements describe the candidate, not the job. Leave out the duties of the role (what the person will do), how the team works (processes, meetings, deployment practices), company values, personality traits and attitudes (such as "curious", "outcome-focused" or "a team player"), benefits and anything the posting says a candidate does not need, such as "no degree required". Do not repeat eligibility conditions as requirements.
 - One requirement per item: split a sentence that combines several requirements. When a sentence has a required part and a preferred part, such as "TypeScript; Python is a plus", make separate requirements, each with its own importance.
@@ -87,9 +88,8 @@ export const EXTRACT_PROMPT: PromptDefinition = {
   id: 'job-analyzer.extract',
   version: EXTRACT_PROMPT_VERSION,
   lockedRules: LOCKED_RULES,
-  defaultInstructions: INSTRUCTIONS,
+  capabilityInstruction: INSTRUCTIONS,
   contractReminder: CONTRACT_REMINDER,
-  maxInstructionsLength: 4_000,
 };
 
 // Long postings with many requirements need about 3k output tokens; see docs/adr/0001-s0-baseline.md.

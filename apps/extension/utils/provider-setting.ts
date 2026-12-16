@@ -2,7 +2,7 @@ import { providerSettingsSchema, type ProviderSettings } from '@sabiobra/contrac
 import type { SettingsStorage } from './model-setting';
 
 // Keys live only in chrome.storage.local of the extension; never logged or exported (ADR 0002).
-const PROVIDERS_KEY = 'settings.providers';
+export const PROVIDERS_KEY = 'settings.providers';
 
 export async function loadProviderSettings(storage: SettingsStorage): Promise<ProviderSettings> {
   const stored = await storage.get(PROVIDERS_KEY);

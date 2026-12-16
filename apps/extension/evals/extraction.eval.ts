@@ -55,7 +55,7 @@ afterAll(() => {
       importance: `${row.requirements.importanceCorrect}/${row.requirements.found}`,
       'not requirements': row.notRequirementsExtracted,
       unexpected: row.unexpectedRequirements,
-      eligibility: `${row.eligibility.found}/${row.eligibility.expected}`,
+      eligibility: `${row.eligibility.found}/${row.eligibility.expected}${row.eligibility.unexpected > 0 ? ` +${row.eligibility.unexpected} unexpected` : ''}`,
       'tokens in': row.inputTokens ?? '?',
       'tokens out': row.outputTokens ?? '?',
       'cached in': row.cachedTokens ?? '—',

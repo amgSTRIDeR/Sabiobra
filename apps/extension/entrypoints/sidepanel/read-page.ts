@@ -13,7 +13,7 @@ export interface ActivePage {
   capture: PageCapture;
 }
 
-/** Captures the active tab, or its selection. Access comes from activeTab, granted by clicking the extension action. */
+/** Captures the active tab, or its selection. Access comes from activeTab (the icon or its shortcut) or a site the user allowed (ADR 0005). */
 export async function readActivePage(scope: ReadScope = 'page'): Promise<ActivePage> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) throw new PageReadError('No active tab to read.');
@@ -30,7 +30,7 @@ export async function readActivePage(scope: ReadScope = 'page'): Promise<ActiveP
     // Chrome's message may contain the page URL, so the UI shows a fixed text (PROJECT.md §13);
     // the original error is kept as the cause for the local DevTools console.
     throw new PageReadError(
-      'Cannot read this page. Click the Sabiobra toolbar icon while on the page, then try again. Chrome internal pages cannot be read.',
+      'Cannot read this page. Click the Sabiobra toolbar icon or press its shortcut while on the page, then try again. Chrome pages and the Web Store cannot be read.',
       { cause },
     );
   }

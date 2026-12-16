@@ -1,0 +1,19 @@
+{
+  "description": "A United States label on a remote job: often US-only in practice, but the posting does not say so.",
+  "aboutMe": "Location: Montevideo, Uruguay.\nCitizenship: Uruguayan; I may work in Uruguay.\nRemote only; not willing to relocate.\nExperience: 4 years of TypeScript and React.",
+  "extraction": {
+    "title": { "text": "Frontend Engineer", "sourceBlockIds": ["b1"] },
+    "company": { "text": "Northpine", "sourceBlockIds": ["b2"] },
+    "workMode": { "modes": ["remote"], "sourceBlockIds": ["b2"] },
+    "location": { "text": "United States (Remote)", "sourceBlockIds": ["b2"] },
+    "employmentType": null,
+    "schedule": null,
+    "salary": null,
+    "eligibility": [],
+    "requirements": []
+  },
+  "eligibility": [{ "expected": "unknown", "why": "A label names where the job is listed, not who may be hired" }],
+  "criteria": [
+    { "text": "I can work remotely from Uruguay", "importance": "dealbreaker", "expected": "unclear", "why": "The label alone does not limit where remote work is allowed from" }
+  ]
+}

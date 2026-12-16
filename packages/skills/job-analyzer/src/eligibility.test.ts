@@ -76,8 +76,8 @@ describe('buildEligibilityRequest', () => {
     expect(request.messages.filter((message) => message.cacheBreakpoint)).toHaveLength(2);
   });
 
-  it('adds the run instruction', () => {
-    const request = buildEligibilityRequest(extraction, facts, 'qwen3:8b', { runInstruction: 'LATAM includes Uruguay.' });
+  it('adds the skill instruction', () => {
+    const request = buildEligibilityRequest(extraction, facts, 'qwen3:8b', { skillInstruction: 'LATAM includes Uruguay.' });
 
     expect(joinContinued(request.messages)[1]?.content).toContain('LATAM includes Uruguay.');
   });
@@ -91,13 +91,13 @@ describe('buildEligibilityRequest', () => {
 });
 
 describe('eligibilityKey', () => {
-  const key = eligibilityKey(extraction, facts, 'qwen3:8b', { runInstruction: 'x' });
+  const key = eligibilityKey(extraction, facts, 'qwen3:8b', { skillInstruction: 'x' });
 
   it.each([
-    ['conditions', () => eligibilityKey({ ...extraction, eligibility: [] }, facts, 'qwen3:8b', { runInstruction: 'x' })],
-    ['facts', () => eligibilityKey(extraction, facts.slice(1), 'qwen3:8b', { runInstruction: 'x' })],
-    ['model', () => eligibilityKey(extraction, facts, 'qwen3:4b', { runInstruction: 'x' })],
-    ['run instruction', () => eligibilityKey(extraction, facts, 'qwen3:8b')],
+    ['conditions', () => eligibilityKey({ ...extraction, eligibility: [] }, facts, 'qwen3:8b', { skillInstruction: 'x' })],
+    ['facts', () => eligibilityKey(extraction, facts.slice(1), 'qwen3:8b', { skillInstruction: 'x' })],
+    ['model', () => eligibilityKey(extraction, facts, 'qwen3:4b', { skillInstruction: 'x' })],
+    ['skill instruction', () => eligibilityKey(extraction, facts, 'qwen3:8b')],
   ])('changes with the %s', (_case, other) => {
     expect(other()).not.toBe(key);
   });
@@ -118,6 +118,29 @@ describe('parseEligibility', () => {
     const uncited = { checks: [{ id: 'e1', status: 'fails', factIds: [] }, answer.checks[1]] };
 
     expect(parseEligibility(result(uncited), extraction, facts)[0]).toEqual({ id: 'e1', status: 'unknown', factIds: [] });
+  });
+
+  // "Brazil (Remote)" says where the job is listed, not who may be hired: only an explicit condition rules one out.
+  it('never fails the job seeker on the stated location alone, only on an eligibility condition', () => {
+    const job = { ...extraction, eligibility: extraction.eligibility.slice(1) };
+    const checks = {
+      checks: [
+        { id: 'e1', status: 'fails', factIds: ['f2'] },
+        { id: 'location', status: 'fails', factIds: ['f1'] },
+      ],
+    };
+
+    expect(parseEligibility(result(checks), job, facts)).toEqual([
+      { id: 'e1', status: 'fails', factIds: ['f2'] },
+      { id: 'location', status: 'unknown', factIds: [] },
+    ]);
+  });
+
+  it('keeps a stated location that the job seeker meets', () => {
+    const job = { ...extraction, eligibility: [] };
+    const checks = { checks: [{ id: 'location', status: 'meets', factIds: ['f1'] }] };
+
+    expect(parseEligibility(result(checks), job, facts)).toEqual([{ id: 'location', status: 'meets', factIds: ['f1'] }]);
   });
 
   it('drops facts cited for an unknown status', () => {

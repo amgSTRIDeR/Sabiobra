@@ -15,10 +15,9 @@ function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage &
 }
 
 const context: UserContext = {
-  version: 1,
+  version: 2,
   aboutMe: 'Live in Uruguay',
   criteria: [{ text: 'Remote work from Uruguay is allowed', importance: 'dealbreaker' }],
-  defaultRunInstruction: 'Point out security clearance requirements.',
 };
 
 describe('user context storage', () => {
@@ -32,6 +31,22 @@ describe('user context storage', () => {
 
   it('starts empty when nothing was saved', async () => {
     await expect(loadUserContext(memoryStorage())).resolves.toEqual({ status: 'loaded', context: EMPTY_USER_CONTEXT });
+  });
+
+  it('migrates version 1, dropping the default run instruction that skills replace', async () => {
+    const storage = memoryStorage({
+      'user.context': { version: 1, aboutMe: context.aboutMe, criteria: context.criteria, defaultRunInstruction: 'Be brief.' },
+    });
+
+    await expect(loadUserContext(storage)).resolves.toEqual({ status: 'loaded', context });
+  });
+
+  it('reports a broken version 1 as unreadable', async () => {
+    const stored = { version: 1, aboutMe: 'x'.repeat(4001), criteria: [], defaultRunInstruction: '' };
+    const storage = memoryStorage({ 'user.context': stored });
+
+    await expect(loadUserContext(storage)).resolves.toEqual({ status: 'unreadable' });
+    expect(storage.data['user.context']).toEqual(stored);
   });
 
   it("reports unreadable saved data and leaves it untouched, so the user's text is never lost silently", async () => {

@@ -31,7 +31,8 @@ export interface ExtractionScore {
   extractedNotRequirements: string[];
   /** Extracted requirements that match no expected one, such as over-split or invented items. */
   unexpectedRequirements: number;
-  eligibility: { expected: number; found: number };
+  /** `unexpected`: extracted conditions that match no expected one, such as a location label taken for a hiring condition. */
+  eligibility: { expected: number; found: number; unexpected: number };
   /** Labelled texts of the synthetic fixture, never page or model text of real postings. */
   missed: string[];
   wrongImportance: string[];
@@ -82,6 +83,9 @@ export function scoreExtraction(capture: PageCapture, extraction: JobExtraction,
   const eligibilityFound = expected.eligibility.filter((label) =>
     extraction.eligibility.some((item) => item.kind === label.kind && cites(item.sourceBlockIds, label.evidence)),
   ).length;
+  const unexpectedEligibility = extraction.eligibility.filter(
+    (item) => !expected.eligibility.some((label) => item.kind === label.kind && cites(item.sourceBlockIds, label.evidence)),
+  ).length;
 
   return {
     titleCorrect: extraction.title !== null && normalize(extraction.title.text) === normalize(expected.title),
@@ -89,7 +93,7 @@ export function scoreExtraction(capture: PageCapture, extraction: JobExtraction,
     notRequirementsExtracted,
     extractedNotRequirements: [...extractedNotRequirements],
     unexpectedRequirements,
-    eligibility: { expected: expected.eligibility.length, found: eligibilityFound },
+    eligibility: { expected: expected.eligibility.length, found: eligibilityFound, unexpected: unexpectedEligibility },
     missed,
     wrongImportance,
   };

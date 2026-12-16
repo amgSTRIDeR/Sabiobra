@@ -24,7 +24,7 @@ The user works with three things:
 
 ### 1.2. Status
 
-Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the Claude API provider with one model, reading the user's CV and letter PDFs and rendering them anew in the same design, the compact CV view and CV patches. Planned: skills and the library page, CV and letter generation, texts, the form card and Autofill. `docs/implementation-plan.md` tracks the stages.
+Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates (the analysis part runs), settings in Options, allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches. Planned: CV and letter generation, texts, Autofill. `docs/implementation-plan.md` tracks the stages.
 
 ## 2. Scope
 
@@ -206,7 +206,6 @@ A prompt is assembled by trusted code in a fixed order (ADR 0004):
 | Capability instruction: how to analyse, tailor a CV, write a letter or a text | app | no |
 | General analysis instruction | app | no |
 | Skill instruction | user, often from a template | yes, editable |
-| Run instruction, up to 2,000 characters, for one run | user | yes |
 | Output contract reminder, so user text cannot override the schema by position | app | no |
 | Data: About me, criteria, documents, the job, each delimited as untrusted | user and page | as the inputs |
 
@@ -268,7 +267,7 @@ A skill is a button with a name, one or more capabilities run in a fixed order (
 
 **Criteria verdict** is deterministic and separate from the score: any `dealbreaker` that is `not_met` gives "not a fit" with the reason and source; otherwise any `dealbreaker` that is `unclear` gives "check before applying"; otherwise "fits your criteria". `important` and `nice_to_have` results are listed but do not change the verdict. A citation that does not exist in the captured job makes the result `unclear`; the same item written as a path or in another case (`facts.workMode`, `work_mode`) counts as that item, and cited About me facts are left out, since only job items back a quote. A quote found in a job item the model did not cite still counts, and that item is added to the sources. Without criteria no verdict is shown.
 
-**Eligibility check.** One request compares the job's eligibility conditions with About me; when no condition names where the job hires, the stated location is checked too. It runs only with About me and something to check. Each condition is `meets`, `fails` or `unknown`, citing the About me facts that decide it; a `meets` or `fails` without a cited fact is `unknown`, and a missing, repeated or unknown condition or fact is `SCHEMA_INVALID`. The model writes no text: the summary shows the condition in the job's words and the cited facts. The rules: a condition naming places to live in is met by someone who lives in one of them, and unwillingness to relocate fails only a condition that requires moving; a condition on the job seeker's own country of residence is met by someone who may work where they live; a limit on what the employer offers, such as visa sponsorship, fails only when the facts show the job seeker needs it; a time zone range sets hours, not where one must live. The verdict combines both checks: a `fails` condition or a `not_met` dealbreaker gives "not a fit"; otherwise an `unknown` condition or an `unclear` dealbreaker gives "check before applying"; otherwise "fits". With About me and no criteria, the verdict comes from the conditions alone.
+**Eligibility check.** One request compares the job's eligibility conditions with About me; when no condition names where the job hires, the stated location is checked too. It runs only with About me and something to check. Each condition is `meets`, `fails` or `unknown`, citing the About me facts that decide it; a `meets` or `fails` without a cited fact is `unknown`, and a missing, repeated or unknown condition or fact is `SCHEMA_INVALID`. The model writes no text: the summary shows the condition in the job's words and the cited facts. The rules: a condition naming places to live in is met by someone who lives in one of them, and unwillingness to relocate fails only a condition that requires moving; a condition on the job seeker's own country of residence is met by someone who may work where they live; a limit on what the employer offers, such as visa sponsorship, fails only when the facts show the job seeker needs it; a time zone range sets hours, not where one must live; a location label such as "Brazil (Remote)", the company's headquarters or an office address is not a condition on who may be hired, so the stated location is met or unknown, never failed, and code turns a `fails` for it into `unknown` (only explicit words such as "only" or "must be based in" make a hiring condition). An unknown place of hiring is shown with advice to ask the recruiter. The verdict combines both checks: a `fails` condition or a `not_met` dealbreaker gives "not a fit"; otherwise an `unknown` condition or an `unclear` dealbreaker gives "check before applying"; otherwise "fits". With About me and no criteria, the verdict comes from the conditions alone.
 
 **Order and early exit.** Extraction, then the eligibility check, then the criteria check, then matching. A `fails` condition skips the criteria check (all `not_checked`) and matching. Dealbreakers are checked first; at the first one that is `not_met` the check stops and the remaining criteria are `not_checked` (shown in the details, left out of the summary), and matching is skipped, since the verdict is "not a fit" whatever they say. LLM evals check every criterion.
 
@@ -319,14 +318,15 @@ Sites are listed as supported only after a terms-of-use check; sites whose terms
 
 | Entity | Main fields | Where |
 | --- | --- | --- |
-| Profile | version, aboutMe, criteria, defaultRunInstruction; form card | `chrome.storage.local` |
+| Profile | version, aboutMe, criteria | `chrome.storage.local`, sent to analysis |
+| Form card | version, card (§9.1) | `chrome.storage.local`, its own key: never part of a prompt |
 | Library | files: name, kind (CV or letter), document structure, measured style | `chrome.storage.local`, Dexie later |
 | Skill | id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID | `chrome.storage.local` |
 | Settings | model, schema versions | `chrome.storage.local` |
 | Provider key | Claude API key — never exported | `chrome.storage.local` |
 | Job, drafts, task | saved jobs, CV and letter drafts, task state | Dexie / IndexedDB, when built |
 
-Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Run instructions are kept only with the task and its draft. Full export (everything but the key) and full deletion are available in Options.
+Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and full deletion are available in Options.
 
 Browser storage is protected by the browser profile boundary, not by application-level encryption. The product does not claim protection against malware or other processes of the same OS user.
 
@@ -334,9 +334,9 @@ Browser storage is protected by the browser profile boundary, not by application
 
 ### 12.1. Manifest
 
-Required: `activeTab`, `scripting`, `storage`, `sidePanel`. `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — the Claude API or a form frame; code never requests a wildcard. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access.
+Required: `activeTab`, `scripting`, `storage`, `sidePanel`. `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — the Claude API, a job site the user allows (ADR 0005) or a form frame; code never requests a wildcard. A command `_execute_action` (suggested Alt+Shift+J) does what a click on the icon does. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access.
 
-Content scripts are injected on demand after a gesture that grants `activeTab` (clicking the extension action). An open Side Panel does not grant access to a new tab; on origin change or lost access the UI asks the user to click the extension again. Restrictions on Chrome internal and protected pages are never bypassed.
+Content scripts are injected on demand, never declared. Access to a page comes from `activeTab` (a click on the icon or its shortcut) or from a site the user allowed for good from the side panel, which offers it once `activeTab` has shown the site (ADR 0005). Allowed sites are listed in Options → Sites and can be removed. An open Side Panel does not grant access to a new tab of another site; there the UI asks for the icon or the shortcut. Restrictions on Chrome internal and protected pages are never bypassed.
 
 ### 12.2. Threat model
 
@@ -361,7 +361,7 @@ On any ambiguity the action is refused and the user fills manually.
 
 ## 13. UX and errors
 
-**Side Panel:** model and key status, active tab and access, what will be analysed, skill buttons with a run instruction field, "suggest a skill", progress, cancel, results, cost, approvals. **Options:** profile, library, skills, granted origins, data export and deletion.
+**Side Panel:** only work with the open page: what is missing in settings with a link to them, access to the tab with "Always allow on this site", what was read (the whole page or the selection) and how to change it, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Options:** every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, allowed sites, data export and deletion. The side panel follows changes saved in Options at once.
 
 **First run:** enter the Claude API key → choose a model → write About me and criteria → upload a CV → pick a skill template.
 

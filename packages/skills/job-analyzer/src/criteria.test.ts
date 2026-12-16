@@ -65,7 +65,7 @@ describe('sourceBlockIdsOf', () => {
 });
 
 describe('buildCriterionRequest', () => {
-  const request = buildCriterionRequest(extraction, criteria[1]!, facts, 'qwen3:8b', { runInstruction: 'Answer in Russian.' });
+  const request = buildCriterionRequest(extraction, criteria[1]!, facts, 'qwen3:8b', { skillInstruction: 'Answer in Russian.' });
   const user = joinContinued(request.messages)[1]?.content ?? '';
 
   it('sends the job, the facts and one criterion as data, with the schema before them', () => {
@@ -81,7 +81,7 @@ describe('buildCriterionRequest', () => {
 
   // The prompt cache reuses the prefix, so only the criterion differs between requests.
   it('puts the criterion last, after everything that is the same for every criterion', () => {
-    const other = buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b', { runInstruction: 'Answer in Russian.' });
+    const other = buildCriterionRequest(extraction, criteria[0]!, facts, 'qwen3:8b', { skillInstruction: 'Answer in Russian.' });
     const otherUser = joinContinued(other.messages)[1]?.content ?? '';
 
     expect(other.messages[0]).toEqual(request.messages[0]);
@@ -108,7 +108,7 @@ describe('criteriaKey', () => {
     ],
     ['facts', () => criteriaKey(extraction, criteria, [], 'qwen3:8b')],
     ['model', () => criteriaKey(extraction, criteria, facts, 'qwen3:4b')],
-    ['run instruction', () => criteriaKey(extraction, criteria, facts, 'qwen3:8b', { runInstruction: 'Be strict.' })],
+    ['skill instruction', () => criteriaKey(extraction, criteria, facts, 'qwen3:8b', { skillInstruction: 'Be strict.' })],
   ])('changes with the %s', (_case, other) => {
     expect(other()).not.toBe(key);
   });

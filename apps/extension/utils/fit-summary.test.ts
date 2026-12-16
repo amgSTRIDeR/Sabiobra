@@ -129,13 +129,23 @@ describe('fitSummary with the eligibility check', () => {
     });
   });
 
-  it('lists an unknown condition first among the unclear ones', () => {
+  it('lists an unknown place of hiring first among the unclear ones, with advice to ask the recruiter', () => {
     expect(summary.unclear[0]).toEqual({
       criterion: 'Eligibility condition',
       quote: 'Remote',
-      reason: 'About me does not show it',
+      reason: 'The posting does not say whether it hires where you live; ask the recruiter',
       dealbreaker: true,
     });
+  });
+
+  it('says About me does not show an unknown condition of another kind', () => {
+    const unclear = fitSummary({
+      ...report,
+      extraction: job,
+      eligibility: [{ id: 'e1', status: 'unknown', factIds: [] }],
+    }).unclear;
+
+    expect(unclear[0]?.reason).toBe('About me does not show it');
   });
 
   it('lists the conditions met by their words', () => {
