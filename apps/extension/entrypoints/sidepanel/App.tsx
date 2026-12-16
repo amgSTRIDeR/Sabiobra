@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSetupStatus } from '@/hooks/use-ready-models';
+import { useSavedLibrary } from '@/hooks/use-saved-library';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
 import { JobAnalysis } from './JobAnalysis';
@@ -22,6 +23,7 @@ export function App() {
   const access = usePageAccess();
   const userContext = useUserContext();
   const skills = useSavedSkills();
+  const library = useSavedLibrary();
   const [notice, setNotice] = useState<string | null>(null);
 
   // A capture of a page that is no longer shown is stale; its analysis keeps running in the panel.
@@ -123,6 +125,7 @@ export function App() {
           ready={ready}
           userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
           skills={skills === 'unreadable' ? null : skills}
+          library={library === 'unreadable' ? null : library}
         />
       )}
     </main>

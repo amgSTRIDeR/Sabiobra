@@ -78,6 +78,7 @@ describe('stepModels', () => {
       'job-analyzer.extract': { ...haiku, effort: 'low' },
       'job-analyzer.match': haiku,
       'job-analyzer.criteria': { ...haiku, effort: 'low' },
+      'cv-builder.tailor': haiku,
     });
   });
 });

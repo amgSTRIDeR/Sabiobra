@@ -6,8 +6,8 @@ export interface SettingsStorage {
   set(items: Record<string, unknown>): Promise<void>;
 }
 
-/** Prompt IDs of Job Analyzer, the steps of one analysis. */
-export const ACTIONS = ['job-analyzer.extract', 'job-analyzer.match', 'job-analyzer.criteria'] as const;
+/** Prompt IDs of the steps a skill runs. */
+export const ACTIONS = ['job-analyzer.extract', 'job-analyzer.match', 'job-analyzer.criteria', 'cv-builder.tailor'] as const;
 export type ActionId = (typeof ACTIONS)[number];
 
 export type ActionModels = Record<ActionId, ModelChoice>;
@@ -19,6 +19,8 @@ const STEP_EFFORT: Record<ActionId, Effort | undefined> = {
   'job-analyzer.extract': 'low',
   'job-analyzer.match': undefined,
   'job-analyzer.criteria': 'low',
+  // The model's default, the effort of the tailoring eval (2026-12-16).
+  'cv-builder.tailor': undefined,
 };
 
 export const MODELS_KEY = 'settings.models';

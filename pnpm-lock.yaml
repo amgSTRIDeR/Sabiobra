@@ -212,6 +212,9 @@ importers:
       '@sabiobra/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@sabiobra/cv-builder':
+        specifier: workspace:*
+        version: link:../../packages/skills/cv-builder
       '@sabiobra/documents':
         specifier: workspace:*
         version: link:../../packages/documents

@@ -13,6 +13,7 @@
     "@sabiobra/browser-tools": "workspace:*",
     "@sabiobra/contracts": "workspace:*",
     "@sabiobra/core": "workspace:*",
+    "@sabiobra/cv-builder": "workspace:*",
     "@sabiobra/documents": "workspace:*",
     "@sabiobra/job-analyzer": "workspace:*",
     "@sabiobra/llm": "workspace:*",

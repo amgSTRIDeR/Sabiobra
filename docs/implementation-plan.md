@@ -56,11 +56,11 @@ A short record of finished work; details are in the commits and ADRs.
 
 ## CV — Tailored CV (ADR 0003)
 
-- [ ] Pick the base CV among the skill's files by skill overlap; ask the model only without a clear winner; the user can change it.
-- [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache.
+- [ ] Pick the base CV among the skill's files by skill overlap; ask the model only without a clear winner; the user can change it. Done: `pickBaseCv` scores skill and experience requirements by the share of their terms each CV holds (required 2, preferred 1) and returns a clear winner or the close CVs; the Side Panel takes the first of the close CVs and lets the user tailor another; to do: `cv-builder.select` for a tie.
+- [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache. Done: `cv-builder.tailor` 0.2.0 (`tailorCv`) with About me as facts, one repair when the patch rejects an operation, a length rule per block and the length change reported, not rejected; runs from the Side Panel after the analysis (`writeCv`, default effort as in the eval), skipped when the job is not a fit and the skill stops then; the CV is shown read-only with its base file and length change. A failed tailoring fails the whole run; the analysis stages stay cached.
 - [ ] Fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
 - [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction.
-- [ ] Evals on synthetic CVs and postings.
+- [ ] Evals on synthetic CVs and postings. Done: `tailoring.eval.ts` on three scenarios (fixed facts, unsupported skills, skills in the headline and first section, first bullets, banned words, length). Results (2026-12-16, `claude-haiku-5-5`): tailor 0.1.0 kept every fixed fact and claimed nothing unsupported, but CVs grew by 9-28% and an older entry kept an unrelated first bullet; tailor 0.2.0 met every check in three runs out of three, length -2% to +3%, one request each. Output tokens grew with 0.2.0 (up to 3.2k for 5 operations, 14 s); watch them as CVs get longer.
 - [ ] Property tests for the PDF roundtrip with fast-check (dependency to approve).
 - [ ] Known difference: the 4.5 pt indent of skill lines is not kept.
 

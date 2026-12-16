@@ -1,9 +1,8 @@
 import { SchemaInvalidError, type GenerateRequest, type GenerateResult } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
-import { assemblePrompt, generateStructured, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
+import { assemblePrompt, generateStructured, parseJson, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import type { JobExtraction } from './extraction';
 import type { CandidateFact, FitOptions } from './match';
-import { parseJson } from './parse-json';
 
 export const ELIGIBILITY_PROMPT_VERSION = '0.2.0';
 

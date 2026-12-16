@@ -1,10 +1,16 @@
 import { ResultCache, SingleTaskRunner } from '@sabiobra/core';
+import type { TailoredCv } from '@sabiobra/cv-builder';
 import type { CriterionResult, EligibilityCheck, JobExtraction, RequirementMatch } from '@sabiobra/job-analyzer';
 import type { FitReport, FitStages } from './check-fit';
 import type { StageUsage } from './usage';
+import type { CvResult } from './write-cv';
 
-export type PanelResult =
+/** The analysis of a skill run: the fit report, or the job's requirements without a profile. */
+export type AnalysisResult =
   { kind: 'extraction'; extraction: JobExtraction; usage: StageUsage[] } | { kind: 'fit'; report: FitReport };
+
+/** The analysis of a skill run, and its CV when the skill writes one. */
+export type PanelResult = AnalysisResult & { cv: CvResult | null };
 
 export interface AnalysisMeta {
   tabId: number;
@@ -24,6 +30,9 @@ export const fitStages: FitStages = {
   matches: new ResultCache<RequirementMatch[]>(20),
   criteria: new ResultCache<CriterionResult[]>(20),
 };
+
+/** Tailored CVs of this panel session. */
+export const tailoredCvs = new ResultCache<TailoredCv>(20);
 
 /**
  * One analysis at a time for the whole panel; it keeps running while the user switches tabs.

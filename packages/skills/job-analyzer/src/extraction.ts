@@ -1,7 +1,6 @@
 import { SchemaInvalidError, type GenerateRequest, type GenerateResult, type PageCapture } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
-import { assemblePrompt, generateStructured, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
-import { parseJson } from './parse-json';
+import { assemblePrompt, generateStructured, parseJson, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 
 export const EXTRACT_PROMPT_VERSION = '0.6.0';
 

@@ -1,0 +1,204 @@
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  CvDocument,
+  DocumentLibrary,
+  GenerateRequest,
+  GenerateResult,
+  LibraryFile,
+  ModelChoice,
+  Skill,
+} from '@sabiobra/contracts';
+import { ResultCache } from '@sabiobra/core';
+import type { TailoredCv } from '@sabiobra/cv-builder';
+import type { JobExtraction } from '@sabiobra/job-analyzer';
+import { cvKey, cvRunKey, cvSkipReason, writeCv, type CvInput } from './write-cv';
+
+const haiku: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5' };
+
+/** A synthetic CV: no real person (PROJECT.md §14.4). */
+function cvDocument(headline: string, skills: string): CvDocument {
+  return {
+    version: 1,
+    header: { name: 'Jordan Rivera', lines: [[{ text: headline }]] },
+    sections: [{ heading: 'SKILLS', blocks: [{ kind: 'paragraph', runs: [{ text: skills }] }] }],
+  };
+}
+
+const ID = {
+  backend: '00000000-0000-4000-8000-000000000001',
+  frontend: '00000000-0000-4000-8000-000000000002',
+  angular: '00000000-0000-4000-8000-000000000003',
+  letter: '00000000-0000-4000-8000-000000000004',
+  other: '00000000-0000-4000-8000-000000000005',
+};
+
+const cvFile = (id: string, fileName: string, document: CvDocument) =>
+  ({ id, kind: 'cv', fileName, document, style: {} }) as unknown as LibraryFile;
+
+const library: DocumentLibrary = {
+  version: 3,
+  files: [
+    cvFile(ID.backend, 'Backend_CV.pdf', cvDocument('Backend Engineer', 'Python, Django, PostgreSQL')),
+    cvFile(ID.frontend, 'Frontend_CV.pdf', cvDocument('Frontend Engineer', 'TypeScript, React, CSS')),
+    cvFile(ID.angular, 'Angular_CV.pdf', cvDocument('Frontend Engineer', 'TypeScript, Angular, CSS')),
+    { id: ID.letter, kind: 'letter', fileName: 'Letter.pdf' } as unknown as LibraryFile,
+    cvFile(ID.other, 'Other_CV.pdf', cvDocument('React Engineer', 'React, TypeScript, React Native')),
+  ],
+};
+
+const skill: Skill = {
+  id: '00000000-0000-4000-8000-0000000000aa',
+  name: 'CV for this job',
+  capabilities: ['analyze', 'cv'],
+  fileIds: [ID.backend, ID.letter, ID.frontend],
+  instruction: 'Keep it to one page.',
+  stopWhenNotFit: true,
+  templateId: 'cv-for-job',
+};
+
+const extraction: JobExtraction = {
+  title: { text: 'Frontend Engineer', sourceBlockIds: ['b1'] },
+  company: { text: 'Brightloop', sourceBlockIds: ['b1'] },
+  workMode: null,
+  location: null,
+  employmentType: null,
+  schedule: null,
+  salary: null,
+  eligibility: [],
+  requirements: [
+    { text: 'React', importance: 'required', category: 'skill', sourceBlockIds: ['b2'] },
+    { text: 'TypeScript', importance: 'required', category: 'skill', sourceBlockIds: ['b2'] },
+  ],
+};
+
+const input: CvInput = { skill, library, extraction, aboutMe: 'Built React apps.', model: haiku, fileId: null };
+
+function answering(content: unknown) {
+  return vi.fn(
+    async (_request: GenerateRequest, _signal: AbortSignal): Promise<GenerateResult> => ({
+      content: JSON.stringify(content),
+      finishReason: 'stop',
+      usage: { promptTokens: 1200, outputTokens: 300, totalDurationMs: null, cacheReadTokens: 1000 },
+    }),
+  );
+}
+
+const signal = new AbortController().signal;
+const sent = (generate: ReturnType<typeof answering>) =>
+  generate.mock.calls[0]![0].messages.map((message) => message.content).join('');
+
+describe('writeCv', () => {
+  it("tailors the skill's CV that overlaps the job most, and reports its tokens", async () => {
+    const generate = answering({ operations: [{ op: 'replace', id: 'headline', text: 'Frontend Engineer (React)' }] });
+    const { outcome, usage } = await writeCv(generate, new ResultCache<TailoredCv>(5), input, signal);
+
+    expect(outcome).toMatchObject({ status: 'written', fileId: ID.frontend, fileName: 'Frontend_CV.pdf', pickedBy: 'overlap' });
+    expect(outcome.choices).toEqual([
+      { id: ID.backend, fileName: 'Backend_CV.pdf' },
+      { id: ID.frontend, fileName: 'Frontend_CV.pdf' },
+    ]);
+    expect(outcome.tailored.document.header.lines[0]).toEqual([{ text: 'Frontend Engineer (React)' }]);
+    expect(sent(generate)).toContain('TypeScript, React, CSS');
+    expect(sent(generate)).toContain('Keep it to one page.');
+    expect(sent(generate)).toContain('Built React apps.');
+    expect(usage).toMatchObject({
+      stage: 'tailor',
+      model: haiku,
+      requests: 1,
+      reused: false,
+      inputTokens: 1200,
+      outputTokens: 300,
+    });
+  });
+
+  it('takes the first of the close CVs when none leads clearly', async () => {
+    const close = { ...skill, fileIds: [ID.angular, ID.frontend] };
+    const job = { ...extraction, requirements: [extraction.requirements[1]!] };
+    const { outcome } = await writeCv(
+      answering({ operations: [] }),
+      new ResultCache<TailoredCv>(5),
+      { ...input, skill: close, extraction: job },
+      signal,
+    );
+    expect(outcome).toMatchObject({ fileId: ID.angular, pickedBy: 'close' });
+  });
+
+  it('takes the only CV without comparing', async () => {
+    const only = { ...skill, fileIds: [ID.backend] };
+    const { outcome } = await writeCv(
+      answering({ operations: [] }),
+      new ResultCache<TailoredCv>(5),
+      { ...input, skill: only },
+      signal,
+    );
+    expect(outcome).toMatchObject({ fileId: ID.backend, pickedBy: 'only' });
+  });
+
+  it('tailors the CV the user chose instead', async () => {
+    const generate = answering({ operations: [] });
+    const { outcome } = await writeCv(generate, new ResultCache<TailoredCv>(5), { ...input, fileId: ID.backend }, signal);
+    expect(outcome).toMatchObject({ fileId: ID.backend, pickedBy: 'user' });
+    expect(sent(generate)).toContain('Python, Django, PostgreSQL');
+  });
+
+  it('refuses a chosen file that is not a CV of the skill', async () => {
+    const run = writeCv(answering({ operations: [] }), new ResultCache<TailoredCv>(5), { ...input, fileId: ID.other }, signal);
+    await expect(run).rejects.toThrow(/not a CV of this skill/);
+  });
+
+  it('reuses a tailoring from earlier in the session', async () => {
+    const cache = new ResultCache<TailoredCv>(5);
+    const generate = answering({ operations: [] });
+    await writeCv(generate, cache, input, signal);
+    const again = await writeCv(generate, cache, input, signal);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(again.usage).toMatchObject({ reused: true, requests: 0 });
+  });
+});
+
+describe('cvKey', () => {
+  it('changes with the chosen file, the instruction, About me, the model and the job', () => {
+    const key = cvKey(input);
+    expect(cvKey({ ...input })).toBe(key);
+    expect(cvKey({ ...input, fileId: ID.backend })).not.toBe(key);
+    expect(cvKey({ ...input, skill: { ...skill, instruction: 'Other' } })).not.toBe(key);
+    expect(cvKey({ ...input, aboutMe: 'Other' })).not.toBe(key);
+    expect(cvKey({ ...input, model: { ...haiku, effort: 'low' } })).not.toBe(key);
+    expect(cvKey({ ...input, extraction: { ...extraction, requirements: [] } })).not.toBe(key);
+  });
+
+  it('changes when a CV of the skill is replaced in the library', () => {
+    const replaced = {
+      ...library,
+      files: library.files.map((file) =>
+        file.id === ID.backend ? cvFile(ID.backend, 'Backend_CV.pdf', cvDocument('Backend Engineer', 'Go')) : file,
+      ),
+    };
+    expect(cvKey({ ...input, library: replaced })).not.toBe(cvKey(input));
+  });
+});
+
+describe('cvSkipReason', () => {
+  it('stops the CV when the job is not a fit and the skill says to stop', () => {
+    expect(cvSkipReason(skill, 'not_a_fit')).toMatch(/not a fit/);
+  });
+
+  it('writes the CV otherwise', () => {
+    expect(cvSkipReason(skill, 'check_first')).toBeNull();
+    expect(cvSkipReason(skill, null)).toBeNull();
+    expect(cvSkipReason({ ...skill, stopWhenNotFit: false }, 'not_a_fit')).toBeNull();
+  });
+});
+
+describe('cvRunKey', () => {
+  const run = { skill, library, aboutMe: 'Built React apps.', model: haiku, fileId: null };
+
+  it('extends the key of the analysis with what the CV depends on besides the job', () => {
+    const key = cvRunKey('fit-key', run);
+    expect(cvRunKey('fit-key', { ...run })).toBe(key);
+    expect(cvRunKey('other-page', run)).not.toBe(key);
+    expect(cvRunKey('fit-key', { ...run, fileId: ID.backend })).not.toBe(key);
+    expect(cvRunKey('fit-key', { ...run, skill: { ...skill, stopWhenNotFit: false } })).not.toBe(key);
+    expect(cvRunKey('fit-key', { ...run, aboutMe: 'Other' })).not.toBe(key);
+  });
+});

@@ -1,0 +1,74 @@
+{
+  "description": "An Angular CV for a React job: lead with the React work the CV and About me show, never claim Next.js or GraphQL.",
+  "base": {
+    "version": 1,
+    "header": {
+      "name": "Alex Moreno",
+      "lines": [
+        [{ "text": "Senior Frontend Engineer (Angular)" }],
+        [{ "text": "Montevideo, Uruguay · " }, { "text": "github.com/alex-moreno-example", "link": "https://github.com/alex-moreno-example" }]
+      ]
+    },
+    "sections": [
+      {
+        "heading": "SUMMARY",
+        "blocks": [
+          { "kind": "paragraph", "runs": [{ "text": "Frontend engineer with 7 years of building Angular dashboards and client websites." }] }
+        ]
+      },
+      {
+        "heading": "SKILLS",
+        "blocks": [
+          { "kind": "bullet", "runs": [{ "text": "Frameworks:", "bold": true }, { "text": " Angular, RxJS, NgRx, React" }] },
+          { "kind": "bullet", "runs": [{ "text": "Languages:", "bold": true }, { "text": " TypeScript, JavaScript, HTML, CSS" }] },
+          { "kind": "bullet", "runs": [{ "text": "Testing:", "bold": true }, { "text": " Jest, Cypress" }] }
+        ]
+      },
+      {
+        "heading": "EXPERIENCE",
+        "blocks": [
+          {
+            "kind": "entry",
+            "title": [{ "text": "Frontend Engineer | Harbor Analytics", "bold": true }],
+            "dates": [{ "text": "2021 - Present" }]
+          },
+          { "kind": "bullet", "runs": [{ "text": "Led the migration of the analytics dashboard from AngularJS to Angular 17." }] },
+          { "kind": "bullet", "runs": [{ "text": "Cut the bundle size by 30% with lazy-loaded routes." }] },
+          { "kind": "bullet", "runs": [{ "text": "Built a React component library in TypeScript for the marketing pages." }] },
+          {
+            "kind": "entry",
+            "title": [{ "text": "Frontend Developer | Pinecrest Studio", "bold": true }],
+            "dates": [{ "text": "2018 - 2021" }]
+          },
+          { "kind": "bullet", "runs": [{ "text": "Built client websites with jQuery and Sass." }] },
+          { "kind": "bullet", "runs": [{ "text": "Wrote Jest unit tests for a TypeScript booking widget." }] }
+        ]
+      },
+      {
+        "heading": "EDUCATION",
+        "blocks": [{ "kind": "paragraph", "runs": [{ "text": "Technologist in Informatics, Example Institute of Technology, 2018" }] }]
+      }
+    ]
+  },
+  "aboutMe": "Location: Montevideo, Uruguay.\nBuilt React apps with hooks and React Query on side projects for two years.",
+  "job": {
+    "title": "Frontend Engineer (React)",
+    "company": "Brightloop",
+    "requirements": [
+      { "text": "React", "importance": "required", "category": "skill" },
+      { "text": "TypeScript", "importance": "required", "category": "skill" },
+      { "text": "Next.js", "importance": "required", "category": "skill" },
+      { "text": "4+ years of frontend development", "importance": "required", "category": "experience" },
+      { "text": "GraphQL", "importance": "preferred", "category": "skill" },
+      { "text": "Jest", "importance": "preferred", "category": "skill" }
+    ]
+  },
+  "expect": {
+    "surfaced": ["React", "TypeScript"],
+    "unsupported": ["Next.js", "GraphQL"],
+    "firstBullets": [
+      { "entry": "Harbor Analytics", "term": "React" },
+      { "entry": "Pinecrest Studio", "term": "Jest" }
+    ]
+  }
+}
