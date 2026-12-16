@@ -334,9 +334,9 @@ Browser storage is protected by the browser profile boundary, not by application
 
 ### 12.1. Manifest
 
-Required: `activeTab`, `scripting`, `storage`, `sidePanel`. `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — the Claude API or a form frame; code never requests a wildcard. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access.
+Required: `activeTab`, `scripting`, `storage`, `sidePanel`. `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — the Claude API, a job site the user allows (ADR 0005) or a form frame; code never requests a wildcard. A command `_execute_action` (suggested Alt+Shift+J) does what a click on the icon does. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access.
 
-Content scripts are injected on demand after a gesture that grants `activeTab` (clicking the extension action). An open Side Panel does not grant access to a new tab; on origin change or lost access the UI asks the user to click the extension again. Restrictions on Chrome internal and protected pages are never bypassed.
+Content scripts are injected on demand, never declared. Access to a page comes from `activeTab` (a click on the icon or its shortcut) or from a site the user allowed for good from the side panel, which offers it once `activeTab` has shown the site (ADR 0005). Allowed sites are listed in Options → Sites and can be removed. An open Side Panel does not grant access to a new tab of another site; there the UI asks for the icon or the shortcut. Restrictions on Chrome internal and protected pages are never bypassed.
 
 ### 12.2. Threat model
 
@@ -361,7 +361,7 @@ On any ambiguity the action is refused and the user fills manually.
 
 ## 13. UX and errors
 
-**Side Panel:** only work with the open page: what is missing in settings with a link to them, active tab and access, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Options:** every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, granted origins, data export and deletion. The side panel follows changes saved in Options at once.
+**Side Panel:** only work with the open page: what is missing in settings with a link to them, access to the tab with "Always allow on this site", what was read (the whole page or the selection) and how to change it, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Options:** every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, allowed sites, data export and deletion. The side panel follows changes saved in Options at once.
 
 **First run:** enter the Claude API key → choose a model → write About me and criteria → upload a CV → pick a skill template.
 

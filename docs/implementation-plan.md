@@ -44,6 +44,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [x] Library: one list of CV and letter files instead of tracks, Options → Library with upload, preview and delete. No migration (ADR 0004): a library of the old version starts empty with a notice, and the first save replaces it.
 - [x] Form card: its own storage key, never part of a prompt; editor in Options → Profile with field checks.
 - [x] Settings move to Options: the Claude API key and model, About me and criteria; the side panel keeps a setup status and follows changes in storage. The run instruction and the saved default instruction are removed: only skills carry instructions (`user.context` version 2, version 1 migrated).
+- [x] Site access (ADR 0005): "Always allow on <host>" after the first click on the icon, the Alt+Shift+J shortcut, Options → Sites with Remove; clearer messages about what was read and how to use a selection.
 - [x] Options → Skills with templates, instruction editor, length limit and the approximate prompt size and cost per run; checks before a run (missing CV, letter or deleted file).
 - [ ] Prompt assembly with the layers of `PROJECT.md` §7.3: capability instruction and general analysis instruction as app layers, the skill instruction as a user layer. Tests: layer order, locked rules always present, user text never after the contract reminder.
 - [ ] Side Panel: skill buttons, results per capability; after an analysis, the skills that apply (code, no model call).
