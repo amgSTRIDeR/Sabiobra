@@ -32,9 +32,9 @@ A short record of finished work; details are in the commits and ADRs.
 
 - [ ] Language detection: non-English postings stop with `UNSUPPORTED_LANGUAGE`.
 - [ ] `job-analyzer.criteria` 0.3.2 from the first fit eval (ADR 0002): quote the job's own words; answer a criterion whose case does not arise from the item that shows it; keep "no such condition, so met" to conditions on who can be hired; read a stated refusal ("We do not sponsor visas") as not met.
-- [ ] `job-analyzer.match`: a listed skill or stated experience is `matched`, not `partial`; "equivalent experience" counts for a degree requirement. Matching on `claude-haiku-5-5` varies between runs; run it again before changing the prompt.
+- [ ] `job-analyzer.match`: a listed skill or stated experience is `matched`, not `partial` (RxJS in `frontend-in-candidate-city` is `partial` in every run of 2026-12-16); "equivalent experience" counts for a degree requirement. Matching on `claude-haiku-5-5` varies between runs; run it again before changing the prompt.
 - [ ] Accept a quote found in the job even when the model also cites an unknown source.
-- [ ] Eligibility: run the fit and location evals on extract 0.6.0, eligibility 0.2.0 and criteria 0.4.2 (location labels such as "Brazil (Remote)" are not hiring conditions; code never fails the stated location). Extend the location set ("US persons", on-site offices, country-of-residence work authorization); decide whether a `relocation` rule needs the model for "relocation assistance available".
+- [ ] Eligibility: run the fit and location evals on extract 0.6.0, eligibility 0.2.0 and criteria 0.4.3 (location labels such as "Brazil (Remote)" are not hiring conditions; code never fails the stated location). Extend the location set ("US persons", on-site offices, country-of-residence work authorization); decide whether a `relocation` rule needs the model for "relocation assistance available".
 - [ ] Long postings: a fixture that reproduces the cut-off extraction of 2026-12-04; log the step and reason of a `SchemaInvalidError` to the console.
 - [ ] Later: send the criteria requests in parallel; report usage of a cancelled or failed run.
 
