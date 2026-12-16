@@ -18,7 +18,7 @@ import {
 
 // One status, or the statuses that are all defensible for a borderline case; the first one is used
 // for the expected fit score, and for the verdict where the model picked none of them.
-const accepted = <T extends string>(status: z.ZodEnum<{ [K in T]: K }>) =>
+export const accepted = <T extends string>(status: z.ZodEnum<{ [K in T]: K }>) =>
   z.union([
     status.transform((value): [T, ...T[]] => [value]),
     z
@@ -28,8 +28,8 @@ const accepted = <T extends string>(status: z.ZodEnum<{ [K in T]: K }>) =>
   ]);
 
 const matchStatusSchema = z.enum(['matched', 'partial', 'not_evidenced', 'unknown']);
-const criterionStatusSchema = z.enum(['met', 'not_met', 'unclear']);
-const eligibilityStatusSchema = z.enum(['meets', 'fails', 'unknown']);
+export const criterionStatusSchema = z.enum(['met', 'not_met', 'unclear']);
+export const eligibilityStatusSchema = z.enum(['meets', 'fails', 'unknown']);
 
 // A scenario for matching and the criteria check (ADR 0002, C2): a hand-written extraction of a
 // synthetic posting, so extraction errors do not mix in, a synthetic About me and criteria, and labels.

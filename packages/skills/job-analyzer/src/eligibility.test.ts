@@ -120,6 +120,29 @@ describe('parseEligibility', () => {
     expect(parseEligibility(result(uncited), extraction, facts)[0]).toEqual({ id: 'e1', status: 'unknown', factIds: [] });
   });
 
+  // "Brazil (Remote)" says where the job is listed, not who may be hired: only an explicit condition rules one out.
+  it('never fails the job seeker on the stated location alone, only on an eligibility condition', () => {
+    const job = { ...extraction, eligibility: extraction.eligibility.slice(1) };
+    const checks = {
+      checks: [
+        { id: 'e1', status: 'fails', factIds: ['f2'] },
+        { id: 'location', status: 'fails', factIds: ['f1'] },
+      ],
+    };
+
+    expect(parseEligibility(result(checks), job, facts)).toEqual([
+      { id: 'e1', status: 'fails', factIds: ['f2'] },
+      { id: 'location', status: 'unknown', factIds: [] },
+    ]);
+  });
+
+  it('keeps a stated location that the job seeker meets', () => {
+    const job = { ...extraction, eligibility: [] };
+    const checks = { checks: [{ id: 'location', status: 'meets', factIds: ['f1'] }] };
+
+    expect(parseEligibility(result(checks), job, facts)).toEqual([{ id: 'location', status: 'meets', factIds: ['f1'] }]);
+  });
+
   it('drops facts cited for an unknown status', () => {
     const cited = { checks: [{ id: 'e1', status: 'unknown', factIds: ['f1'] }, answer.checks[1]] };
 

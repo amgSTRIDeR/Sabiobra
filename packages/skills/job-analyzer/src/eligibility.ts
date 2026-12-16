@@ -5,7 +5,7 @@ import type { JobExtraction } from './extraction';
 import type { CandidateFact, FitOptions } from './match';
 import { parseJson } from './parse-json';
 
-export const ELIGIBILITY_PROMPT_VERSION = '0.1.1';
+export const ELIGIBILITY_PROMPT_VERSION = '0.2.0';
 
 export type EligibilityStatus = 'meets' | 'fails' | 'unknown';
 
@@ -58,7 +58,8 @@ const INSTRUCTIONS = `- status "meets": the facts show the job seeker satisfies 
 - A limit on what the employer offers, such as "we do not sponsor visas", fails only when the facts show the job seeker needs it; someone working remotely from where they live and may work does not.
 - A time zone range, such as "EU time zones", sets working hours, not where the job seeker must live: it is unknown unless the condition also limits where the job hires.
 - Judge whether a place belongs to a named region, such as "LATAM", "the Americas" or "worldwide", by general geography.
-- location: where the job is based or which places remote work is allowed from. It meets when the job seeker may work from there, fails when the job is limited to other places, and is unknown when it does not say, such as a plain "Remote" or "Remote (EU time zones)".
+- A hiring condition limits where the job seeker may live or work only with explicit words, such as "only", "must be based in" or "open to candidates residing in": "Remote, Brazil only" fails for someone the facts show lives elsewhere. The company's headquarters or office address is never a hiring condition.
+- location: where the job is listed or based, not a condition on who may be hired. It meets when the facts show the job seeker lives or may work there, or in a region that includes it. Otherwise it is unknown, such as "Brazil (Remote)" or "United States (Remote)" for someone living elsewhere, a plain "Remote" or "Remote (EU time zones)": a place named in the location does not say that people elsewhere cannot be hired.
 - factIds: the facts that decide a "meets" or "fails" status; an empty list for "unknown".`;
 
 const CONTRACT_REMINDER = `Reply with JSON only, matching this JSON Schema:
@@ -121,8 +122,11 @@ export function parseEligibility(result: GenerateResult, extraction: JobExtracti
     if (!check.factIds.every((id) => factIds.has(id))) {
       throw new SchemaInvalidError('The model answer cites a fact that does not exist');
     }
-    // A claim about the job seeker without a fact behind it is not known.
-    const decided = check.status !== 'unknown' && check.factIds.length > 0;
+    // A claim about the job seeker without a fact behind it is not known. The stated location, such
+    // as "Brazil (Remote)", says where the job is listed, not who may be hired: only an eligibility
+    // condition the posting states can rule the job seeker out (PROJECT.md §10.1).
+    const decided =
+      check.status !== 'unknown' && check.factIds.length > 0 && !(check.id === 'location' && check.status === 'fails');
     byId.set(check.id, decided ? check : { id: check.id, status: 'unknown', factIds: [] });
   }
   const refs = eligibilityRefs(extraction);

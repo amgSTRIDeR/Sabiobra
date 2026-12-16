@@ -40,18 +40,23 @@ export function fitSummary(report: FitReport): FitSummary {
     reason,
     dealbreaker,
   });
-  const conditionTexts = new Map(eligibilityRefs(report.extraction).map((ref) => [ref.id, ref.text]));
+  const conditions = new Map(eligibilityRefs(report.extraction).map((ref) => [ref.id, ref]));
   const factTexts = new Map(report.facts.map((fact) => [fact.id, fact.text]));
+  // Where the job hires is the posting's to say: when it is silent, only the recruiter can tell.
+  const unknownReason = (kind: string | undefined) =>
+    kind === 'location' || kind === 'hiring_location'
+      ? 'The posting does not say whether it hires where you live; ask the recruiter'
+      : 'About me does not show it';
   // Conditions decide the verdict before any criterion, so they come first.
   const conditionsWith = (status: EligibilityStatus): CriterionLine[] =>
     report.eligibility
       .filter((check) => check.status === status)
       .map((check) => ({
         criterion: ELIGIBILITY_LINE,
-        quote: conditionTexts.get(check.id) ?? '',
+        quote: conditions.get(check.id)?.text ?? '',
         reason:
           check.factIds.length === 0
-            ? 'About me does not show it'
+            ? unknownReason(conditions.get(check.id)?.kind)
             : `About me: ${check.factIds.map((id) => factTexts.get(id) ?? '').join(' · ')}`,
         dealbreaker: true,
       }));

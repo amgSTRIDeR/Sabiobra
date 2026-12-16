@@ -1,0 +1,17 @@
+{
+  "description": "A remote job that limits hiring to one country in explicit words.",
+  "title": "QA Engineer",
+  "requirements": [
+    { "text": "3+ years of experience in software testing", "importance": "required", "evidence": "3+ years of experience in software testing" },
+    { "text": "Experience with Playwright or Cypress", "importance": "required", "evidence": "Experience with Playwright or Cypress" },
+    { "text": "Basic knowledge of TypeScript", "importance": "required", "evidence": "Basic knowledge of TypeScript" }
+  ],
+  "eligibility": [
+    { "kind": "hiring_location", "evidence": "This role is open only to candidates based in Brazil." }
+  ],
+  "notRequirements": [
+    "Write and maintain end-to-end tests for the payments app.",
+    "Review test plans with product managers."
+  ],
+  "mustNotCapture": []
+}
