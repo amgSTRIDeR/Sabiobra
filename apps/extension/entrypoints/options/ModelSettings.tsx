@@ -7,6 +7,9 @@ import { loadModel, saveModel } from '@/utils/model-setting';
 import { loadProviderSettings, originPattern, saveProviderSettings } from '@/utils/provider-setting';
 
 const ANTHROPIC_HOST = new URL(ANTHROPIC_ORIGIN).host;
+const RECOMMENDED = CLAUDE_MODEL_SUGGESTIONS[0].model;
+/** The select value that shows a field for any other model name. */
+const OTHER = '';
 
 /** Options → Model: the Claude API key and the one model every step runs on (ADR 0004). */
 export function ModelSettings() {
@@ -21,7 +24,8 @@ export function ModelSettings() {
       ([model, loadedProviders]) => {
         if (disposed) return;
         setSaved(model);
-        setDraft(model?.model ?? '');
+        // Until a model is saved, the recommended one is preselected.
+        setDraft(model?.model ?? RECOMMENDED);
         setProviders(loadedProviders);
       },
     );
@@ -53,6 +57,15 @@ export function ModelSettings() {
     const next = { ...providers, anthropic: { apiKey } };
     await saveProviderSettings(browser.storage.local, next);
     setProviders(next);
+    if (saved === null) {
+      // Skills need a model too: start with the recommended one, shown selected below.
+      const choice: ModelChoice = { provider: 'anthropic', model: RECOMMENDED };
+      await saveModel(browser.storage.local, choice);
+      setSaved(choice);
+      setDraft(RECOMMENDED);
+      setMessage(`Key saved. Model: ${RECOMMENDED}, the recommended one; you can choose another below.`);
+      return;
+    }
     setMessage('Key saved.');
   };
 
@@ -65,6 +78,7 @@ export function ModelSettings() {
   };
 
   const draftChoice: ModelChoice | null = draft.trim() === '' ? null : { provider: 'anthropic', model: draft.trim() };
+  const suggested = CLAUDE_MODEL_SUGGESTIONS.some(({ model }) => model === draft);
 
   return (
     <section aria-labelledby="model-heading">
@@ -72,19 +86,27 @@ export function ModelSettings() {
       <KeyForm configured={configured} onSave={(apiKey) => void saveKey(apiKey)} onRemove={() => void removeKey()} />
       <fieldset>
         <legend>Claude model</legend>
-        <input
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          list="claude-models"
-          placeholder="Model name"
-          aria-label="Claude model name"
-        />
-        {/* Suggestions only; any model name the API accepts can be typed. */}
-        <datalist id="claude-models">
+        <select
+          value={suggested ? draft : OTHER}
+          onChange={(event) => setDraft(event.target.value === OTHER ? '' : event.target.value)}
+          aria-label="Claude model"
+        >
           {CLAUDE_MODEL_SUGGESTIONS.map(({ model, label }) => (
-            <option key={model} value={model} label={label} />
+            <option key={model} value={model}>
+              {model} — {label}
+            </option>
           ))}
-        </datalist>{' '}
+          <option value={OTHER}>Other model…</option>
+        </select>{' '}
+        {/* Any model name the API accepts can be typed, for example a newer one. */}
+        {!suggested && (
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Model name, for example claude-sonnet-5-5"
+            aria-label="Claude model name"
+          />
+        )}{' '}
         <button type="button" onClick={() => void saveChosenModel()} disabled={draft.trim() === (saved?.model ?? '')}>
           Save model
         </button>

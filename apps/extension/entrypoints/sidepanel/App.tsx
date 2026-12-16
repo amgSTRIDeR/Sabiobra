@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useReadyModels } from '@/hooks/use-ready-models';
+import { useSetupStatus } from '@/hooks/use-ready-models';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
 import { JobAnalysis } from './JobAnalysis';
 import { PageReadError, readActivePage, type ActivePage, type ReadScope } from './read-page';
 import { useActionShortcut, usePageAccess, type PageAccess } from './use-page-access';
 import { usePageChange } from './use-page-change';
+import type { SetupStatus } from '@/utils/setup-status';
 
 type ReadState =
   | { status: 'idle' }
@@ -16,7 +17,8 @@ type ReadState =
 
 export function App() {
   const [state, setState] = useState<ReadState>({ status: 'idle' });
-  const ready = useReadyModels();
+  const setup = useSetupStatus();
+  const ready = setup?.ready ? setup : null;
   const access = usePageAccess();
   const userContext = useUserContext();
   const skills = useSavedSkills();
@@ -59,7 +61,7 @@ export function App() {
   return (
     <main>
       <h1>Sabiobra</h1>
-      <SetupStatus ready={ready} />
+      <SetupLine setup={setup} />
       {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
       <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
       {state.status === 'reading' && (
@@ -118,7 +120,7 @@ export function App() {
           // A new scope is new text to analyze: start from a clean state; a running analysis is joined again.
           key={page.scope}
           page={page}
-          ready={ready ?? null}
+          ready={ready}
           userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
           skills={skills === 'unreadable' ? null : skills}
         />
@@ -128,16 +130,14 @@ export function App() {
 }
 
 /** What is still missing before a skill can run, with the way to Options, where every setting lives. */
-function SetupStatus(props: { ready: ReturnType<typeof useReadyModels> }) {
-  const openSettings = () => void browser.runtime.openOptionsPage();
-  if (props.ready === undefined) return null;
+function SetupLine(props: { setup: SetupStatus | undefined }) {
+  const { setup } = props;
+  if (setup === undefined) return null;
   return (
-    <p role={props.ready === null ? 'alert' : undefined}>
-      {props.ready === null
-        ? 'Add your Claude API key and choose a model to analyze jobs. '
-        : `Model: ${props.ready.models['job-analyzer.extract'].model}. `}
-      <button type="button" onClick={openSettings}>
-        {props.ready === null ? 'Open settings' : 'Settings'}
+    <p role={setup.ready ? undefined : 'alert'}>
+      {setup.ready ? `Model: ${setup.models['job-analyzer.extract'].model}. ` : `${setup.message} `}
+      <button type="button" onClick={() => void browser.runtime.openOptionsPage()}>
+        {setup.ready ? 'Settings' : 'Open settings'}
       </button>
     </p>
   );

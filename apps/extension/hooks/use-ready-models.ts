@@ -1,6 +1,7 @@
 import type { ProviderSettings } from '@sabiobra/contracts';
-import { loadModel, MODELS_KEY, stepModels, type ActionModels } from '@/utils/model-setting';
+import { loadModel, MODELS_KEY, type ActionModels } from '@/utils/model-setting';
 import { loadProviderSettings, PROVIDERS_KEY } from '@/utils/provider-setting';
+import { setupStatus, type SetupStatus } from '@/utils/setup-status';
 import { useStored } from './use-stored';
 
 export interface ReadyModels {
@@ -8,12 +9,12 @@ export interface ReadyModels {
   providers: ProviderSettings;
 }
 
-async function loadReady(): Promise<ReadyModels | null> {
+async function load(): Promise<SetupStatus> {
   const [model, providers] = await Promise.all([loadModel(browser.storage.local), loadProviderSettings(browser.storage.local)]);
-  return model !== null && providers.anthropic !== undefined ? { models: stepModels(model), providers } : null;
+  return setupStatus(model, providers);
 }
 
-/** The models of every step once a key and a model are saved in Options; null until then, undefined while reading. */
-export function useReadyModels(): ReadyModels | null | undefined {
-  return useStored([MODELS_KEY, PROVIDERS_KEY], loadReady);
+/** Whether skills can run with the key and model saved in Options; undefined while reading. */
+export function useSetupStatus(): SetupStatus | undefined {
+  return useStored([MODELS_KEY, PROVIDERS_KEY], load);
 }
