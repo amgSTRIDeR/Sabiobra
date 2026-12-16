@@ -85,7 +85,12 @@ function stages(): FitStages {
 }
 
 const haiku: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5' };
-const models = { 'job-analyzer.extract': haiku, 'job-analyzer.match': haiku, 'job-analyzer.criteria': haiku };
+const models = {
+  'job-analyzer.extract': haiku,
+  'job-analyzer.match': haiku,
+  'job-analyzer.criteria': haiku,
+  'cv-builder.tailor': haiku,
+};
 const input = { capture, models, context, skillInstruction: 'Answer in Russian.' };
 
 describe('checkFit', () => {

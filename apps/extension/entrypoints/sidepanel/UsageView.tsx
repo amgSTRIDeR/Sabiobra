@@ -6,6 +6,7 @@ const STAGE_NAMES: Record<Stage, string> = {
   eligibility: 'Eligibility',
   criteria: 'Criteria',
   match: 'About me match',
+  tailor: 'Tailoring the CV',
 };
 
 const tokens = (value: number | null) => (value === null ? '?' : value.toLocaleString('en-US'));

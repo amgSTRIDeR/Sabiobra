@@ -1,7 +1,7 @@
 import type { GenerateRequest, GenerateResult, ModelChoice } from '@sabiobra/contracts';
 import type { Generate } from '@sabiobra/job-analyzer';
 
-export type Stage = 'extract' | 'eligibility' | 'criteria' | 'match';
+export type Stage = 'extract' | 'eligibility' | 'criteria' | 'match' | 'tailor';
 
 /** Tokens of one stage of a run; a repair attempt counts as a request of its stage. */
 export interface StageUsage {
