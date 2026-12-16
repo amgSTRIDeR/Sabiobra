@@ -3,6 +3,7 @@ import { AboutMeEditor } from './AboutMeEditor';
 import { FormCardEditor } from './FormCardEditor';
 import { LibraryPage } from './LibraryPage';
 import { ModelSettings } from './ModelSettings';
+import { SitesSettings } from './SitesSettings';
 import { SkillsPage } from './SkillsPage';
 import { useDocumentLibrary } from './use-document-library';
 import { useSkills } from './use-skills';
@@ -24,6 +25,7 @@ export function OptionsApp() {
       </section>
       <SkillsPage state={skills.state} save={skills.save} library={library.state} />
       <LibraryPage state={library.state} save={library.save} />
+      <SitesSettings />
     </main>
   );
 }

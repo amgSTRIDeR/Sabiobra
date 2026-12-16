@@ -3,14 +3,8 @@ import { useReadyModels } from '@/hooks/use-ready-models';
 import { useUserContext } from '@/hooks/use-user-context';
 import { JobAnalysis } from './JobAnalysis';
 import { PageReadError, readActivePage, type ActivePage, type ReadScope } from './read-page';
-import { usePageAccess, type PageAccess } from './use-page-access';
+import { useActionShortcut, usePageAccess, type PageAccess } from './use-page-access';
 import { usePageChange } from './use-page-change';
-
-const ACCESS_TEXT: Record<PageAccess, string> = {
-  checking: 'This tab: checking access…',
-  granted: 'This tab: readable',
-  denied: 'No access to this tab — click the Sabiobra icon in the toolbar.',
-};
 
 type ReadState =
   | { status: 'idle' }
@@ -54,22 +48,22 @@ export function App() {
     }
   }, []);
 
-  // Reading stays in the panel; the model runs only on an explicit "Analyze job".
+  // Reading stays in the panel; the model runs only when the user starts it.
   useEffect(() => {
-    if (access === 'granted' && state.status === 'idle') void readPage();
-  }, [access, state.status, readPage]);
+    if (access.status === 'granted' && state.status === 'idle') void readPage();
+  }, [access.status, state.status, readPage]);
 
   const page = state.status === 'done' ? state.page : null;
   return (
     <main>
       <h1>Sabiobra</h1>
       <SetupStatus ready={ready} />
-      <p role="status">{ACCESS_TEXT[access]}</p>
+      <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
       {state.status === 'reading' && (
         <p role="status">{state.scope === 'selection' ? 'Reading the selection…' : 'Reading the page…'}</p>
       )}
       {state.status === 'error' && (
-        <button type="button" onClick={() => void readPage()} disabled={access !== 'granted'}>
+        <button type="button" onClick={() => void readPage()} disabled={access.status !== 'granted'}>
           Re-read page
         </button>
       )}
@@ -79,16 +73,24 @@ export function App() {
         // What the analysis below gets: the whole page or the selected text, shown before any model runs.
         <section aria-label="Text to analyze">
           <h2>{page.capture.title || 'Untitled page'}</h2>
-          <p>
-            {page.scope === 'selection' ? 'Selected text' : 'Whole page'} · Language: {page.capture.language ?? 'not declared'} ·
-            Blocks: {page.capture.blocks.length}
-            {page.capture.truncated && ' · Truncated to fit the limit'}
-          </p>
+          {page.scope === 'page' ? (
+            <p role="status">
+              ✓ Read the whole page ({blockCount(page)}
+              {page.capture.truncated && ', cut to fit the limit'}). If the job is only part of the page, such as a post in a feed
+              or one of several jobs, select it with the mouse and press <strong>Use selection</strong>.
+            </p>
+          ) : (
+            <p role="status">
+              ✓ Read the selected text ({blockCount(page)}
+              {page.capture.truncated && ', cut to fit the limit'}). Select another part and press <strong>Use selection</strong>{' '}
+              again to change it.
+            </p>
+          )}
           {/* Re-reading also serves pages that change their content without navigating, such as single-page apps. */}
-          <button type="button" onClick={() => void readPage('selection')} disabled={access !== 'granted'}>
+          <button type="button" onClick={() => void readPage('selection')} disabled={access.status !== 'granted'}>
             Use selection
           </button>{' '}
-          <button type="button" onClick={() => void readPage('page')} disabled={access !== 'granted'}>
+          <button type="button" onClick={() => void readPage('page')} disabled={access.status !== 'granted'}>
             {page.scope === 'selection' ? 'Use whole page' : 'Re-read page'}
           </button>
           {notice !== null && <p role="alert">{notice}</p>}
@@ -133,6 +135,52 @@ function SetupStatus(props: { ready: ReturnType<typeof useReadyModels> }) {
       <button type="button" onClick={openSettings}>
         {props.ready === null ? 'Open settings' : 'Settings'}
       </button>
+    </p>
+  );
+}
+
+const blockCount = (page: ActivePage) => `${page.capture.blocks.length} ${page.capture.blocks.length === 1 ? 'block' : 'blocks'}`;
+
+/**
+ * Whether the tab can be read, and how to make it so: the icon or its shortcut once (activeTab),
+ * then "Always allow" for the site, so later visits need no click (ADR 0005).
+ */
+function AccessStatus(props: { access: PageAccess }) {
+  const { access } = props;
+  const shortcut = useActionShortcut();
+  const [refused, setRefused] = useState(false);
+
+  if (access.status === 'checking') return <p role="status">Checking access to this tab…</p>;
+  if (access.status === 'denied') {
+    return (
+      <p role="alert">
+        Sabiobra cannot read this tab yet. Click the Sabiobra icon in the toolbar
+        {shortcut !== null && (
+          <>
+            {' '}
+            or press <kbd>{shortcut}</kbd>
+          </>
+        )}
+        . Chrome pages and the Web Store cannot be read.
+      </p>
+    );
+  }
+  if (access.site === null || access.allowed) return null;
+
+  const site = access.site;
+  const host = new URL(site.slice(0, -1)).host;
+  const allow = () => {
+    // Called straight from the click: Chrome asks only during a user gesture.
+    void browser.permissions.request({ origins: [site] }).then((granted) => setRefused(!granted));
+  };
+  return (
+    <p>
+      Read with a one-time permission.{' '}
+      <button type="button" onClick={allow}>
+        Always allow on {host}
+      </button>{' '}
+      <small>so later visits need no click; revoke it in settings.</small>
+      {refused && <small role="status"> Not allowed; the icon still works each time.</small>}
     </p>
   );
 }

@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import { probePageAccess, type ExecuteScript } from '@/utils/page-access';
+import { sitePattern } from '@/utils/site-access';
 
-export type PageAccess = 'checking' | 'granted' | 'denied';
+export type PageAccess =
+  | { status: 'checking' }
+  | { status: 'denied' }
+  /**
+   * `site` is the origin pattern that can be allowed for good, or null when it cannot (http, protected
+   * pages); `allowed` says whether it already is, so reading needs no click on the icon (ADR 0005).
+   */
+  | { status: 'granted'; site: string | null; allowed: boolean };
 
 const executeScript: ExecuteScript = (injection) => browser.scripting.executeScript(injection);
 
 /** Tracks whether the active tab of this window can be read, as required by PROJECT.md §13. */
 export function usePageAccess(): PageAccess {
-  const [access, setAccess] = useState<PageAccess>('checking');
+  const [access, setAccess] = useState<PageAccess>({ status: 'checking' });
 
   useEffect(() => {
     let disposed = false;
@@ -16,26 +24,36 @@ export function usePageAccess(): PageAccess {
     const refresh = async () => {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       probedTabId = tab?.id;
-      const granted = tab?.id !== undefined && (await probePageAccess(executeScript, tab.id));
-      if (!disposed) setAccess(granted ? 'granted' : 'denied');
+      if (tab?.id === undefined || !(await probePageAccess(executeScript, tab.id))) {
+        if (!disposed) setAccess({ status: 'denied' });
+        return;
+      }
+      // With access, through activeTab or a site grant, Chrome shows the tab's URL.
+      const site = sitePattern(tab.url);
+      const allowed = site !== null && (await browser.permissions.contains({ origins: [site] }));
+      if (!disposed) setAccess({ status: 'granted', site, allowed });
     };
 
     // A previous answer must not outlive its page: the Side Panel reads the page as soon as
     // access is granted, so a stale `granted` would read a page it has no access to.
     const onActivated = () => {
-      setAccess('checking');
+      setAccess({ status: 'checking' });
       void refresh();
     };
     const onUpdated = (tabId: number, changeInfo: { status?: string }) => {
-      if (changeInfo.status === 'loading' && tabId === probedTabId) setAccess('checking');
+      if (changeInfo.status === 'loading' && tabId === probedTabId) setAccess({ status: 'checking' });
       if (changeInfo.status === 'complete') void refresh();
     };
-    // Fires after Chrome grants activeTab for the clicked tab.
+    // Fires after Chrome grants activeTab for the clicked tab, by the icon or the shortcut.
     const onActionClicked = () => void refresh();
+    // A site allowed from this panel or revoked in Options.
+    const onPermissions = () => void refresh();
 
     browser.tabs.onActivated.addListener(onActivated);
     browser.tabs.onUpdated.addListener(onUpdated);
     browser.action.onClicked.addListener(onActionClicked);
+    browser.permissions.onAdded.addListener(onPermissions);
+    browser.permissions.onRemoved.addListener(onPermissions);
     void refresh();
 
     return () => {
@@ -43,8 +61,22 @@ export function usePageAccess(): PageAccess {
       browser.tabs.onActivated.removeListener(onActivated);
       browser.tabs.onUpdated.removeListener(onUpdated);
       browser.action.onClicked.removeListener(onActionClicked);
+      browser.permissions.onAdded.removeListener(onPermissions);
+      browser.permissions.onRemoved.removeListener(onPermissions);
     };
   }, []);
 
   return access;
+}
+
+/** The keyboard shortcut that opens the panel with access to the tab, if the user kept one. */
+export function useActionShortcut(): string | null {
+  const [shortcut, setShortcut] = useState<string | null>(null);
+  useEffect(() => {
+    void browser.commands.getAll().then((commands) => {
+      const action = commands.find((command) => command.name === '_execute_action');
+      setShortcut(action?.shortcut ? action.shortcut : null);
+    });
+  }, []);
+  return shortcut;
 }

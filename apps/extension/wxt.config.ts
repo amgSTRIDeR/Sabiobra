@@ -10,9 +10,12 @@ export default defineConfig({
     // A stable extension ID; whether a store build keeps it is decided before release (S6).
     key: DEV_MANIFEST_KEY,
     permissions: ['activeTab', 'scripting', 'storage', 'sidePanel'],
-    // Only for requesting one exact origin at runtime: the Claude API when its key is saved or,
-    // later, a form frame. Code never requests the wildcard itself (PROJECT.md §12.1).
+    // Only for requesting exact origins at runtime: the Claude API when its key is saved, a job
+    // site the user allows from the side panel (ADR 0005) and, later, a form frame. Code never
+    // requests the wildcard itself (PROJECT.md §12.1).
     optional_host_permissions: ['https://*/*'],
+    // The shortcut works like a click on the icon: it opens the panel and grants activeTab.
+    commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+J' }, description: 'Open Sabiobra on this tab' } },
     // Tabs start without access; the background updates the title per tab.
     action: { default_title: 'Click to allow Sabiobra to read this tab' },
   },
