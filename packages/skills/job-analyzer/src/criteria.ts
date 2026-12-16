@@ -6,7 +6,7 @@ import type { CriterionResult } from './fit';
 import { requirementRefs, type CandidateFact, type FitOptions } from './match';
 import { parseJson } from './parse-json';
 
-export const CRITERIA_PROMPT_VERSION = '0.4.0';
+export const CRITERIA_PROMPT_VERSION = '0.4.1';
 
 type Criteria = UserContext['criteria'];
 
@@ -76,7 +76,7 @@ const INSTRUCTIONS = `- status "met": the job clearly satisfies the criterion. C
 - status "not_met": the job clearly conflicts with the criterion. Cite the job items that show it in sources and quote the deciding words.
 - status "unclear": the job does not mention what the criterion is about, or what it states is ambiguous. Use empty sources and an empty quote.
 - A criterion that rules a condition out, such as "no citizenship requirement" or "no security clearance", is "met" when no eligibility condition or requirement states that condition: cite only "eligibility" with an empty quote. It is "not_met" when one states it: cite and quote it.
-- Different conditions are not the same: a background check is not a security clearance, an office location is not a citizenship requirement.
+- Different conditions are not the same: a background check is not a security clearance, an office location is not a citizenship requirement, and a condition to already live somewhere is not a requirement to move there.
 - A criterion that applies only in some cases, such as "on-site jobs must be in Uruguay", is "met" when its case does not arise.
 - Use the candidate facts to judge criteria about the job seeker, such as their location or languages.
 - A job whose eligibility conditions limit hiring to certain places does not allow work from elsewhere, remote or not.
