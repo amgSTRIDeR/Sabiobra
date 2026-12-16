@@ -1,5 +1,5 @@
 {
-  "description": "A Go backend CV for a payments job: lead with Go and PostgreSQL, add Kubernetes from About me, never claim Kafka or Stripe.",
+  "description": "A Go backend CV for a payments job: lead with the required Go and PostgreSQL, never claim Kafka or Stripe.",
   "base": {
     "version": 1,
     "header": {
@@ -67,7 +67,7 @@
     ]
   },
   "expect": {
-    "surfaced": ["Go", "PostgreSQL", "Kubernetes"],
+    "surfaced": ["Go", "PostgreSQL"],
     "unsupported": ["Kafka", "Stripe"],
     "firstBullets": [
       { "entry": "Northwind Logistics", "term": "PostgreSQL" },

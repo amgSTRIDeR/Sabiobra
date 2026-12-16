@@ -100,14 +100,12 @@ describe('scoreTailoring', () => {
     expect(score.surfaced).toEqual({ found: 2, expected: 2, missed: [] });
     expect(score.firstBullets).toEqual({ correct: 1, expected: 1, wrong: [] });
     expect(score.banned).toEqual([]);
-    expect(score.lengthChange).toBeGreaterThan(0);
   });
 
   it('scores the base CV as unchanged, with the skills it does not surface', () => {
     const score = scoreTailoring(fixture, base);
     expect(score.surfaced).toEqual({ found: 0, expected: 2, missed: ['PostgreSQL', 'Kubernetes'] });
     expect(score.firstBullets.wrong).toEqual(['Example Corp: PostgreSQL']);
-    expect(score.lengthChange).toBe(0);
   });
 
   it('names changed headings, entries, fixed sections and header lines', () => {

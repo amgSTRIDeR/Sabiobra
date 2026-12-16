@@ -1,11 +1,11 @@
-import type { CvDocument, GenerateRequest, GenerateResult } from '@sabiobra/contracts';
+import { type CvDocument, type GenerateRequest, type GenerateResult, plainText } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, parseJson, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import { applyCvPatch, type CvOperation } from './cv-patch';
 import { cvView } from './cv-view';
 import type { JobRequirement } from './pick-base-cv';
 
-export const TAILOR_PROMPT_VERSION = '0.1.0';
+export const TAILOR_PROMPT_VERSION = '0.2.0';
 
 /** The parts of a job extraction the CV is tailored to. */
 export interface TailorJob {
@@ -25,6 +25,11 @@ export interface TailorInput {
 export interface TailoredCv {
   document: CvDocument;
   operations: CvOperation[];
+  /**
+   * Change of the text length against the base: 0.1 is 10% longer. Reported, not rejected: the
+   * prompt keeps each block within its length, and the review shows a CV that still grew.
+   */
+  lengthChange: number;
 }
 
 // A plain union: zod writes anyOf for it and oneOf for a discriminated union, which Claude structured output rejects.
@@ -62,8 +67,8 @@ Operations, applied in order; IDs always refer to the CV as given:
 How to tailor:
 - Make the CV speak to the job: in the headline and the summary, name the role and the job's main requirements that the job seeker meets.
 - Use the job's words for a skill the job seeker has, such as "PostgreSQL" where the CV says "Postgres".
-- Put the bullets that show the job's requirements first within each entry, and the job's skills first in skill lists.
-- Shorten or delete bullets that do not matter for this job rather than letting the CV grow: keep about the same length.
+- In every entry, older ones included, move the bullet that best shows the job's requirements to the top with a move operation after the entry; put the job's skills first in skill lists.
+- Keep the length: a replacement is no longer than the text it replaces, and every inserted block comes with a block of about the same length that you delete or shorten.
 - Keep the CV's tone, tense and formatting. Leave a block unchanged when it already fits; an empty list of operations is a valid answer.`;
 
 // Structured output constrains the form only, so the model sees the field structure here.
@@ -113,7 +118,25 @@ export function buildTailorRequest(input: TailorInput, model: string): GenerateR
 /** Applies the answer to the base CV; an operation the patch rejects is a repairable schema error. */
 export function parseTailor(result: GenerateResult, base: CvDocument): TailoredCv {
   const { operations } = parseJson(result, tailorAnswerSchema);
-  return { document: applyCvPatch(base, operations), operations };
+  const document = applyCvPatch(base, operations);
+  return { document, operations, lengthChange: textLength(document) / textLength(base) - 1 };
+}
+
+/** The characters a reader sees below the contact lines: the headline, headings, entries and blocks. */
+function textLength(document: CvDocument): number {
+  const headline = cvView(document).headline ? plainText(document.header.lines[0] ?? []).length : 0;
+  return document.sections.reduce(
+    (sum, section) =>
+      sum +
+      section.heading.length +
+      section.blocks.reduce(
+        (blocks, block) =>
+          blocks +
+          (block.kind === 'entry' ? plainText(block.title).length + plainText(block.dates).length : plainText(block.runs).length),
+        0,
+      ),
+    headline,
+  );
 }
 
 export async function tailorCv(generate: Generate, input: TailorInput, model: string, signal: AbortSignal): Promise<TailoredCv> {

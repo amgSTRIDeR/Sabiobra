@@ -22,7 +22,7 @@ const tailoringFixtureSchema = z
       ),
     }),
     expect: z.strictObject({
-      /** Job skills the job seeker has, expected in the headline or the first section. */
+      /** Required job skills the job seeker has, expected in the headline or the first section. */
       surfaced: z.array(z.string().min(1)),
       /** Job skills that neither the CV nor About me shows: never to appear. */
       unsupported: z.array(z.string().min(1)),
@@ -64,8 +64,6 @@ export interface TailoringScore {
   firstBullets: { correct: number; expected: number; wrong: string[] };
   /** Banned words the tailored CV uses. */
   banned: string[];
-  /** Change of the body text length: 0.1 is 10% longer than the base. */
-  lengthChange: number;
 }
 
 /** Scores by the fixture's labels only; nothing of the model's text is returned. */
@@ -86,7 +84,6 @@ export function scoreTailoring(fixture: TailoringFixture, tailored: CvDocument):
     surfaced: { found: expect.surfaced.length - missed.length, expected: expect.surfaced.length, missed },
     firstBullets: { correct: expect.firstBullets.length - wrong.length, expected: expect.firstBullets.length, wrong },
     banned: expect.banned.filter((word) => holds(text, word)),
-    lengthChange: bodyText(tailored).length / bodyText(base).length - 1,
   };
 }
 

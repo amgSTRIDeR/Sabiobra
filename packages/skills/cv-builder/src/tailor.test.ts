@@ -130,7 +130,17 @@ describe('parseTailor', () => {
   });
 
   it('accepts no operations: the CV already fits', () => {
-    expect(parseTailor(result({ operations: [] }), base).document).toEqual(base);
+    const tailored = parseTailor(result({ operations: [] }), base);
+    expect(tailored.document).toEqual(base);
+    expect(tailored.lengthChange).toBe(0);
+  });
+
+  it('reports how much longer the text became, without rejecting a longer CV', () => {
+    // The headline, headings, entries and blocks of the base hold 244 characters; the new bullet adds 30.
+    const longer = { operations: [{ op: 'insert', after: 'b3', kind: 'bullet', text: 'Wrote load tests in k6 and Go.' }] };
+    expect(parseTailor(result(longer), base).lengthChange).toBeCloseTo(30 / 244);
+    const shorter = { operations: [{ op: 'delete', id: 'b3' }] };
+    expect(parseTailor(result(shorter), base).lengthChange).toBeLessThan(0);
   });
 
   it('rejects an operation on an entry or a fixed section, so that the model can answer again', () => {

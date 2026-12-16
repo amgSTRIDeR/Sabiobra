@@ -56,7 +56,7 @@ A short record of finished work; details are in the commits and ADRs.
 ## CV — Tailored CV (ADR 0003)
 
 - [ ] Pick the base CV among the skill's files by skill overlap; ask the model only without a clear winner; the user can change it. Done: `pickBaseCv` scores skill and experience requirements by the share of their terms each CV holds (required 2, preferred 1) and returns a clear winner or the close CVs; to do: `cv-builder.select` for a tie and the choice in the Side Panel.
-- [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache. Done: `cv-builder.tailor` 0.1.0 (`tailorCv`) with About me as facts and one repair when the patch rejects an operation; to do: run it from the Side Panel with its effort, and the eval.
+- [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache. Done: `cv-builder.tailor` 0.2.0 (`tailorCv`) with About me as facts, one repair when the patch rejects an operation, a length rule per block and the length change reported, not rejected; to do: run it from the Side Panel with its effort, and the eval.
 - [ ] Fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
 - [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction.
 - [ ] Evals on synthetic CVs and postings. Done: `tailoring.eval.ts` on three scenarios (fixed facts, unsupported skills, skills in the headline and first section, first bullets, banned words, length); to do: the first run and its results.

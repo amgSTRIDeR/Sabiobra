@@ -23,6 +23,8 @@ type Row = {
   /** Why the answer was rejected after the repair: our own message, naming at most an ID. */
   error: string | null;
   operations: number;
+  /** From `tailorCv`: 0.1 is 10% longer than the base. */
+  lengthChange: number | null;
   requests: number;
   seconds: number;
   inputTokens: number | null;
@@ -37,22 +39,24 @@ afterAll(() => {
   // Counts and labelled terms of the synthetic scenarios only, never model text.
   console.log(`\nCV tailoring eval · tailor ${TAILOR_PROMPT_VERSION} · ${MODEL_TEXT}`);
   console.table(
-    rows.map(({ scenario, score, error, operations, requests, seconds, inputTokens, outputTokens, cachedTokens }) => ({
-      scenario,
-      result: error === null ? 'ok' : 'REJECTED',
-      'fixed changed': score?.fixedChanged.length ?? '—',
-      unsupported: score?.unsupported.length ?? '—',
-      surfaced: score ? `${score.surfaced.found}/${score.surfaced.expected}` : '—',
-      'first bullets': score ? `${score.firstBullets.correct}/${score.firstBullets.expected}` : '—',
-      banned: score?.banned.length ?? '—',
-      length: score ? `${score.lengthChange >= 0 ? '+' : ''}${Math.round(score.lengthChange * 100)}%` : '—',
-      operations,
-      requests,
-      'tokens in': inputTokens ?? '?',
-      'tokens out': outputTokens ?? '?',
-      'cached in': cachedTokens ?? '—',
-      seconds: seconds.toFixed(1),
-    })),
+    rows.map(
+      ({ scenario, score, error, operations, lengthChange, requests, seconds, inputTokens, outputTokens, cachedTokens }) => ({
+        scenario,
+        result: error === null ? 'ok' : 'REJECTED',
+        'fixed changed': score?.fixedChanged.length ?? '—',
+        unsupported: score?.unsupported.length ?? '—',
+        surfaced: score ? `${score.surfaced.found}/${score.surfaced.expected}` : '—',
+        'first bullets': score ? `${score.firstBullets.correct}/${score.firstBullets.expected}` : '—',
+        banned: score?.banned.length ?? '—',
+        length: lengthChange === null ? '—' : `${lengthChange >= 0 ? '+' : ''}${Math.round(lengthChange * 100)}%`,
+        operations,
+        requests,
+        'tokens in': inputTokens ?? '?',
+        'tokens out': outputTokens ?? '?',
+        'cached in': cachedTokens ?? '—',
+        seconds: seconds.toFixed(1),
+      }),
+    ),
   );
   printTokenTotals(rows);
   for (const { scenario, score, error } of rows) {
@@ -92,6 +96,7 @@ describe(`CV tailoring with ${MODEL_TEXT}`, () => {
         score: scoreTailoring(fixture, tailored.document),
         error: null,
         operations: tailored.operations.length,
+        lengthChange: tailored.lengthChange,
         requests,
         seconds: 0,
         ...usage.totals(),
@@ -103,6 +108,7 @@ describe(`CV tailoring with ${MODEL_TEXT}`, () => {
         score: null,
         error: `${String(error.code)}: ${error.message}`,
         operations: 0,
+        lengthChange: null,
         requests,
         seconds: 0,
         ...usage.totals(),
