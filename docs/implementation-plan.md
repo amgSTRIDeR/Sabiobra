@@ -59,7 +59,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache. Done: `cv-builder.tailor` 0.2.0 (`tailorCv`) with About me as facts, one repair when the patch rejects an operation, a length rule per block and the length change reported, not rejected; to do: run it from the Side Panel with its effort, and the eval.
 - [ ] Fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
 - [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction.
-- [ ] Evals on synthetic CVs and postings. Done: `tailoring.eval.ts` on three scenarios (fixed facts, unsupported skills, skills in the headline and first section, first bullets, banned words, length); to do: the first run and its results.
+- [ ] Evals on synthetic CVs and postings. Done: `tailoring.eval.ts` on three scenarios (fixed facts, unsupported skills, skills in the headline and first section, first bullets, banned words, length). Results (2026-12-16, `claude-haiku-5-5`): tailor 0.1.0 kept every fixed fact and claimed nothing unsupported, but CVs grew by 9-28% and an older entry kept an unrelated first bullet; tailor 0.2.0 met every check in three runs out of three, length -2% to +3%, one request each. Output tokens grew with 0.2.0 (up to 3.2k for 5 operations, 14 s); watch them as CVs get longer.
 - [ ] Property tests for the PDF roundtrip with fast-check (dependency to approve).
 - [ ] Known difference: the 4.5 pt indent of skill lines is not kept.
 
