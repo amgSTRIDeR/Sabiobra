@@ -1,8 +1,5 @@
 import { z } from './zod';
 
-/** The longest user text in one prompt layer (PROJECT.md §7.3). */
-export const MAX_RUN_INSTRUCTION_LENGTH = 2_000;
-
 export const criterionImportanceSchema = z.enum(['dealbreaker', 'important', 'nice_to_have']);
 
 /**

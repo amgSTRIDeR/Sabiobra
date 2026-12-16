@@ -87,9 +87,8 @@ export const EXTRACT_PROMPT: PromptDefinition = {
   id: 'job-analyzer.extract',
   version: EXTRACT_PROMPT_VERSION,
   lockedRules: LOCKED_RULES,
-  defaultInstructions: INSTRUCTIONS,
+  capabilityInstruction: INSTRUCTIONS,
   contractReminder: CONTRACT_REMINDER,
-  maxInstructionsLength: 4_000,
 };
 
 // Long postings with many requirements need about 3k output tokens; see docs/adr/0001-s0-baseline.md.

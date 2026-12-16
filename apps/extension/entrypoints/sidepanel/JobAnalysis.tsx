@@ -44,7 +44,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
   const { page, ready, userContext } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   // The instruction of the skill that runs goes here once skills run from the panel (PROJECT.md §7.3).
-  const runInstruction = '';
+  const skillInstruction = '';
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const tabId = page.target.tabId;
@@ -91,12 +91,12 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
     const fit =
       userContext === null
         ? undefined
-        : analysisRunner.peek(fitKey({ capture: page.capture, models, context: userContext, runInstruction }));
+        : analysisRunner.peek(fitKey({ capture: page.capture, models, context: userContext, skillInstruction }));
     const earlier = fit ?? analysisRunner.peek(extractionKey(page.capture, modelChoiceKey(models['job-analyzer.extract'])));
     if (earlier) {
       setState({ status: 'done', result: earlier, durationMs: null, scope: page.scope, blockCount: page.capture.blocks.length });
     }
-  }, [ownRunning, ready, page, userContext, runInstruction, state.status]);
+  }, [ownRunning, ready, page, userContext, skillInstruction, state.status]);
 
   const analyze = async ({ models, providers }: ReadyModels, kind: Kind) => {
     const generator = (choice: ModelChoice) => generateFor(choice, buildProviders(providers));
@@ -109,7 +109,7 @@ export function JobAnalysis(props: { page: ActivePage; ready: ReadyModels | null
         capture,
         models,
         context: userContext,
-        runInstruction,
+        skillInstruction,
         describeModel: modelLabel,
       };
       await follow(

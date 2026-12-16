@@ -15,7 +15,6 @@ export {
   criterionRuleSchema,
   criterionSchema,
   EMPTY_USER_CONTEXT,
-  MAX_RUN_INSTRUCTION_LENGTH,
   ruleConditionSchema,
   userContextSchema,
 } from './user-context';

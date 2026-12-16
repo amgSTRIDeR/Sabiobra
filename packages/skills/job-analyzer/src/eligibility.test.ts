@@ -76,8 +76,8 @@ describe('buildEligibilityRequest', () => {
     expect(request.messages.filter((message) => message.cacheBreakpoint)).toHaveLength(2);
   });
 
-  it('adds the run instruction', () => {
-    const request = buildEligibilityRequest(extraction, facts, 'qwen3:8b', { runInstruction: 'LATAM includes Uruguay.' });
+  it('adds the skill instruction', () => {
+    const request = buildEligibilityRequest(extraction, facts, 'qwen3:8b', { skillInstruction: 'LATAM includes Uruguay.' });
 
     expect(joinContinued(request.messages)[1]?.content).toContain('LATAM includes Uruguay.');
   });
@@ -91,13 +91,13 @@ describe('buildEligibilityRequest', () => {
 });
 
 describe('eligibilityKey', () => {
-  const key = eligibilityKey(extraction, facts, 'qwen3:8b', { runInstruction: 'x' });
+  const key = eligibilityKey(extraction, facts, 'qwen3:8b', { skillInstruction: 'x' });
 
   it.each([
-    ['conditions', () => eligibilityKey({ ...extraction, eligibility: [] }, facts, 'qwen3:8b', { runInstruction: 'x' })],
-    ['facts', () => eligibilityKey(extraction, facts.slice(1), 'qwen3:8b', { runInstruction: 'x' })],
-    ['model', () => eligibilityKey(extraction, facts, 'qwen3:4b', { runInstruction: 'x' })],
-    ['run instruction', () => eligibilityKey(extraction, facts, 'qwen3:8b')],
+    ['conditions', () => eligibilityKey({ ...extraction, eligibility: [] }, facts, 'qwen3:8b', { skillInstruction: 'x' })],
+    ['facts', () => eligibilityKey(extraction, facts.slice(1), 'qwen3:8b', { skillInstruction: 'x' })],
+    ['model', () => eligibilityKey(extraction, facts, 'qwen3:4b', { skillInstruction: 'x' })],
+    ['skill instruction', () => eligibilityKey(extraction, facts, 'qwen3:8b')],
   ])('changes with the %s', (_case, other) => {
     expect(other()).not.toBe(key);
   });

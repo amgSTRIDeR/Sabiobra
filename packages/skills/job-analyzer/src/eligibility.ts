@@ -69,9 +69,8 @@ export const ELIGIBILITY_PROMPT: PromptDefinition = {
   id: 'job-analyzer.eligibility',
   version: ELIGIBILITY_PROMPT_VERSION,
   lockedRules: LOCKED_RULES,
-  defaultInstructions: INSTRUCTIONS,
+  capabilityInstruction: INSTRUCTIONS,
   contractReminder: CONTRACT_REMINDER,
-  maxInstructionsLength: 4_000,
 };
 
 const GENERATION = { temperature: 0, maxOutputTokens: 1024, contextLimit: 8192 } as const;
@@ -87,7 +86,7 @@ export function eligibilityKey(
     ELIGIBILITY_PROMPT.id,
     ELIGIBILITY_PROMPT_VERSION,
     model,
-    options.runInstruction?.trim() ?? '',
+    options.skillInstruction?.trim() ?? '',
     eligibilityRefs(extraction),
     facts,
   ]);
@@ -102,7 +101,7 @@ export function buildEligibilityRequest(
   return {
     model,
     messages: assemblePrompt(ELIGIBILITY_PROMPT, {
-      runInstruction: options.runInstruction,
+      skillInstruction: options.skillInstruction,
       // About me first: it is the same for every job, so it stays in the provider's prompt cache.
       data: { tag: 'eligibility_input', value: { candidateFacts: facts, conditions: eligibilityRefs(extraction) } },
       cacheAfter: ['candidateFacts'],

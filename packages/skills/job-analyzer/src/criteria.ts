@@ -91,9 +91,8 @@ export const CRITERIA_PROMPT: PromptDefinition = {
   id: 'job-analyzer.criteria',
   version: CRITERIA_PROMPT_VERSION,
   lockedRules: LOCKED_RULES,
-  defaultInstructions: INSTRUCTIONS,
+  capabilityInstruction: INSTRUCTIONS,
   contractReminder: CONTRACT_REMINDER,
-  maxInstructionsLength: 4_000,
 };
 
 const GENERATION = { temperature: 0, maxOutputTokens: 512, contextLimit: 8192 } as const;
@@ -110,7 +109,7 @@ export function criteriaKey(
     CRITERIA_PROMPT.id,
     CRITERIA_PROMPT_VERSION,
     model,
-    options.runInstruction?.trim() ?? '',
+    options.skillInstruction?.trim() ?? '',
     jobRefs(extraction),
     criteria,
     facts,
@@ -128,7 +127,7 @@ export function buildCriterionRequest(
   return {
     model,
     messages: assemblePrompt(CRITERIA_PROMPT, {
-      runInstruction: options.runInstruction,
+      skillInstruction: options.skillInstruction,
       data: {
         tag: 'criteria_input',
         value: {

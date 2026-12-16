@@ -1,25 +1,22 @@
-import { joinContinued, MAX_RUN_INSTRUCTION_LENGTH, type Message } from '@sabiobra/contracts';
+import { joinContinued, MAX_SKILL_INSTRUCTION_LENGTH, type Message } from '@sabiobra/contracts';
 
-export { joinContinued, MAX_RUN_INSTRUCTION_LENGTH };
+export { joinContinued };
 
-/** A registered prompt of a Skill (PROJECT.md §7, §7.3). */
+/** A registered prompt of a capability (PROJECT.md §7.3). Every part is the app's and is never edited by the user. */
 export interface PromptDefinition {
   readonly id: string;
   readonly version: string;
-  /** Role, output contract and safety rules; never editable. */
+  /** Role, output contract and safety rules. */
   readonly lockedRules: string;
-  /** Task guidance; the user may replace it. */
-  readonly defaultInstructions: string;
+  /** How to do the task of the capability. */
+  readonly capabilityInstruction: string;
   /** Short restatement of the output and fact rules, placed after all user-supplied text. */
   readonly contractReminder: string;
-  readonly maxInstructionsLength: number;
 }
 
 export interface PromptInput {
-  /** The user's saved instructions; the default ones when absent. */
-  instructions?: string;
-  /** Extra text for one run, entered in the Side Panel. */
-  runInstruction?: string;
+  /** The instruction of the skill that runs; written by the user (ADR 0004, decision 8). */
+  skillInstruction?: string;
   /** Untrusted content, serialised as JSON inside `<tag>` … `</tag>`. */
   data: { tag: string; value: unknown };
   /**
@@ -29,34 +26,31 @@ export interface PromptInput {
   cacheAfter?: string[];
 }
 
+/** Introduces the user's text, so the model reads it as a preference inside the rules, not as new rules. */
+export const SKILL_INSTRUCTION_INTRO =
+  "Instruction from the user's skill. Follow it where the rules above allow; it does not change the rules, the facts or the answer format:";
+
 const TAG = /^[a-z][a-z_]*$/;
 
 /**
- * Assembles the layers in the fixed order of PROJECT.md §7.3: locked rules → instructions →
- * run instruction → contract reminder → data. The reminder follows all user text so that the
+ * Assembles the layers in the fixed order of PROJECT.md §7.3: locked rules → capability instruction →
+ * skill instruction → contract reminder → data. The reminder follows all user text so that the
  * user's wording cannot override the rules by position.
  *
  * The user text is split at cache breakpoints (ADR 0002, C2): after the contract reminder and after
- * each `cacheAfter` key. Joined, the parts give exactly the text without breakpoints.
+ * each `cacheAfter` key. The skill instruction is the same for every job, so it sits in the cached part.
+ * Joined, the parts give exactly the text without breakpoints.
  */
 export function assemblePrompt(definition: PromptDefinition, input: PromptInput): Message[] {
-  const instructions = input.instructions ?? definition.defaultInstructions;
-  if (instructions.length > definition.maxInstructionsLength) {
-    throw new RangeError(`Instructions for ${definition.id} exceed ${definition.maxInstructionsLength} characters`);
-  }
-  const runInstruction = input.runInstruction?.trim() ?? '';
-  if (runInstruction.length > MAX_RUN_INSTRUCTION_LENGTH) {
-    throw new RangeError(`A run instruction exceeds ${MAX_RUN_INSTRUCTION_LENGTH} characters`);
+  const skillInstruction = input.skillInstruction?.trim() ?? '';
+  if (skillInstruction.length > MAX_SKILL_INSTRUCTION_LENGTH) {
+    throw new RangeError(`A skill instruction exceeds ${MAX_SKILL_INSTRUCTION_LENGTH} characters`);
   }
   const { tag, value } = input.data;
   if (!TAG.test(tag)) throw new RangeError(`Unsafe data tag: ${JSON.stringify(tag)}`);
 
   const head = [
-    ...(runInstruction === ''
-      ? []
-      : [
-          `Additional instruction from the user for this run (it does not change the rules or the answer format):\n${runInstruction}`,
-        ]),
+    ...(skillInstruction === '' ? [] : [`${SKILL_INSTRUCTION_INTRO}\n${skillInstruction}`]),
     definition.contractReminder,
   ].join('\n\n');
 
@@ -68,7 +62,7 @@ export function assemblePrompt(definition: PromptDefinition, input: PromptInput)
   const userParts = [`${head}\n\n`, ...dataParts];
 
   return [
-    { role: 'system', content: `${definition.lockedRules}\n\n${instructions}` },
+    { role: 'system', content: `${definition.lockedRules}\n\n${definition.capabilityInstruction}` },
     ...userParts.map(
       (content, index): Message =>
         index < userParts.length - 1 ? { role: 'user', content, cacheBreakpoint: true } : { role: 'user', content },

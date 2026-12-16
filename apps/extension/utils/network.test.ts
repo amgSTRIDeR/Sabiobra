@@ -105,7 +105,7 @@ async function hostsOfRun(model: ModelChoice): Promise<string[]> {
   await checkFit(
     (choice) => generateFor(choice, providers),
     stages(),
-    { capture, models: stepModels(model), context, runInstruction: '' },
+    { capture, models: stepModels(model), context, skillInstruction: '' },
     new AbortController().signal,
     () => {},
   );

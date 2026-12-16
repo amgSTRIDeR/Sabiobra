@@ -38,7 +38,7 @@ export interface FitInput {
   models: ActionModels;
   context: UserContext;
   /** Sent to every step but extraction, which stays neutral. */
-  runInstruction: string;
+  skillInstruction: string;
   /** Names a step's model in the progress, so the user sees where the data goes. */
   describeModel?: (choice: ModelChoice) => string;
 }
@@ -69,7 +69,7 @@ export function fitKey(input: FitInput): string {
     modelChoiceKey(input.models['job-analyzer.criteria']),
     aboutMeFacts(input.context.aboutMe),
     input.context.criteria,
-    input.runInstruction.trim(),
+    input.skillInstruction.trim(),
   ]);
 }
 
@@ -89,7 +89,7 @@ export async function checkFit(
   const extract = models['job-analyzer.extract'];
   const match = models['job-analyzer.match'];
   const criteria = models['job-analyzer.criteria'];
-  const options = { runInstruction: input.runInstruction };
+  const options = { skillInstruction: input.skillInstruction };
   const facts = aboutMeFacts(context.aboutMe);
   const steps = [{ name: 'reading the job', model: extract }];
   if (facts.length > 0) steps.push({ name: 'checking eligibility', model: criteria });

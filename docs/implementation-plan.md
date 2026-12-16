@@ -46,7 +46,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [x] Settings move to Options: the Claude API key and model, About me and criteria; the side panel keeps a setup status and follows changes in storage. The run instruction and the saved default instruction are removed: only skills carry instructions (`user.context` version 2, version 1 migrated).
 - [x] Site access (ADR 0005): "Always allow on <host>" after the first click on the icon, the Alt+Shift+J shortcut, Options → Sites with Remove; clearer messages about what was read and how to use a selection.
 - [x] Options → Skills with templates, instruction editor, length limit and the approximate prompt size and cost per run; checks before a run (missing CV, letter or deleted file).
-- [ ] Prompt assembly with the layers of `PROJECT.md` §7.3: capability instruction and general analysis instruction as app layers, the skill instruction as a user layer. Tests: layer order, locked rules always present, user text never after the contract reminder.
+- [x] Prompt assembly with the layers of `PROJECT.md` §7.3: locked rules and the capability instruction as app layers, the skill instruction (up to 8,000 characters) as a user layer; app layers can no longer be replaced. Tests: layer order, locked rules always present, user text never after the contract reminder. For `analyze` the general analysis instruction is the capability instruction of `job-analyzer`.
 - [ ] Side Panel: skill buttons, results per capability; after an analysis, the skills that apply (code, no model call).
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.
 - [ ] Full export and deletion of the profile, library, skills and settings (never the key).
