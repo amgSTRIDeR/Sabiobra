@@ -51,6 +51,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [x] Prompt assembly with the layers of `PROJECT.md` §7.3: locked rules and the capability instruction as app layers, the skill instruction (up to 8,000 characters) as a user layer; app layers can no longer be replaced. Tests: layer order, locked rules always present, user text never after the contract reminder. For `analyze` the general analysis instruction is the capability instruction of `job-analyzer`.
 - [x] Side Panel: a button per skill; a skill with `analyze` checks fit under its instruction (or reads the requirements without About me and criteria) and says which of its parts come later. Default skills from the templates are saved on install.
 - [ ] Side Panel: results per capability once `cv`, `cover-letter` and `text` run; "stop when not a fit"; after an analysis, the skills that apply (code, no model call).
+- [ ] Side Panel redesign (`docs/design/side-panel.md`): two steps (skills, then a result timeline), Graphite and Day themes switched in the header, the page read when a skill runs with the selection used automatically. First the result subject "what · who" (stage P), then the panel.
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.
 - [ ] Full export and deletion of the profile, library, skills and settings (never the key).
 

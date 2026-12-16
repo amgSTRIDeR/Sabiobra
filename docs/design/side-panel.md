@@ -1,0 +1,63 @@
+# Side panel design
+
+Agreed on 2026-12-16. Not yet in code. The mockup is a design canvas on claude.ai (artifact `E5qirEXj28NkmqRRP7bSVy`), owned by the project owner. The page "Redesign" has the chosen variant C (`RC-Ready`, `RC-ReadySelected`, `RC-Result`). The page "Night" has the colours, the logo and the Day theme of every screen.
+
+## Principles
+
+- Calm and friendly: no red, no crosses, no alarm marks. A result that does not fit is shown in a muted colour, never as an error.
+- Few frames and little text. Zones are set apart by background and spacing, not borders. Details go under "Details".
+- The block the user acts on stands out; the rest stays quiet.
+
+## Layout: two steps
+
+1. **Skills.** One button per skill of the active pack, with a hint line under them. The panel never names the subject before the page is read.
+2. **Result.** Whatever the skill made, read top-down as a timeline on a thin line:
+   - "Read the whole page" or "Read the selection", with the subject "what · who" from the pack (ADR 0006); for jobs, job title · company, else the page title;
+   - Fit: the verdict as a small ring with the score, the points to check, "Fit details";
+   - CV: the file and its download.
+
+   A part the skill did not make is not shown: a skill may check fit without a CV, or write a CV without checking fit. Fit and CV are not separate steps.
+
+## Reading the page
+
+The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch.
+
+| State | Hint |
+| --- | --- |
+| No selection | Select text on the page and run a skill. Without a selection, the skill runs on the whole page. |
+| Text selected | Text is selected: the skill will run on it. |
+
+The "Captured text" preview moves under "Details".
+
+## Header
+
+Logo A (a zorzal on a lime square), the name, a theme switch (sun or moon) and Settings (a gear on a raised background). The logo is the same in both themes.
+
+## Themes
+
+| Token | Graphite (dark, default) | Day (light) |
+| --- | --- | --- |
+| bg | #17191C | #F2F1EC |
+| surface | #22252A | #FFFFFF |
+| surface2 | #2B2F35 | #E8E6E0 |
+| line | #33373D | #DAD8D1 |
+| text | #EDEDE8 | #1C1D1F |
+| muted | #A3A8AE | #575A61 |
+| faint | #8B9096 | #6A6D74 |
+| cue (current action) | #C8F560 | #1C1D1F |
+
+Accent: lime #C8F560.
+
+Statuses:
+
+| Status | Colour | Text on Day |
+| --- | --- | --- |
+| fits | muted grass #8DB36B | #3B6420 |
+| check before applying | ochre #D4A84B | #7E5A0E |
+| not a fit | wet asphalt #4B5059 | — |
+
+## Implementation notes
+
+- Seeing a live selection before a run needs access to the tab. Without an always-allowed site, the hint shows the default text, and after navigating the user clicks the icon again (ADR 0005).
+- UI texts stay in English (§2.2). Labels such as "Check before applying" come from the pack.
+- The user checks the panel by hand in Chrome in both themes.
