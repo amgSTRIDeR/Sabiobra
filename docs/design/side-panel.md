@@ -14,7 +14,7 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 2. **Result.** Whatever the skill made, read top-down as a timeline on a thin line:
    - "Read the whole page" or "Read the selection", with the subject "what · who" from the pack (ADR 0006); for jobs, job title · company, else the page title;
    - Fit: the verdict as a small ring with the score, the points to check, "Fit details";
-   - CV: the file and its download.
+   - CV: the tailored CV with its changes marked, each line edited in place by a click (Done, Cancel, Use original, Add a line below, Delete; Enter applies, Escape cancels), and its download.
 
    A part the skill did not make is not shown: a skill may check fit without a CV, or write a CV without checking fit. Fit and CV are not separate steps.
 
@@ -61,6 +61,6 @@ Statuses:
 - Seeing a live selection before a run needs access to the tab. Without an always-allowed site, the hint shows the default text, and after navigating the user clicks the icon again (ADR 0005).
 - UI texts stay in English (§2.2). Labels such as "Check before applying" come from the pack.
 - The panel asks the tab whether text is selected when the pointer enters the panel or the panel is shown; only a yes or no leaves the page.
-- Not built yet: the CV download and its review ("Download PDF", "Review" on the card) wait for the CV export (§10.2); the labels come from the pack with stage P.
+- Lines the user edited are marked "Edited" in blue-grey (#DDE6F1) on the white preview, next to the changes of the tailoring. The labels come from the pack with stage P.
 - The fonts of the mockup (Space Grotesk, Inter) are not bundled: the panel uses them only when installed and falls back to the system font, since an extension page loads no web fonts from the network.
 - The user checks the panel by hand in Chrome in both themes.
