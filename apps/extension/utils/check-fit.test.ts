@@ -9,7 +9,7 @@ import {
 } from '@sabiobra/contracts';
 import { ResultCache } from '@sabiobra/core';
 import { extractionKey, type JobExtraction } from '@sabiobra/job-analyzer';
-import { checkFit, fitKey, type FitStages } from './check-fit';
+import { checkFit, fitKey, fitStepCount, type FitStages } from './check-fit';
 
 const capture: PageCapture = {
   url: 'https://jobs.example.com/1',
@@ -103,15 +103,15 @@ describe('checkFit', () => {
       stages(),
       input,
       new AbortController().signal,
-      (text) => progress.push(text),
+      (step) => progress.push(`${step.step + 1}/${step.steps} ${step.text}`),
     );
 
     expect(progress).toEqual([
-      'Step 1/4: reading the job',
-      'Step 2/4: checking eligibility',
-      'Step 3/4: checking your criteria (1/2)',
-      'Step 3/4: checking your criteria (2/2)',
-      'Step 4/4: matching your About me',
+      '1/4 reading the job',
+      '2/4 checking eligibility',
+      '3/4 checking your criteria (1/2)',
+      '3/4 checking your criteria (2/2)',
+      '4/4 matching your About me',
     ]);
     expect(report).toMatchObject({
       extraction,
@@ -137,10 +137,10 @@ describe('checkFit', () => {
       stages(),
       input,
       new AbortController().signal,
-      (text) => progress.push(text),
+      (step) => progress.push(`${step.step + 1}/${step.steps} ${step.text}`),
     );
 
-    expect(progress).toEqual(['Step 1/4: reading the job', 'Step 2/4: checking eligibility']);
+    expect(progress).toEqual(['1/4 reading the job', '2/4 checking eligibility']);
     expect(report).toMatchObject({
       eligibility: [{ id: 'e1', status: 'fails' }],
       matches: null,
@@ -210,14 +210,10 @@ describe('checkFit', () => {
       stages(),
       input,
       new AbortController().signal,
-      (text) => progress.push(text),
+      (step) => progress.push(`${step.step + 1}/${step.steps} ${step.text}`),
     );
 
-    expect(progress).toEqual([
-      'Step 1/4: reading the job',
-      'Step 2/4: checking eligibility',
-      'Step 3/4: checking your criteria (1/2)',
-    ]);
+    expect(progress).toEqual(['1/4 reading the job', '2/4 checking eligibility', '3/4 checking your criteria (1/2)']);
     expect(report).toMatchObject({
       matches: null,
       matchSkipped: true,
@@ -241,15 +237,15 @@ describe('checkFit', () => {
       stages(),
       { ...input, models: { ...models, 'job-analyzer.match': cloud }, describeModel: (choice) => `on ${choice.model}` },
       new AbortController().signal,
-      (text) => progress.push(text),
+      (step) => progress.push(`${step.step + 1}/${step.steps} ${step.text}`),
     );
 
     expect(progress).toEqual([
-      'Step 1/4: reading the job · on claude-haiku-5-5',
-      'Step 2/4: checking eligibility · on claude-haiku-5-5',
-      'Step 3/4: checking your criteria (1/2) · on claude-haiku-5-5',
-      'Step 3/4: checking your criteria (2/2) · on claude-haiku-5-5',
-      'Step 4/4: matching your About me · on claude-sonnet-5-5',
+      '1/4 reading the job · on claude-haiku-5-5',
+      '2/4 checking eligibility · on claude-haiku-5-5',
+      '3/4 checking your criteria (1/2) · on claude-haiku-5-5',
+      '3/4 checking your criteria (2/2) · on claude-haiku-5-5',
+      '4/4 matching your About me · on claude-sonnet-5-5',
     ]);
   });
 
@@ -318,14 +314,10 @@ describe('checkFit', () => {
       stages(),
       { ...input, context: { ...context, aboutMe: '  \n' } },
       new AbortController().signal,
-      (text) => progress.push(text),
+      (step) => progress.push(`${step.step + 1}/${step.steps} ${step.text}`),
     );
 
-    expect(progress).toEqual([
-      'Step 1/2: reading the job',
-      'Step 2/2: checking your criteria (1/2)',
-      'Step 2/2: checking your criteria (2/2)',
-    ]);
+    expect(progress).toEqual(['1/2 reading the job', '2/2 checking your criteria (1/2)', '2/2 checking your criteria (2/2)']);
     expect(report).toMatchObject({ eligibility: [], matches: null, matchSkipped: false, score: null });
   });
 
@@ -368,5 +360,15 @@ describe('fitKey', () => {
     ['skill instruction', () => fitKey({ ...input, skillInstruction: '' })],
   ])('changes with the %s', (_case, other) => {
     expect(other()).not.toBe(key);
+  });
+});
+
+describe('fitStepCount', () => {
+  it.each([
+    ['About me and criteria', context, 4],
+    ['About me alone', { ...context, criteria: [] }, 3],
+    ['criteria alone', { ...context, aboutMe: '  \n' }, 2],
+  ])('counts the steps the check runs with %s', (_case, user, count) => {
+    expect(fitStepCount(user)).toBe(count);
   });
 });

@@ -60,6 +60,37 @@ export interface FitReport {
   usage: StageUsage[];
 }
 
+/** The step of the check that runs now: its index from 0, the number of steps and what it does. */
+export interface FitProgress {
+  step: number;
+  steps: number;
+  text: string;
+}
+
+/** Each step of the check and the action whose model it runs on; the eligibility check runs on the criteria model. */
+const STEP_MODEL = {
+  'reading the job': 'job-analyzer.extract',
+  'checking eligibility': 'job-analyzer.criteria',
+  'checking your criteria': 'job-analyzer.criteria',
+  'matching your About me': 'job-analyzer.match',
+} as const satisfies Record<string, keyof ActionModels>;
+
+/** The steps the check runs for this profile; a ruled-out job skips the last ones. */
+function fitSteps(context: UserContext): (keyof typeof STEP_MODEL)[] {
+  const facts = aboutMeFacts(context.aboutMe).length > 0;
+  return [
+    'reading the job',
+    ...(facts ? (['checking eligibility'] as const) : []),
+    ...(context.criteria.length > 0 ? (['checking your criteria'] as const) : []),
+    ...(facts ? (['matching your About me'] as const) : []),
+  ];
+}
+
+/** How many steps the check runs for this profile, known before it starts. */
+export function fitStepCount(context: UserContext): number {
+  return fitSteps(context).length;
+}
+
 /** Fingerprint of everything a fit report depends on. */
 export function fitKey(input: FitInput): string {
   return JSON.stringify([
@@ -83,7 +114,7 @@ export async function checkFit(
   stages: FitStages,
   input: FitInput,
   signal: AbortSignal,
-  setProgress: (progress: string) => void,
+  setProgress: (progress: FitProgress) => void,
 ): Promise<FitReport> {
   const { capture, models, context } = input;
   const extract = models['job-analyzer.extract'];
@@ -91,16 +122,13 @@ export async function checkFit(
   const criteria = models['job-analyzer.criteria'];
   const options = { skillInstruction: input.skillInstruction };
   const facts = aboutMeFacts(context.aboutMe);
-  const steps = [{ name: 'reading the job', model: extract }];
-  if (facts.length > 0) steps.push({ name: 'checking eligibility', model: criteria });
-  if (context.criteria.length > 0) steps.push({ name: 'checking your criteria', model: criteria });
-  if (facts.length > 0) steps.push({ name: 'matching your About me', model: match });
+  const steps = fitSteps(context).map((name) => ({ name, model: models[STEP_MODEL[name]] }));
   let step = 0;
   const report = (index: number, detail: string) => {
     const current = steps[index];
     if (current === undefined) return;
     const model = input.describeModel ? ` · ${input.describeModel(current.model)}` : '';
-    setProgress(`Step ${index + 1}/${steps.length}: ${current.name}${detail}${model}`);
+    setProgress({ step: index, steps: steps.length, text: `${current.name}${detail}${model}` });
   };
   const next = () => {
     report(step, '');

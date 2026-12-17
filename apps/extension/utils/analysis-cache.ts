@@ -3,6 +3,7 @@ import { ResultCache, SingleTaskRunner } from '@sabiobra/core';
 import type { TailoredCv } from '@sabiobra/cv-builder';
 import type { CriterionResult, EligibilityCheck, JobExtraction, RequirementMatch } from '@sabiobra/job-analyzer';
 import type { FitReport, FitStages } from './check-fit';
+import type { RunProgress } from './run-progress';
 import { TabResults } from './tab-results';
 import type { StageUsage } from './usage';
 import type { CvResult } from './write-cv';
@@ -41,7 +42,7 @@ export const tailoredCvs = new ResultCache<TailoredCv>(20);
  * One analysis at a time for the whole panel; it keeps running while the user switches tabs.
  * Finished results are reused for an unchanged page.
  */
-export const analysisRunner = new SingleTaskRunner<PanelResult, AnalysisMeta>(new ResultCache<PanelResult>(20));
+export const analysisRunner = new SingleTaskRunner<PanelResult, AnalysisMeta, RunProgress>(new ResultCache<PanelResult>(20));
 
 /** The result a tab showed last, shown again when the user comes back to the tab. */
 export interface TabResult {

@@ -291,6 +291,29 @@
 }
 .cv-line {
   font-size: 12.5px;
+  /* File names can be one long word. */
+  overflow-wrap: anywhere;
+}
+/* The list takes the card's width, so a long file name is cut inside it instead of widening the card. */
+.cv-choose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.cv-choose select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 .cv-download {
   min-height: 46px;
@@ -369,48 +392,69 @@
   white-space: nowrap;
 }
 
-/* A running step: its dot breathes and a short bar runs along under the title. */
+/*
+ * A running step: its dot breathes; the ring fills by the steps done while a short arc runs around
+ * it, under the filled part, so it shows only on what is left.
+ */
 .dot-busy {
   animation: breathe 1.6s ease-in-out infinite;
 }
-.progress {
-  position: relative;
-  width: 100%;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--line);
+.run {
+  display: flex;
+  gap: 12px;
+  align-items: center;
 }
-.progress::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 35%;
-  border-radius: inherit;
-  background: var(--cue);
-  animation: run 1.4s ease-in-out infinite;
+.run-ring {
+  flex: none;
+}
+.run-track,
+.run-spin,
+.run-fill {
+  fill: none;
+  stroke-width: 4;
+}
+.run-track {
+  stroke: var(--line);
+}
+.run-spin {
+  stroke: color-mix(in srgb, var(--cue) 45%, transparent);
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 1.3s linear infinite;
+}
+.run-fill {
+  stroke: var(--cue);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.7s ease-out;
+}
+.run-count {
+  fill: var(--text);
+  font:
+    600 11px Inter,
+    system-ui,
+    sans-serif;
 }
 @keyframes breathe {
   50% {
     box-shadow: 0 0 0 6px color-mix(in srgb, var(--cue) 25%, transparent);
   }
 }
-@keyframes run {
-  from {
-    transform: translateX(-100%);
-  }
+@keyframes spin {
   to {
-    transform: translateX(290%);
+    transform: rotate(360deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .dot-busy,
-  .progress::after {
+  .run-spin {
     animation: none;
   }
-  .progress::after {
-    width: 100%;
-    opacity: 0.5;
+  .run-spin {
+    display: none;
+  }
+  .run-fill {
+    transition: none;
   }
 }
 
@@ -418,7 +462,12 @@
 .skill:focus-visible,
 .link:focus-visible,
 .cv-download:focus-visible,
+.cv-choose select:focus-visible,
 .details > summary:focus-visible {
   outline: 2px solid var(--cue);
   outline-offset: 2px;
+}
+/* On the lime card a lime outline would not show. */
+.cv-card :focus-visible {
+  outline-color: var(--ink);
 }

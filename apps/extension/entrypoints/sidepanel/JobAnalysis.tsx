@@ -21,7 +21,8 @@ import {
   type TabResult,
 } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
-import { checkFit, fitKey } from '@/utils/check-fit';
+import { checkFit, fitKey, fitStepCount } from '@/utils/check-fit';
+import { runProgress, type RunPlan, type RunProgress } from '@/utils/run-progress';
 import { skillLine } from '@/utils/skill-line';
 import { skillProblems } from '@/utils/skills';
 import { meter } from '@/utils/usage';
@@ -32,7 +33,7 @@ import type { ReadyModels } from '@/hooks/use-ready-models';
 import { CvStep } from './CvStep';
 import { ExtractionView } from './ExtractionView';
 import { FitStep } from './FitStep';
-import { Subject, TimelineStep } from './Timeline';
+import { RunStatus, Subject, TimelineStep } from './Timeline';
 import { UsageView } from './UsageView';
 import { PageReadError, readForSkill } from './read-page';
 
@@ -47,8 +48,9 @@ interface SkillInput {
 
 type AnalysisState =
   | { status: 'idle' }
-  | { status: 'reading'; skillName: string }
-  | { status: 'analyzing'; skillName: string; scope: Scope }
+  | { status: 'reading'; skillName: string; progress: RunProgress }
+  // `progress` stands until the running task reports its own.
+  | { status: 'analyzing'; skillName: string; scope: Scope; progress: RunProgress | null }
   | ({ status: 'done' } & TabResult)
   | { status: 'cancelled' }
   | { status: 'failed'; message: string };
@@ -161,7 +163,7 @@ export function JobAnalysis(props: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `follow` only sets state; this runs once per tab, as the panel keys this view by tab.
   useEffect(() => {
     if (ownRunning) {
-      setState({ status: 'analyzing', skillName: ownRunning.meta.skillName, scope: ownRunning.meta.scope });
+      setState({ status: 'analyzing', skillName: ownRunning.meta.skillName, scope: ownRunning.meta.scope, progress: null });
       void follow(ownRunning.promise, ownRunning.meta, null, null);
       return;
     }
@@ -178,9 +180,14 @@ export function JobAnalysis(props: {
   ) => {
     const visit = tabResults.visit(tab);
     setChoosing(false);
+    const kind = kindOf(skill);
+    const plan: RunPlan = {
+      analysisSteps: kind === 'fit' && userContext !== null ? fitStepCount(userContext) : 1,
+      cv: writesCv(skill) && library !== null,
+    };
     let input = again;
     if (input === null) {
-      setState({ status: 'reading', skillName: skill.name });
+      setState({ status: 'reading', skillName: skill.name, progress: runProgress(plan, { phase: 'read' }) });
       try {
         input = await readForSkill();
       } catch (error) {
@@ -198,22 +205,28 @@ export function JobAnalysis(props: {
     }
 
     const generator = (choice: ModelChoice) => generateFor(choice, buildProviders(providers));
-    const kind = kindOf(skill);
-    setState({ status: 'analyzing', skillName: skill.name, scope });
+    setState({
+      status: 'analyzing',
+      skillName: skill.name,
+      scope,
+      progress: runProgress(plan, { phase: 'analysis', step: 0, text: 'starting' }),
+    });
     const startedAt = performance.now();
     const meta: AnalysisMeta = { tabId: tab, kind, skillName: skill.name, scope, capture, startedAt };
     const extract = models['job-analyzer.extract'];
     const tailor = models['cv-builder.tailor'];
 
-    const analyse = async (signal: AbortSignal, setProgress: (progress: string) => void): Promise<AnalysisResult> => {
+    const analyse = async (signal: AbortSignal, setProgress: (progress: RunProgress) => void): Promise<AnalysisResult> => {
       if (kind === 'fit' && userContext !== null) {
         await checkProviderAccess(Object.values(models), providers, hasPermission);
         return {
           kind: 'fit',
-          report: await checkFit(generator, fitStages, fitInput(capture, models, skill, userContext), signal, setProgress),
+          report: await checkFit(generator, fitStages, fitInput(capture, models, skill, userContext), signal, (step) =>
+            setProgress(runProgress(plan, { phase: 'analysis', step: step.step, text: step.text })),
+          ),
         };
       }
-      setProgress(`reading the job · ${modelLabel(extract)}`);
+      setProgress(runProgress(plan, { phase: 'analysis', step: 0, text: `reading the job · ${modelLabel(extract)}` }));
       await checkProviderAccess(writesCv(skill) ? [extract, tailor] : [extract], providers, hasPermission);
       const counter = meter('extract', extract, generator(extract));
       const key = extractionKey(capture, modelChoiceKey(extract));
@@ -226,14 +239,14 @@ export function JobAnalysis(props: {
     const writeTheCv = async (
       analysis: AnalysisResult,
       signal: AbortSignal,
-      setProgress: (progress: string) => void,
+      setProgress: (progress: RunProgress) => void,
     ): Promise<CvResult | null> => {
       if (!writesCv(skill) || library === null) return null;
       const verdict = analysis.kind === 'fit' ? (analysis.report.verdict?.verdict ?? null) : null;
       const reason = cvSkipReason(skill, verdict);
       if (reason !== null) return { status: 'skipped', reason };
       const extraction = analysis.kind === 'fit' ? analysis.report.extraction : analysis.extraction;
-      setProgress(`writing the CV · ${modelLabel(tailor)}`);
+      setProgress(runProgress(plan, { phase: 'cv', text: `writing the CV · ${modelLabel(tailor)}` }));
       const { outcome, usage } = await writeCv(
         generator(tailor),
         tailoredCvs,
@@ -330,23 +343,30 @@ export function JobAnalysis(props: {
         {state.status === 'idle' && (
           <TimelineStep mark="idle" title={<span className="placeholder">Results will appear here</span>} last />
         )}
-        {state.status === 'reading' && (
-          <TimelineStep mark="cue" title="Reading the page…" last busy>
-            <p className="note" role="status">
+        {/* One element for both, so that the ring keeps filling from reading the page on. */}
+        {(state.status === 'reading' || state.status === 'analyzing') && (
+          <TimelineStep
+            mark="cue"
+            title={
+              state.status === 'reading'
+                ? 'Reading the page…'
+                : state.scope === 'selection'
+                  ? 'Read the selection'
+                  : 'Read the whole page'
+            }
+            last
+            busy
+          >
+            <RunStatus progress={(state.status === 'analyzing' && ownRunning?.progress) || state.progress}>
               {state.skillName}
-            </p>
-          </TimelineStep>
-        )}
-        {state.status === 'analyzing' && (
-          <TimelineStep mark="cue" title={state.scope === 'selection' ? 'Read the selection' : 'Read the whole page'} last busy>
-            <p className="note" role="status">
-              {state.skillName}
-              {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… This can take a few minutes; you can switch tabs
-              meanwhile.
-            </p>
-            <button type="button" className="link" onClick={() => analysisRunner.cancel()}>
-              Cancel
-            </button>
+              {state.status === 'analyzing' &&
+                `${ownRunning?.progress ? ` · ${ownRunning.progress.text}` : ''}… This can take a few minutes; you can switch tabs meanwhile.`}
+            </RunStatus>
+            {state.status === 'analyzing' && (
+              <button type="button" className="link" onClick={() => analysisRunner.cancel()}>
+                Cancel
+              </button>
+            )}
           </TimelineStep>
         )}
         {state.status === 'cancelled' && (
