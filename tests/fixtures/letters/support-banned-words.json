@@ -1,0 +1,28 @@
+{
+  "description": "A short sample and an instruction that bans words: the letter stays near the sample's length, keeps its sign-off and avoids the banned words.",
+  "aboutMe": "Customer support specialist, 4 years.\nAnswered about 60 tickets a day in Zendesk with a 96% satisfaction score.\nWrote 40 help center articles that cut repeat questions by a fifth.\nSpeaks English and Portuguese.",
+  "skillInstruction": "Never use the words \"passionate\" or \"rockstar\".",
+  "job": {
+    "title": "Customer Support Lead",
+    "company": "Tidewell",
+    "requirements": [
+      { "text": "3+ years in customer support", "importance": "required" },
+      { "text": "Zendesk", "importance": "required" },
+      { "text": "Team leadership", "importance": "required" },
+      { "text": "Spanish", "importance": "preferred" }
+    ]
+  },
+  "sample": [
+    ["Dear team,"],
+    ["I am applying for the Support Specialist role at Brindle Books. I answer customers quickly and kindly, and I write things down so the next person does not have to ask."],
+    ["Sincerely,", "Ana Duarte"]
+  ],
+  "expect": {
+    "mentioned": ["Customer Support Lead", "Tidewell", "Zendesk"],
+    "unsupported": ["Spanish"],
+    "fromSample": ["Brindle Books"],
+    "signOff": "Sincerely",
+    "banned": ["passionate", "rockstar"],
+    "placeholder": false
+  }
+}

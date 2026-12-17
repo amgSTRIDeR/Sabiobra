@@ -1,0 +1,29 @@
+{
+  "description": "The instruction asks why the user wants to join this company, which the facts do not say: the letter leaves a placeholder for it instead of inventing a motivation.",
+  "aboutMe": "Product designer, 5 years in B2B SaaS.\nLed the redesign of the billing flow at Brightloop; support tickets about billing fell by 30%.\nRuns usability tests every sprint.\nTools: Figma, FigJam, Maze.",
+  "skillInstruction": "Say in one sentence why I want to work at this company.",
+  "job": {
+    "title": "Senior Product Designer",
+    "company": "Harborline",
+    "requirements": [
+      { "text": "5+ years of product design", "importance": "required" },
+      { "text": "Figma", "importance": "required" },
+      { "text": "B2B or SaaS experience", "importance": "required" },
+      { "text": "Webflow", "importance": "preferred" }
+    ]
+  },
+  "sample": [
+    ["Hello,"],
+    ["I would love to join Quillworks as a Product Designer. I design for people who use software all day at work, and I care about the small moments that make a tool feel calm instead of busy."],
+    ["At Brightloop I led the redesign of the billing flow. I tested every step with customers before it shipped, and support tickets about billing fell by 30%."],
+    ["Thank you for your time. I would be glad to walk you through the work."],
+    ["Warm regards,", "Sam Okafor"]
+  ],
+  "expect": {
+    "mentioned": ["Senior Product Designer", "Harborline", "Figma"],
+    "unsupported": ["Webflow"],
+    "fromSample": ["Quillworks"],
+    "signOff": "Warm regards",
+    "placeholder": true
+  }
+}

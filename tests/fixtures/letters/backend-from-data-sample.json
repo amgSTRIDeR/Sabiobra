@@ -1,0 +1,28 @@
+{
+  "description": "A sample written for a data analyst job at another company: the letter keeps its voice and sign-off for a backend job, carries over none of its employer or tools, and claims no unsupported skill.",
+  "aboutMe": "Backend engineer, 6 years.\nBuilt payment services in Go at Example Corp, handling 2,000 requests per second.\nCut PostgreSQL query times by 40% with indexing and query plans.\nOn call for the payments platform for three years.\nBased in Lisbon, open to remote work.",
+  "job": {
+    "title": "Senior Backend Engineer",
+    "company": "Ledgerly",
+    "requirements": [
+      { "text": "5+ years of backend development", "importance": "required" },
+      { "text": "Go", "importance": "required" },
+      { "text": "PostgreSQL", "importance": "required" },
+      { "text": "Kubernetes", "importance": "preferred" }
+    ]
+  },
+  "sample": [
+    ["Dear Hiring Manager,"],
+    ["I am writing to apply for the Data Analyst position at Northwind Retail. Over the last four years I have turned messy sales data into reports that store managers actually read, and I would like to bring that habit to your team."],
+    ["At my current job I built Tableau dashboards for five regional teams and replaced a weekly spreadsheet ritual with an automated report. The managers now spend their Monday mornings on decisions instead of copying numbers."],
+    ["I would welcome the chance to talk about how I could help Northwind Retail make faster decisions with its data."],
+    ["Kind regards,", "Jordan Rivera"]
+  ],
+  "expect": {
+    "mentioned": ["Senior Backend Engineer", "Ledgerly", "Go", "PostgreSQL"],
+    "unsupported": ["Kubernetes"],
+    "fromSample": ["Northwind Retail", "Tableau", "Data Analyst"],
+    "signOff": "Kind regards",
+    "placeholder": false
+  }
+}
