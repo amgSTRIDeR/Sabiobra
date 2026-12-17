@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { probePageAccess, probeSelection, type ExecuteScript } from '@/utils/page-access';
+import { probePageAccess, selectionFromMessage, watchSelection, type ExecuteScript } from '@/utils/page-access';
 import { sitePattern } from '@/utils/site-access';
 
 export type PageAccess =
@@ -82,9 +82,10 @@ export function useActionShortcut(): string | null {
 }
 
 /**
- * Whether text is selected in the readable tab, for the hint above the skills. Chrome tells the
- * panel nothing about selections, so the tab is asked again when the pointer comes into the panel
- * or the panel is shown: that is when the user turns from the page to the skills.
+ * Whether text is selected in the readable tab, for "Runs on" above the skills. Chrome tells the
+ * panel nothing about selections, so the tab gets a small listener that sends a yes or no when the
+ * selection changes. The tab is also asked again when a page loads, the pointer comes into the
+ * panel or the panel is shown, for pages where the listener is not there yet.
  */
 export function useSelectionHint(tabId: number | null): boolean {
   const [selected, setSelected] = useState(false);
@@ -93,19 +94,31 @@ export function useSelectionHint(tabId: number | null): boolean {
     if (tabId === null) return;
     let disposed = false;
     const probe = () => {
-      void probeSelection(executeScript, tabId).then((found) => {
+      void watchSelection(executeScript, tabId).then((found) => {
         if (!disposed) setSelected(found);
       });
+    };
+    // The page says at once when its selection changes; the probes below catch what it cannot, such as a new page.
+    const onMessage = (message: unknown, sender: { tab?: { id?: number } }) => {
+      const found = selectionFromMessage(message);
+      if (found !== null && sender.tab?.id === tabId) setSelected(found);
+    };
+    const onUpdated = (id: number, change: { status?: string }) => {
+      if (id === tabId && change.status === 'complete') probe();
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') probe();
     };
     probe();
+    browser.runtime.onMessage.addListener(onMessage);
+    browser.tabs.onUpdated.addListener(onUpdated);
     document.documentElement.addEventListener('pointerenter', probe);
     window.addEventListener('focus', probe);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       disposed = true;
+      browser.runtime.onMessage.removeListener(onMessage);
+      browser.tabs.onUpdated.removeListener(onUpdated);
       document.documentElement.removeEventListener('pointerenter', probe);
       window.removeEventListener('focus', probe);
       document.removeEventListener('visibilitychange', onVisibility);
