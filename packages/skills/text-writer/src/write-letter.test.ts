@@ -117,11 +117,12 @@ describe('buildLetterRequest without a PDF sample', () => {
   } satisfies LetterInput;
   const noBase = { ...input, base: { kind: 'none', header } } satisfies LetterInput;
 
-  it('sends a text sample as it is, with the name to sign with and its length for "keep the length"', () => {
+  it('sends a text sample as it is, without the name, and its length for "keep the length"', () => {
     const request = buildLetterRequest(textBase, 'model-x');
     const user = userText(request.messages);
     expect(user).toContain('"sampleLetter":"Hi team,\\n\\nI build data tools that people enjoy.\\n\\nCheers,\\nJordan"');
-    expect(user).toContain('"jobSeekerName":"Jordan Rivera"');
+    // The name comes from the form card, which is never part of a prompt: code signs the letter.
+    expect(user).not.toContain('Jordan Rivera');
     expect(request.messages[0]!.content).toContain('about 10 words');
     expect(request.messages[0]!.content).toContain('Follow the sample letter');
   });
@@ -131,17 +132,34 @@ describe('buildLetterRequest without a PDF sample', () => {
     const system = request.messages[0]!.content;
     const user = userText(request.messages);
     expect(user).not.toContain('sampleLetter');
-    expect(user).toContain('"jobSeekerName":"Jordan Rivera"');
+    expect(user).not.toContain('Jordan Rivera');
     expect(system).not.toContain('Keep the length');
     expect(system).not.toContain('Follow the sample letter');
     expect(system).toContain('three or four short paragraphs');
     expect(request.messages.filter((message) => message.cacheBreakpoint).length).toBe(2);
   });
 
-  it('writes the letter under the given header', async () => {
-    const generate = vi.fn().mockResolvedValueOnce(result({ paragraphs: [['Hi.']], factIds: [] }));
+  it('writes the letter under the given header and signs it with the name there', async () => {
+    const generate = vi.fn().mockResolvedValueOnce(result({ paragraphs: [['Hi.'], ['Best regards,']], factIds: [] }));
     const written = await writeLetter(generate, noBase, 'model-x', new AbortController().signal);
     expect(written.document.header).toEqual(header);
+    expect(written.document.paragraphs.at(-1)).toEqual([[{ text: 'Best regards,' }], [{ text: 'Jordan Rivera' }]]);
+  });
+
+  it('does not sign twice when the letter already ends with the name, and signs a placeholder name too', () => {
+    const facts = textFacts(input.aboutMe);
+    const signed = parseLetter(result({ paragraphs: [['Hi.'], ['Best,', 'Jordan Rivera']], factIds: [] }), header, facts, true);
+    expect(signed.document.paragraphs.at(-1)).toEqual([[{ text: 'Best,' }], [{ text: 'Jordan Rivera' }]]);
+
+    const unnamed = { name: '[[your name]]', lines: [] };
+    const placeholder = parseLetter(result({ paragraphs: [['Hi.'], ['Best,']], factIds: [] }), unnamed, facts, true);
+    expect(placeholder.document.paragraphs.at(-1)).toEqual([[{ text: 'Best,' }], [{ text: '[[your name]]' }]]);
+  });
+
+  it('leaves a PDF sample letter to sign itself, as the sample does', () => {
+    const facts = textFacts(input.aboutMe);
+    const written = parseLetter(result({ paragraphs: [['Best,', 'Jordan']], factIds: [] }), sample.header, facts);
+    expect(written.document.paragraphs).toEqual([[[{ text: 'Best,' }], [{ text: 'Jordan' }]]]);
   });
 });
 describe('parseLetter', () => {

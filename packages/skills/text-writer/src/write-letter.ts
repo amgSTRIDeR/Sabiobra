@@ -99,20 +99,21 @@ The letter is a list of paragraphs, each a list of its lines: a line break insid
 function instructions(base: LetterBase['kind']): string {
   const structure =
     base === 'none'
-      ? "- Write a short greeting, three or four short paragraphs and a sign-off with the job seeker's name (jobSeekerName)."
+      ? '- Write a short greeting, three or four short paragraphs and a sign-off such as "Best regards,".'
       : "- Follow the sample letter: its greeting and sign-off, its order of parts, its tone and its paragraph count. Where the sample has a date, write today's date in the sample's format.";
   const defaults = [
     '- Write in English, in plain text without Markdown, in the first person of the job seeker.',
     structure,
-    ...(base === 'text'
-      ? [
-          "- Take only the sample's voice and structure: leave out any header or contacts it has, and sign with the job seeker's name (jobSeekerName).",
-        ]
-      : []),
+    ...(base === 'text' ? ["- Take only the sample's voice and structure: leave out any header, contacts and name it has."] : []),
     "- Name the role and the company, and connect the job's main requirements with the facts that show them.",
     '- Be specific: no flattery, no filler, no claims of passion the facts do not support.',
   ];
-  return `${FORMAT}\n\nDefaults; the user's instruction overrides them:\n${defaults.join('\n')}`;
+  // Without a PDF sample the name comes from the form card, which never goes to the model: code signs.
+  const signing =
+    base === 'letter'
+      ? ''
+      : "\nEnd with the sign-off alone: the job seeker's name under it is added by code, so do not write it.";
+  return `${FORMAT}${signing}\n\nDefaults; the user's instruction overrides them:\n${defaults.join('\n')}`;
 }
 
 // Structured output constrains the form only, so the model sees the field structure here.
@@ -147,8 +148,8 @@ export function letterHeader(base: LetterBase): LetterHeader {
 }
 
 /**
- * The name, About me and the sample are the same for every job, so they come first and stay in the
- * provider's prompt cache. A PDF sample signs with its own name, so the name goes only without one.
+ * About me and the sample are the same for every job, so they come first and stay in the
+ * provider's prompt cache. The user's name is never sent: a PDF sample signs as the sample does, else code signs.
  */
 export function buildLetterRequest(input: LetterInput, model: string): GenerateRequest {
   const facts = textFacts(input.aboutMe);
@@ -159,7 +160,6 @@ export function buildLetterRequest(input: LetterInput, model: string): GenerateR
     requirements: input.job.requirements.map(({ text, importance }) => ({ text, importance })),
   };
   const value = {
-    ...(input.base.kind === 'letter' ? {} : { jobSeekerName: input.base.header.name }),
     ...(facts.length > 0 ? { candidateFacts: facts } : {}),
     ...(sample === null ? {} : { sampleLetter: sample }),
     job,
@@ -178,11 +178,19 @@ export function buildLetterRequest(input: LetterInput, model: string): GenerateR
 }
 
 /** Checks the answer: some paragraphs within the bounds, citing only facts that exist; the letter goes under `header`. */
-export function parseLetter(result: GenerateResult, header: LetterHeader, facts: readonly TextFact[]): WrittenLetter {
+export function parseLetter(
+  result: GenerateResult,
+  header: LetterHeader,
+  facts: readonly TextFact[],
+  /** Code signs the letter with the header's name, unless its last line is that name already. */
+  sign = false,
+): WrittenLetter {
   const answer = parseJson(result, letterAnswerSchema);
   const paragraphs = answer.paragraphs.map((lines) => lines.map((line) => line.trim()).filter((line) => line !== ''));
   if (paragraphs.length === 0) throw new SchemaInvalidError('The model answer has no letter');
   if (paragraphs.some((lines) => lines.length === 0)) throw new SchemaInvalidError('The letter has an empty paragraph');
+  const last = paragraphs.at(-1)!;
+  if (sign && last.at(-1) !== header.name) last.push(header.name);
   if (paragraphs.length > MAX_PARAGRAPHS) throw new SchemaInvalidError(`The letter has more than ${MAX_PARAGRAPHS} paragraphs`);
   if (paragraphs.some((lines) => lines.length > MAX_PARAGRAPH_LINES)) {
     throw new SchemaInvalidError(`A paragraph has more than ${MAX_PARAGRAPH_LINES} lines`);
@@ -215,7 +223,7 @@ export async function writeLetter(
   const facts = textFacts(input.aboutMe);
   const call = {
     request: buildLetterRequest(input, model),
-    parse: (result: GenerateResult) => parseLetter(result, letterHeader(input.base), facts),
+    parse: (result: GenerateResult) => parseLetter(result, letterHeader(input.base), facts, input.base.kind !== 'letter'),
   };
   return generateStructured(generate, call, signal);
 }
