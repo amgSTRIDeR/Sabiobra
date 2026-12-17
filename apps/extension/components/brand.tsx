@@ -1,3 +1,4 @@
+import { Tooltip } from './Tooltip';
 import { useEffect } from 'react';
 import { useStored } from '@/hooks/use-stored';
 import { loadTheme, saveTheme, THEME_KEY, type Theme } from '@/utils/theme-setting';
@@ -19,15 +20,16 @@ export function ThemeSwitch(props: { theme: Theme }) {
   const dark = props.theme === 'graphite';
   const label = dark ? 'Light theme' : 'Dark theme';
   return (
-    <button
-      type="button"
-      className="icon-button"
-      aria-label={label}
-      title={label}
-      onClick={() => void saveTheme(browser.storage.local, dark ? 'day' : 'graphite')}
-    >
-      {dark ? <SunIcon /> : <MoonIcon />}
-    </button>
+    <Tooltip text={label}>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={label}
+        onClick={() => void saveTheme(browser.storage.local, dark ? 'day' : 'graphite')}
+      >
+        {dark ? <SunIcon /> : <MoonIcon />}
+      </button>
+    </Tooltip>
   );
 }
 

@@ -8,6 +8,7 @@ import { tabResults } from '@/utils/analysis-cache';
 import type { SettingsTab } from '@/utils/settings-tab';
 import type { SetupStatus } from '@/utils/setup-status';
 import { useTheme } from '@/components/brand';
+import { Tooltip } from '@/components/Tooltip';
 import { Header } from './Header';
 import { JobAnalysis } from './JobAnalysis';
 import './panel.css';
@@ -163,9 +164,11 @@ function AccessStatus(props: { access: PageAccess }) {
         <span>
           <span className="site-host">{host}</span> · always allowed
         </span>
-        <button type="button" className="site-remove" onClick={remove} title="Later visits will need a click on the icon again.">
-          Remove
-        </button>
+        <Tooltip text="Later visits will need a click on the icon again.">
+          <button type="button" className="site-button site-remove" onClick={remove}>
+            Remove
+          </button>
+        </Tooltip>
       </p>
     );
   }
@@ -179,9 +182,11 @@ function AccessStatus(props: { access: PageAccess }) {
       <span>
         <span className="site-host">{host}</span> · this visit only
       </span>
-      <button type="button" className="site-allow" onClick={allow} title="Later visits to this site need no click on the icon.">
-        Always allow
-      </button>
+      <Tooltip text="Later visits to this site need no click on the icon.">
+        <button type="button" className="site-button site-allow" onClick={allow}>
+          Always allow
+        </button>
+      </Tooltip>
       {refused && <span role="status">Not allowed: the icon still works each time.</span>}
     </p>
   );

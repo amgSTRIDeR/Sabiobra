@@ -38,6 +38,7 @@ import { FitStep } from './FitStep';
 import { RunStatus, Subject, TimelineStep } from './Timeline';
 import { UsageView } from './UsageView';
 import { PageReadError, readForSkill } from './read-page';
+import { Tooltip } from '@/components/Tooltip';
 
 type Kind = AnalysisMeta['kind'];
 type Scope = AnalysisMeta['scope'];
@@ -330,19 +331,19 @@ export function JobAnalysis(props: {
         )}
         <div className="skill-list">
           {skills?.map((skill) => (
-            <button
-              key={skill.id}
-              type="button"
-              className="skill"
-              onClick={() => start(skill)}
-              disabled={cannotStart || blocked(skill) !== null}
-              title={blocked(skill) ?? skillLine(skill.capabilities)}
-            >
-              <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
-                <path d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z" fill="currentColor" />
-              </svg>
-              {skill.name}
-            </button>
+            <Tooltip key={skill.id} text={blocked(skill) ?? skillLine(skill.capabilities)}>
+              <button
+                type="button"
+                className="skill"
+                onClick={() => start(skill)}
+                disabled={cannotStart || blocked(skill) !== null}
+              >
+                <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+                  <path d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z" fill="currentColor" />
+                </svg>
+                {skill.name}
+              </button>
+            </Tooltip>
           ))}
         </div>
         {!hasProfile && userContext !== null && (

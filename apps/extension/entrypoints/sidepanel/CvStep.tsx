@@ -16,6 +16,7 @@ import {
   startDraft,
 } from '@sabiobra/cv-builder';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Tooltip } from '@/components/Tooltip';
 import { tailoredFileName } from '@/utils/cv-file-name';
 import type { CvOutcome, CvResult } from '@/utils/write-cv';
 import { TimelineStep } from './Timeline';
@@ -92,7 +93,9 @@ export function CvStep(props: {
     <TimelineStep mark="cue" title="CV" last={last}>
       <section className="cv-result" aria-label="Tailored CV">
         <p className="cv-meta">
-          <span title={`Picked: ${PICKED_BY[cv.pickedBy]}`}>{cv.fileName}</span>
+          <Tooltip text={`Picked: ${PICKED_BY[cv.pickedBy]}`}>
+            <span className="cv-file">{cv.fileName}</span>
+          </Tooltip>
           {' · '}
           {operations.length === 0 ? 'no changes' : `${operations.length} ${operations.length === 1 ? 'change' : 'changes'}`}
           {edits > 0 && ` · ${edits} ${edits === 1 ? 'edit' : 'edits'}`}

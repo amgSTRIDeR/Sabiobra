@@ -285,7 +285,7 @@
   /* File names can be one long word. */
   overflow-wrap: anywhere;
 }
-.cv-meta span[title] {
+.cv-file {
   color: var(--text);
 }
 .cv-note {
@@ -440,7 +440,7 @@
   font-weight: 600;
 }
 
-/* Changes in the CV preview: changed in lime, added in grass, moved underlined, edited by the user in warm stone; the text says it too. */
+/* Changes in the CV preview: changed in lime, added in grass, moved underlined, edited by the user in blue-grey; the text says it too. */
 .cv-mark {
   border-radius: 4px;
   padding: 0 3px;
@@ -453,7 +453,7 @@
   background: #cfe6b8;
 }
 .cv-edited {
-  background: #ede9e1;
+  background: #dde6f1;
 }
 .cv-moved {
   text-decoration: underline dotted;
@@ -577,6 +577,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+  /* As tall as its button, so the line does not move when "Always allow" turns into "Remove". */
+  min-height: 30px;
   margin: 12px 0;
   font-size: 13px;
   color: var(--muted);
@@ -600,17 +602,35 @@
 .site-dot-off {
   border-style: dashed;
 }
-.site-allow {
-  min-height: 28px;
-  padding: 2px 12px;
-  border: none;
+/* Both buttons of the line share one height, so switching between them moves nothing. */
+.site-button {
+  box-sizing: border-box;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
   border-radius: 999px;
-  background: var(--surface2);
-  color: var(--text);
   font: inherit;
   font-size: 12.5px;
-  font-weight: 600;
   cursor: pointer;
+}
+/* A button that reads as one: an outline in the cue colour and a plus. */
+.site-allow {
+  gap: 6px;
+  padding: 0 14px 0 11px;
+  border: 1.5px solid var(--cue);
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+}
+.site-allow::before {
+  content: "+";
+  color: var(--cue);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+.site-allow:hover {
+  background: color-mix(in srgb, var(--cue) 14%, transparent);
 }
 .site-allow:focus-visible {
   outline: 2px solid var(--cue);
@@ -629,16 +649,15 @@
   z-index: 2;
   display: block;
   padding: 7px 10px;
-  border: 1px solid #e3e1da;
-  border-radius: 10px;
-  background: #faf9f6;
-  color: #1e2024;
+  border-radius: 8px;
+  background: #1e2024;
+  color: #edede8;
   font-size: 12px;
   font-weight: 400;
   line-height: 1.5;
   letter-spacing: normal;
   text-transform: none;
-  box-shadow: 0 8px 24px rgb(23 25 28 / 12%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
   opacity: 0;
   visibility: hidden;
   transform: translateY(-3px);
@@ -672,7 +691,10 @@
   font-size: 10.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #6a6d74;
+  color: #a3a8ae;
+}
+.cv-was strong {
+  color: #ffffff;
 }
 
 /* No access to the tab: the one thing to do, with the icon to click, on a raised zone. */
@@ -726,9 +748,13 @@
 .skills-locked .skill:disabled {
   opacity: 1;
 }
+/* Dimmed skills wait for access: no hover, no tooltips. */
+.skills-locked {
+  pointer-events: none;
+}
 /* Taking the grant back is a quiet text button: no cross (docs/design/side-panel.md). */
 .site-remove {
-  padding: 2px 4px;
+  padding: 0 6px;
   border: none;
   background: none;
   color: var(--faint);
@@ -745,4 +771,45 @@
   outline: 2px solid var(--cue);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/*
+ * The block asks for attention once, then rests: it eases in, its icon breathes twice like the
+ * toolbar icon, and the arrow nudges towards the toolbar a few times.
+ */
+.access-ask {
+  animation: access-in 0.25s ease-out both;
+}
+.access-icon {
+  animation: access-breathe 0.55s ease-in-out 0.25s 2;
+}
+.access-arrow {
+  display: inline-block;
+  animation: access-nudge 1.4s ease-in-out 0.4s 4;
+}
+@keyframes access-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes access-breathe {
+  50% {
+    transform: scale(0.86);
+  }
+}
+@keyframes access-nudge {
+  30% {
+    transform: translate(3px, -3px);
+  }
+  60% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .access-ask,
+  .access-icon,
+  .access-arrow {
+    animation: none;
+  }
 }
