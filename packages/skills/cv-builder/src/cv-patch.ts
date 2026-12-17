@@ -1,5 +1,5 @@
 import { plainText, SchemaInvalidError, type CvBlock, type CvDocument } from '@sabiobra/contracts';
-import { cvView, HEADLINE_ID, isFixedSection, parseBlockText } from './cv-view';
+import { cvView, type CvViewOptions, HEADLINE_ID, isFixedSection, parseBlockText } from './cv-view';
 
 /** What `cv-builder.tailor` answers with instead of a whole CV (ADR 0003, token budget). */
 export type CvOperation =
@@ -33,21 +33,27 @@ const reject = (message: string) => new SchemaInvalidError(message);
 /**
  * Applies the model's operations to a copy of the base CV. IDs are those of `cvView(base)` and keep
  * pointing at the base blocks while the operations run. Only paragraphs, bullets and the headline
- * can change; entries and headings are anchors; blocks never leave their entry (ADR 0003).
+ * can change; entries and headings are anchors; blocks never leave their entry (ADR 0003). With the
+ * facts open (ADR 0007), entries can be replaced and fixed sections edited like any other.
  */
-export function applyCvPatch(base: CvDocument, operations: readonly CvOperation[]): CvDocument {
-  return patch(base, operations).document;
+export function applyCvPatch(base: CvDocument, operations: readonly CvOperation[], options: CvViewOptions = {}): CvDocument {
+  return patch(base, operations, options).document;
 }
 
 /** What the operations change, block by block, in the layout of `applyCvPatch`'s result. */
-export function cvChanges(base: CvDocument, operations: readonly CvOperation[]): CvChanges {
-  return patch(base, operations).changes;
+export function cvChanges(base: CvDocument, operations: readonly CvOperation[], options: CvViewOptions = {}): CvChanges {
+  return patch(base, operations, options).changes;
 }
 
-function patch(base: CvDocument, operations: readonly CvOperation[]): { document: CvDocument; changes: CvChanges } {
+function patch(
+  base: CvDocument,
+  operations: readonly CvOperation[],
+  options: CvViewOptions,
+): { document: CvDocument; changes: CvChanges } {
+  const fixedFacts = options.fixedFacts ?? true;
   let headline: CvChanges['headline'] = null;
   let removed = 0;
-  const view = cvView(base);
+  const view = cvView(base, options);
   const ids = new Map<string, string>();
   for (const [id, ref] of view.refs) ids.set(`${ref.type === 'section' ? ref.section : `${ref.section}/${ref.block}`}`, id);
 
@@ -59,7 +65,12 @@ function patch(base: CvDocument, operations: readonly CvOperation[]): { document
       if (block.kind === 'entry' && id !== null) owner = id;
       return { id, block: structuredClone(block), change: null, owner: block.kind === 'entry' ? (id ?? owner) : owner };
     });
-    return { heading: section.heading, fixed: isFixedSection(section.heading), id: ids.get(`${sectionIndex}`)!, items };
+    return {
+      heading: section.heading,
+      fixed: fixedFacts && isFixedSection(section.heading),
+      id: ids.get(`${sectionIndex}`)!,
+      items,
+    };
   });
 
   const find = (id: string) => {
@@ -100,6 +111,11 @@ function patch(base: CvDocument, operations: readonly CvOperation[]): { document
       const bold = header.lines[0]!.every((run) => run.bold);
       headline ??= { before: plainText(base.header.lines[0]!) };
       header.lines[0] = parseBlockText(operation.text, view.links).map((run) => (bold ? { ...run, bold: true } : run));
+    } else if (operation.op === 'replace' && !fixedFacts && find(operation.id).item?.block.kind === 'entry') {
+      const item = find(operation.id).item!;
+      const entry = item.block as Extract<CvBlock, { kind: 'entry' }>;
+      if (item.change?.kind !== 'changed') item.change = { kind: 'changed', before: entryText(entry) };
+      item.block = parseEntryText(operation.text, entry.dates.length > 0, view.links);
     } else if (operation.op === 'replace') {
       const { item } = editable(operation.id);
       if (item.block.kind !== 'entry') {
@@ -130,4 +146,16 @@ function patch(base: CvDocument, operations: readonly CvOperation[]): { document
     },
     changes: { headline, blocks: sections.map((section) => section.items.map((item) => item.change)), removed },
   };
+}
+
+function entryText(entry: Extract<CvBlock, { kind: 'entry' }>): string {
+  return entry.dates.length > 0 ? `${plainText(entry.title)} | ${plainText(entry.dates)}` : plainText(entry.title);
+}
+
+/** An entry line as the view writes it: the dates, when the base entry has them, follow the last " | ". */
+function parseEntryText(text: string, withDates: boolean, links: ReadonlyMap<string, string>): CvBlock {
+  if (!withDates) return { kind: 'entry', title: parseBlockText(text, links), dates: [] };
+  const cut = text.lastIndexOf(' | ');
+  if (cut < 0) throw reject('Write an entry as its title, " | " and its dates');
+  return { kind: 'entry', title: parseBlockText(text.slice(0, cut), links), dates: parseBlockText(text.slice(cut + 3), links) };
 }

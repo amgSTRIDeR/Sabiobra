@@ -33,8 +33,10 @@ export type CvOutcome = {
   tailored: TailoredCv;
   /** What the tailoring changed against the base CV, block by block. */
   changes: CvChanges;
-  /** Fixed facts the tailored CV changed against the base; any blocks the download. */
+  /** Fixed facts the tailored CV changed against the base. */
   violations: string[];
+  /** Whether a changed fact blocks the download: the skill keeps "Keep the facts of my CV" on (ADR 0007). */
+  factsLocked: boolean;
   /** The design of the base CV, to render the tailored one in. */
   style: CvFile['style'];
 };
@@ -71,6 +73,7 @@ export function cvKey(input: CvInput): string {
     tailorJob(input.extraction),
     input.aboutMe.trim(),
     input.skill.instruction.trim(),
+    input.skill.rules,
   ]);
 }
 
@@ -88,6 +91,7 @@ export function cvRunKey(analysisKey: string, run: Omit<CvInput, 'extraction'>):
     run.aboutMe.trim(),
     run.skill.instruction.trim(),
     run.skill.stopWhenNotFit,
+    run.skill.rules,
   ]);
 }
 
@@ -134,6 +138,7 @@ export async function writeCv(
         job: tailorJob(input.extraction),
         aboutMe: input.aboutMe,
         skillInstruction: input.skill.instruction,
+        rules: input.skill.rules,
       },
       input.model.model,
       signal,
@@ -147,8 +152,9 @@ export async function writeCv(
       choices: cvs.map((file) => ({ id: file.id, fileName: file.fileName })),
       pickedBy,
       tailored,
-      changes: cvChanges(chosen.document, tailored.operations),
+      changes: cvChanges(chosen.document, tailored.operations, { fixedFacts: input.skill.rules.keepFacts }),
       violations: fixedFactViolations(chosen.document, tailored.document),
+      factsLocked: input.skill.rules.keepFacts,
       style: chosen.style,
     },
     usage: counter.usage({ reused }),

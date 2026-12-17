@@ -75,14 +75,15 @@ export function CvStep(props: {
 
 /**
  * Renders the tailored CV in the base CV's design and saves it. Blocked when the fixed-fact check
- * found a change (PROJECT.md §10.2); the renderer loads on the first click.
+ * found a change while the skill keeps the facts (PROJECT.md §10.2, ADR 0007); the renderer loads on
+ * the first click.
  */
 function DownloadPdf(props: { cv: CvOutcome; company: string | null }) {
   const { cv, company } = props;
   const [state, setState] = useState<{ status: 'idle' | 'rendering' } | { status: 'failed'; message: string }>({
     status: 'idle',
   });
-  const blocked = cv.violations.length > 0;
+  const blocked = cv.factsLocked && cv.violations.length > 0;
 
   const download = async () => {
     setState({ status: 'rendering' });
@@ -124,6 +125,16 @@ function DownloadPdf(props: { cv: CvOutcome; company: string | null }) {
       {blocked && (
         <div className="cv-line" role="note">
           Download is off: the tailored CV changed facts that must stay as in the base CV.
+          <ul>
+            {cv.violations.map((violation) => (
+              <li key={violation}>{violation}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!cv.factsLocked && cv.violations.length > 0 && (
+        <div className="cv-line" role="note">
+          Facts differ from the base CV: this skill lets the CV change them.
           <ul>
             {cv.violations.map((violation) => (
               <li key={violation}>{violation}</li>
@@ -226,11 +237,12 @@ function CvPreview(props: { document: CvDocument; changes: CvChanges }) {
             // A read-only preview, rendered anew for each result: the position is the key.
             const key = index;
             if (block.kind === 'entry') {
+              // An entry changes only when the skill keeps "Keep the facts of my CV" off (ADR 0007).
               return (
-                <p key={key}>
+                <Marked key={key} change={changes.blocks[sectionIndex]?.[index] ?? null}>
                   <strong>{plainText(block.title)}</strong>
                   {block.dates.length > 0 && ` · ${plainText(block.dates)}`}
-                </p>
+                </Marked>
               );
             }
             return (

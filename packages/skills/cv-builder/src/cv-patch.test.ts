@@ -102,6 +102,49 @@ describe('applyCvPatch', () => {
   });
 });
 
+// ADR 0007: with "Keep the facts of my CV" off, entries and fixed sections can change.
+describe('applyCvPatch with open facts', () => {
+  const open = { fixedFacts: false };
+
+  it('replaces the title and dates of an entry, read back with their weight', () => {
+    const result = applyCvPatch(
+      cv,
+      [{ op: 'replace', id: 'e1', text: '**Staff Engineer | Example Corp** | 2020 - Present' }],
+      open,
+    );
+
+    expect(result.sections[1]!.blocks[0]).toEqual({
+      kind: 'entry',
+      title: [{ text: 'Staff Engineer | Example Corp', bold: true }],
+      dates: [{ text: '2020 - Present' }],
+    });
+  });
+
+  it('edits and inserts into a fixed section', () => {
+    const result = applyCvPatch(
+      cv,
+      [
+        { op: 'replace', id: 'b5', text: 'MSc, Example University' },
+        { op: 'insert', after: 'b5', kind: 'paragraph', text: 'AWS Certified Developer' },
+      ],
+      open,
+    );
+
+    expect(bullets(result, 2)).toEqual(['MSc, Example University', 'AWS Certified Developer']);
+  });
+
+  it('still keeps entries and headings as anchors for moves and deletes', () => {
+    expect(() => applyCvPatch(cv, [{ op: 'delete', id: 'e1' }], open)).toThrow(SchemaInvalidError);
+    expect(() => applyCvPatch(cv, [{ op: 'replace', id: 's2', text: 'WORK' }], open)).toThrow(SchemaInvalidError);
+  });
+
+  it('marks a replaced entry with its base text', () => {
+    const changes = cvChanges(cv, [{ op: 'replace', id: 'e2', text: '**Senior Engineer | Sample Ltd** | 2018 - 2021' }], open);
+
+    expect(changes.blocks[1]![3]).toEqual({ kind: 'changed', before: 'Engineer | Sample Ltd | 2018 - 2021' });
+  });
+});
+
 describe('cvChanges', () => {
   it('marks a replaced block with its base text, and an inserted one as added', () => {
     const changes = cvChanges(cv, [
