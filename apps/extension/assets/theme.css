@@ -43,9 +43,11 @@
   --check: #d4a84b;
 }
 
-/* The scrollbar takes its room from the start, so the layout does not shift; thin and in the page colours, so its room does not show. */
+/*
+ * No room is kept for the scrollbar, so no empty strip shows when there is nothing to scroll; it is
+ * thin, so the layout shifts only a little when it appears.
+ */
 html {
-  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--line) var(--bg);
 }
@@ -75,13 +77,10 @@ small {
   justify-content: space-between;
   padding: 12px 20px;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.header-title {
   margin: 0;
   font:
-    700 18px "Space Grotesk",
+    600 16px "Space Grotesk",
     Inter,
     system-ui,
     sans-serif;

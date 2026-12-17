@@ -8,12 +8,12 @@ import type { RunProgress } from '@/utils/run-progress';
 export type Mark = 'fits' | 'check' | 'not-fit' | 'cue' | 'idle';
 
 /** One step of the result on the thin line; the last step has no line below its dot. */
-export function TimelineStep(props: { mark: Mark; title: ReactNode; last?: boolean; busy?: boolean; children?: ReactNode }) {
-  const { mark, title, last = false, busy = false, children } = props;
+export function TimelineStep(props: { mark: Mark; title: ReactNode; last?: boolean; children?: ReactNode }) {
+  const { mark, title, last = false, children } = props;
   return (
     <div className="step">
       <div className="rail" aria-hidden="true">
-        <span className={`dot dot-${mark}${busy ? ' dot-busy' : ''}`} />
+        <span className={`dot dot-${mark}`} />
         {!last && <span className="rail-line" />}
       </div>
       <div className="step-body">

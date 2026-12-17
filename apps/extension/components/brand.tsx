@@ -31,20 +31,6 @@ export function ThemeSwitch(props: { theme: Theme }) {
   );
 }
 
-/** A zorzal on a lime square, the same in both themes. */
-export function Logo() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#C8F560" />
-      <path
-        d="M6.5 22.5c0-6.4 4.7-11.5 10.8-11.5 3.4 0 6.2 2 7.4 5l3.3 1.3-3.3 1.3c-1 3.9-4.6 6.9-9 6.9H9a2.5 2.5 0 0 1-2.5-3z"
-        fill="#17191C"
-      />
-      <circle cx="20.4" cy="15.6" r="1.4" fill="#C8F560" />
-    </svg>
-  );
-}
-
 const iconProps = {
   width: 20,
   height: 20,

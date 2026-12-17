@@ -93,7 +93,6 @@ export function JobAnalysis(props: {
 }) {
   const { tabId, selected, ready, userContext, skills, library, onOpenSettings } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
-  const [choosing, setChoosing] = useState(false);
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const ownRunning = running !== null && running.meta.tabId === tabId ? running : null;
@@ -182,7 +181,6 @@ export function JobAnalysis(props: {
     again: SkillInput | null,
   ) => {
     const visit = tabResults.visit(tab);
-    setChoosing(false);
     const kind = kindOf(skill);
     const plan: RunPlan = {
       analysisSteps: kind === 'fit' && userContext !== null ? fitStepCount(userContext) : 1,
@@ -289,30 +287,28 @@ export function JobAnalysis(props: {
     return problems.length > 0 ? `${problems.join(' ')} Fix it in settings.` : null;
   };
 
-  const showSkills = choosing || state.status === 'idle' || state.status === 'cancelled' || state.status === 'failed';
-
   return (
     <>
-      {showSkills && (
-        <section className="skills" aria-label="Run a skill">
-          <h2 className="zone-label">Run a skill</h2>
-          <p className={`hint${selected ? ' hint-selected' : ''}`}>
-            <LinesIcon />
-            <span>{selected ? HINTS.selection : HINTS.page}</span>
+      <section className="skills" aria-label="Run a skill">
+        <h2 className="zone-label">Run a skill</h2>
+        <p className={`hint${selected ? ' hint-selected' : ''}`}>
+          <LinesIcon />
+          <span>{selected ? HINTS.selection : HINTS.page}</span>
+        </p>
+        {skills?.length === 0 && (
+          <p>
+            No skills yet.{' '}
+            <button type="button" className="link" onClick={() => onOpenSettings('skills')}>
+              Add one in settings
+            </button>
           </p>
-          {skills?.length === 0 && (
-            <p>
-              No skills yet.{' '}
-              <button type="button" className="link" onClick={() => onOpenSettings('skills')}>
-                Add one in settings
-              </button>
-            </p>
-          )}
-          {skills?.map((skill, index) => (
+        )}
+        <div className="skill-list">
+          {skills?.map((skill) => (
             <button
               key={skill.id}
               type="button"
-              className={`skill${index === 0 ? ' skill-first' : ''}`}
+              className="skill"
               onClick={() => start(skill)}
               disabled={cannotStart || blocked(skill) !== null}
               title={blocked(skill) ?? undefined}
@@ -326,21 +322,21 @@ export function JobAnalysis(props: {
               </span>
             </button>
           ))}
-          {!hasProfile && userContext !== null && (
-            <p className="note">
-              Without About me or criteria a skill only reads the job's requirements. Add them in settings to check fit.
-            </p>
-          )}
-          {busyElsewhere && (
-            <p role="status" className="note">
-              Another skill is running in this panel.{' '}
-              <button type="button" className="link" onClick={() => analysisRunner.cancel()}>
-                Cancel it
-              </button>
-            </p>
-          )}
-        </section>
-      )}
+        </div>
+        {!hasProfile && userContext !== null && (
+          <p className="note">
+            Without About me or criteria a skill only reads the job's requirements. Add them in settings to check fit.
+          </p>
+        )}
+        {busyElsewhere && (
+          <p role="status" className="note">
+            Another skill is running in this panel.{' '}
+            <button type="button" className="link" onClick={() => analysisRunner.cancel()}>
+              Cancel it
+            </button>
+          </p>
+        )}
+      </section>
 
       <section className="result" aria-label="Result">
         {state.status === 'idle' && (
@@ -358,7 +354,6 @@ export function JobAnalysis(props: {
                   : 'Read the whole page'
             }
             last
-            busy
           >
             <RunStatus progress={(state.status === 'analyzing' && ownRunning?.progress) || state.progress}>
               {state.skillName}
@@ -393,11 +388,6 @@ export function JobAnalysis(props: {
                 extraction={state.result.kind === 'fit' ? state.result.report.extraction : state.result.extraction}
                 capture={state.capture}
               />
-              {!choosing && (
-                <button type="button" className="link" onClick={() => setChoosing(true)}>
-                  Run another skill
-                </button>
-              )}
             </TimelineStep>
             {state.result.kind === 'fit' ? (
               <FitStep report={state.result.report} last={state.result.cv === null} />

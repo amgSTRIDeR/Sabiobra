@@ -28,10 +28,6 @@ html:root[data-view="settings"][data-theme="day"] {
   --accent: #1c1d1f;
   --on-accent: #ffffff;
 }
-.brand-page {
-  font-weight: 500;
-  color: var(--muted);
-}
 
 .settings {
   line-height: 1.5;
