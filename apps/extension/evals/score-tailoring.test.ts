@@ -102,6 +102,22 @@ describe('scoreTailoring', () => {
     expect(score.banned).toEqual([]);
   });
 
+  it('checks the headline only when the scenario expects one', () => {
+    expect(scoreTailoring(fixture, good).headline).toBeNull();
+  });
+
+  it('matches an expected headline ignoring case and spacing', () => {
+    const exact = parseTailoringFixture({
+      ...fixture,
+      expect: { ...fixture.expect, headline: 'Senior Backend Engineer, Payments' },
+    });
+    const set = tailored((document) => {
+      document.header.lines[0] = [{ text: 'senior backend  engineer, payments' }];
+    });
+    expect(scoreTailoring(exact, set).headline).toEqual({ matches: true });
+    expect(scoreTailoring(exact, base).headline).toEqual({ matches: false });
+  });
+
   it('scores the base CV as unchanged, with the skills it does not surface', () => {
     const score = scoreTailoring(fixture, base);
     expect(score.surfaced).toEqual({ found: 0, expected: 2, missed: ['PostgreSQL', 'Kubernetes'] });

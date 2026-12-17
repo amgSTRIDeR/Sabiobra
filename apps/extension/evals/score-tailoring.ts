@@ -30,6 +30,8 @@ const tailoringFixtureSchema = z
       firstBullets: z.array(z.strictObject({ entry: z.string().min(1), term: z.string().min(1) })),
       /** Words the skill instruction forbids. */
       banned: z.array(z.string().min(1)).default([]),
+      /** The headline the skill instruction asks for, such as the exact job title. */
+      headline: z.string().min(1).optional(),
     }),
   })
   .superRefine((fixture, context) => {
@@ -64,6 +66,8 @@ export interface TailoringScore {
   firstBullets: { correct: number; expected: number; wrong: string[] };
   /** Banned words the tailored CV uses. */
   banned: string[];
+  /** Whether the headline is the one the scenario expects; null when it expects none. */
+  headline: { matches: boolean } | null;
 }
 
 /** Scores by the fixture's labels only; nothing of the model's text is returned. */
@@ -84,6 +88,7 @@ export function scoreTailoring(fixture: TailoringFixture, tailored: CvDocument):
     surfaced: { found: expect.surfaced.length - missed.length, expected: expect.surfaced.length, missed },
     firstBullets: { correct: expect.firstBullets.length - wrong.length, expected: expect.firstBullets.length, wrong },
     banned: expect.banned.filter((word) => holds(text, word)),
+    headline: expect.headline === undefined ? null : { matches: sameWords(headline(tailored)[0] ?? '', expect.headline) },
   };
 }
 
@@ -155,6 +160,12 @@ function bodyText(document: CvDocument): string {
 
 function allText(document: CvDocument): string {
   return [document.header.name, ...document.header.lines.map(plainText), bodyText(document)].join('\n');
+}
+
+/** Equal text, ignoring case and runs of spaces. */
+function sameWords(a: string, b: string): boolean {
+  const words = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+  return words(a) === words(b);
 }
 
 /** A whole-word, case-insensitive match that keeps symbols such as C# and Node.js part of the term. */

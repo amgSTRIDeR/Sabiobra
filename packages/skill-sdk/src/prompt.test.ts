@@ -1,6 +1,12 @@
 import { MAX_SKILL_INSTRUCTION_LENGTH } from '@sabiobra/contracts';
 import { describe, expect, it } from 'vitest';
-import { assemblePrompt, joinContinued, SKILL_INSTRUCTION_INTRO, type PromptDefinition } from './prompt';
+import {
+  assemblePrompt,
+  joinContinued,
+  SKILL_INSTRUCTION_INTRO,
+  SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO,
+  type PromptDefinition,
+} from './prompt';
 
 const definition: PromptDefinition = {
   id: 'test.extract',
@@ -35,6 +41,15 @@ describe('assemblePrompt', () => {
 
   it('says that the skill instruction cannot change the rules, the facts or the answer format', () => {
     expect(SKILL_INSTRUCTION_INTRO).toMatch(/does not change the rules, the facts or the answer format/);
+  });
+
+  it('introduces the skill instruction as overriding the defaults when the prompt has defaults (ADR 0007)', () => {
+    const withDefaults: PromptDefinition = { ...definition, instructionOverridesDefaults: true };
+    const user = joinContinued(assemblePrompt(withDefaults, { skillInstruction: 'Be brief.', data }))[1]?.content;
+
+    expect(user?.startsWith(`${SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO}\nBe brief.\n\nCONTRACT REMINDER`)).toBe(true);
+    expect(SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO).toMatch(/overrides the defaults/);
+    expect(SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO).toMatch(/does not change the rules or the answer format/);
   });
 
   it.each([[''], ['   \n ']])('leaves out an empty skill instruction %j', (skillInstruction) => {

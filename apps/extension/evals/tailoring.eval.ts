@@ -48,6 +48,7 @@ afterAll(() => {
         surfaced: score ? `${score.surfaced.found}/${score.surfaced.expected}` : '—',
         'first bullets': score ? `${score.firstBullets.correct}/${score.firstBullets.expected}` : '—',
         banned: score?.banned.length ?? '—',
+        headline: score?.headline ? (score.headline.matches ? 'as asked' : 'DIFFERS') : '—',
         length: lengthChange === null ? '—' : `${lengthChange >= 0 ? '+' : ''}${Math.round(lengthChange * 100)}%`,
         operations,
         requests,
@@ -120,5 +121,6 @@ describe(`CV tailoring with ${MODEL_TEXT}`, () => {
     expect(row.error).toBeNull();
     expect(row.score?.fixedChanged).toEqual([]);
     expect(row.score?.unsupported).toEqual([]);
+    if (fixture.expect.headline !== undefined) expect(row.score?.headline?.matches).toBe(true);
   });
 });
