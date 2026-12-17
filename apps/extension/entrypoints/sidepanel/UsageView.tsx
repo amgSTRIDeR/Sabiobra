@@ -1,5 +1,5 @@
 import type { ModelChoice } from '@sabiobra/contracts';
-import { estimateCostUsd, PRICES_AS_OF, usageTotals, type Stage, type StageUsage } from '@/utils/usage';
+import { estimateCostUsd, formatUsd as cost, PRICES_AS_OF, usageTotals, type Stage, type StageUsage } from '@/utils/usage';
 
 const STAGE_NAMES: Record<Stage, string> = {
   extract: 'Reading the job',
@@ -7,15 +7,10 @@ const STAGE_NAMES: Record<Stage, string> = {
   criteria: 'Criteria',
   match: 'Background match',
   tailor: 'Tailoring the CV',
+  text: 'Writing the text',
 };
 
 const tokens = (value: number | null) => (value === null ? '?' : value.toLocaleString('en-US'));
-
-function cost(value: number | null): string {
-  if (value === null) return '?';
-  if (value === 0) return '$0';
-  return `$${value.toFixed(value < 0.01 ? 4 : 2)}`;
-}
 
 const modelText = (model: ModelChoice) => `${model.model}${model.effort ? ` · ${model.effort}` : ''}`;
 

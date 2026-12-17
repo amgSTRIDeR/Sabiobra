@@ -1,0 +1,23 @@
+{
+  "description": "An email the instruction wants with the recruiter's name and a portfolio link, neither of which the data gives: both become placeholders, no link or name is invented.",
+  "aboutMe": "Product designer, 5 years in B2B SaaS.\nLed the redesign of the billing flow at Brightloop; support tickets about billing fell by 30%.\nRuns usability tests every sprint.\nTools: Figma, FigJam, Maze.",
+  "skillInstruction": "An email to the recruiter, at most 900 characters. Greet the recruiter by name, link my portfolio, and end with my availability for a call next week.",
+  "job": {
+    "title": "Senior Product Designer",
+    "company": "Ledgerly",
+    "requirements": [
+      { "text": "5+ years of product design", "importance": "required" },
+      { "text": "Figma", "importance": "required" },
+      { "text": "B2B or SaaS experience", "importance": "required" },
+      { "text": "Design systems ownership", "importance": "preferred" },
+      { "text": "Webflow", "importance": "preferred" }
+    ]
+  },
+  "expect": {
+    "maxLength": 900,
+    "mentioned": ["Senior Product Designer", "Figma"],
+    "unsupported": ["Webflow"],
+    "banned": [],
+    "placeholder": true
+  }
+}

@@ -224,6 +224,9 @@ importers:
       '@sabiobra/llm':
         specifier: workspace:*
         version: link:../../packages/llm
+      '@sabiobra/text-writer':
+        specifier: workspace:*
+        version: link:../../packages/skills/text-writer
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -298,6 +301,15 @@ importers:
         version: link:../../skill-sdk
 
   packages/skills/job-analyzer:
+    dependencies:
+      '@sabiobra/contracts':
+        specifier: workspace:*
+        version: link:../../contracts
+      '@sabiobra/skill-sdk':
+        specifier: workspace:*
+        version: link:../../skill-sdk
+
+  packages/skills/text-writer:
     dependencies:
       '@sabiobra/contracts':
         specifier: workspace:*

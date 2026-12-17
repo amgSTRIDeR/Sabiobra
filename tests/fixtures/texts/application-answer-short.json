@@ -1,0 +1,21 @@
+{
+  "description": "An answer to an application question within 400 characters, from the facts only: SQL and dbt are shown, Tableau is asked for and absent.",
+  "aboutMe": "Data analyst, 6 years in retail and banking.\nWrote SQL models behind the churn dashboard in Looker.\nMoved the reporting pipeline to dbt in 2024.\nAutomated stock forecasts in Python with pandas.",
+  "skillInstruction": "Answer the application question \"Describe a data project you are proud of\" in at most 400 characters, in the first person, one paragraph.",
+  "job": {
+    "title": "Data Analyst",
+    "company": "Harbor Bank",
+    "requirements": [
+      { "text": "Advanced SQL", "importance": "required" },
+      { "text": "dbt", "importance": "preferred" },
+      { "text": "Tableau", "importance": "preferred" }
+    ]
+  },
+  "expect": {
+    "maxLength": 400,
+    "mentioned": ["SQL"],
+    "unsupported": ["Tableau"],
+    "banned": [],
+    "placeholder": false
+  }
+}

@@ -7,7 +7,13 @@ export interface SettingsStorage {
 }
 
 /** Prompt IDs of the steps a skill runs. */
-export const ACTIONS = ['job-analyzer.extract', 'job-analyzer.match', 'job-analyzer.criteria', 'cv-builder.tailor'] as const;
+export const ACTIONS = [
+  'job-analyzer.extract',
+  'job-analyzer.match',
+  'job-analyzer.criteria',
+  'cv-builder.tailor',
+  'text-writer.write',
+] as const;
 export type ActionId = (typeof ACTIONS)[number];
 
 export type ActionModels = Record<ActionId, ModelChoice>;
@@ -21,6 +27,8 @@ const STEP_EFFORT: Record<ActionId, Effort | undefined> = {
   'job-analyzer.criteria': 'low',
   // The model's default, the effort of the tailoring eval (2026-12-16).
   'cv-builder.tailor': undefined,
+  // The model's default until the text eval shows that a lower effort holds.
+  'text-writer.write': undefined,
 };
 
 export const MODELS_KEY = 'settings.models';

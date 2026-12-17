@@ -1,0 +1,84 @@
+import { modelChoiceKey, type ModelChoice, type Skill } from '@sabiobra/contracts';
+import type { ResultCache } from '@sabiobra/core';
+import type { Generate, JobExtraction, Verdict } from '@sabiobra/job-analyzer';
+import { TEXT_PROMPT_VERSION, type TextJob, type WrittenText, writeText } from '@sabiobra/text-writer';
+import { meter, type StageUsage } from './usage';
+
+export interface TextRunInput {
+  skill: Skill;
+  extraction: JobExtraction;
+  /** About me with the skill's materials. */
+  aboutMe: string;
+  model: ModelChoice;
+}
+
+/** The text part of a skill run, as the side panel shows it. */
+export type TextResult = { status: 'written'; written: WrittenText; usage: StageUsage } | { status: 'skipped'; reason: string };
+
+function textJob(extraction: JobExtraction): TextJob {
+  return {
+    title: extraction.title?.text ?? null,
+    company: extraction.company?.text ?? null,
+    requirements: extraction.requirements.map(({ text, importance }) => ({ text, importance })),
+  };
+}
+
+/** Fingerprint of everything the text depends on. */
+export function textKey(input: TextRunInput): string {
+  return JSON.stringify([
+    'text-writer.write',
+    TEXT_PROMPT_VERSION,
+    modelChoiceKey(input.model),
+    textJob(input.extraction),
+    input.aboutMe.trim(),
+    input.skill.instruction.trim(),
+    input.skill.rules.onlySupported,
+  ]);
+}
+
+/**
+ * The key of a skill run that writes a text, known before the job is read: the key before it
+ * stands for the page, the analysis and any CV, the rest for what the text adds to them.
+ */
+export function textRunKey(previousKey: string, run: Omit<TextRunInput, 'extraction'>): string {
+  return JSON.stringify([
+    previousKey,
+    TEXT_PROMPT_VERSION,
+    modelChoiceKey(run.model),
+    run.aboutMe.trim(),
+    run.skill.instruction.trim(),
+    run.skill.stopWhenNotFit,
+    run.skill.rules.onlySupported,
+  ]);
+}
+
+/** Why the skill writes no text for this job, or null when it does. */
+export function textSkipReason(skill: Skill, verdict: Verdict | null): string | null {
+  return skill.stopWhenNotFit && verdict === 'not_a_fit'
+    ? 'No text written: the job is not a fit, and this skill stops then. Turn off "stop when not a fit" in the skill to write one anyway.'
+    : null;
+}
+
+/** Writes the skill's text for the analysed job (PROJECT.md §10.4); it is only shown, never sent. */
+export async function writeJobText(
+  generate: Generate,
+  cache: ResultCache<WrittenText>,
+  input: TextRunInput,
+  signal: AbortSignal,
+): Promise<{ written: WrittenText; usage: StageUsage }> {
+  const counter = meter('text', input.model, generate);
+  const { value: written, reused } = await cache.getOrCompute(textKey(input), () =>
+    writeText(
+      counter.generate,
+      {
+        job: textJob(input.extraction),
+        aboutMe: input.aboutMe,
+        skillInstruction: input.skill.instruction,
+        rules: input.skill.rules,
+      },
+      input.model.model,
+      signal,
+    ),
+  );
+  return { written, usage: counter.usage({ reused }) };
+}
