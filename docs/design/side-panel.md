@@ -20,12 +20,12 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 
 ## Reading the page
 
-The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch. Above the skills, "Runs on" shows two marks, "Whole page" and "Selected text", with the one in use lit; they follow the page and are not buttons. There is no icon.
+The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch. Above the skills, a sentence with an "Auto" tag says what a skill will read; it has no surface or frame of a control, so it does not look like a switch. The selected text is named in the cue colour. There is no icon.
 
-| State | Lit | Hint |
+| State | Sentence | Hint |
 | --- | --- | --- |
-| No selection | Whole page | Select text on the page to run on it instead. |
-| Text selected | Selected text | Clear the selection to run on the whole page. |
+| No selection | AUTO Runs on the whole page | Select text on the page to run on it instead. |
+| Text selected | AUTO Runs on the selected text | Clear the selection to run on the whole page. |
 
 The "Captured text" preview moves under "Details".
 

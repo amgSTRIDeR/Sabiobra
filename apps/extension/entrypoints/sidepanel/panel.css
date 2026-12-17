@@ -21,38 +21,37 @@
   color: var(--faint);
 }
 /*
- * What a skill will read: the whole page or the selected text, as two marks of which one is lit.
- * They show a state that follows the page, so they are not buttons; the hint says how to change it.
+ * What a skill will read, said as a sentence with an "Auto" tag: plain text with no surface or
+ * frame of a control, so it does not look like a switch. The selection lights the cue colour.
  */
 .scope {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.scope-line {
+  display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+  gap: 0 6px;
+  margin: 0;
+  font-size: 14px;
 }
-.scope-label {
-  font-size: 13px;
-  color: var(--muted);
-}
-.scope-options {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 10px;
-  background: var(--bg);
-}
-.scope-option {
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 13px;
+.scope-auto {
+  align-self: center;
+  padding: 1px 6px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--faint);
 }
-.scope-on {
-  background: var(--cue);
-  color: var(--bg);
-  font-weight: 600;
+.scope-selected {
+  color: var(--cue);
 }
 .scope-hint {
-  flex-basis: 100%;
   font-size: 12.5px;
 }
 /*

@@ -307,13 +307,15 @@ export function JobAnalysis(props: {
     <>
       <section className="skills" aria-label="Run a skill">
         <h2 className="zone-label">Run a skill</h2>
-        {/* What a skill will read, as a state that follows the page; the user changes it by selecting text there. */}
+        {/* What a skill will read: a sentence, not a control, since the selection on the page decides it. */}
         <div className="scope" role="status">
-          <span className="scope-label">Runs on</span>
-          <span className="scope-options">
-            <span className={selected ? 'scope-option' : 'scope-option scope-on'}>Whole page</span>
-            <span className={selected ? 'scope-option scope-on' : 'scope-option'}>Selected text</span>
-          </span>
+          <p className="scope-line">
+            <span className="scope-auto">Auto</span>
+            Runs on{' '}
+            <strong className={selected ? 'scope-selected' : undefined}>
+              {selected ? 'the selected text' : 'the whole page'}
+            </strong>
+          </p>
           <small className="scope-hint">{selected ? HINTS.selection : HINTS.page}</small>
         </div>
         {skills?.length === 0 && (
