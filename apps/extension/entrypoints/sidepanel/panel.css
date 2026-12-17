@@ -40,6 +40,10 @@
   --check: #d4a84b;
 }
 
+/* The scrollbar takes its room from the start, so the layout does not shift when it appears. */
+html {
+  scrollbar-gutter: stable;
+}
 body {
   margin: 0;
   background: var(--bg);
