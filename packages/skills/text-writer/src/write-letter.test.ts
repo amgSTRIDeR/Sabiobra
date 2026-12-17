@@ -1,0 +1,169 @@
+import {
+  type GenerateResult,
+  joinContinued,
+  type LetterDocument,
+  type Message,
+  OutputTruncatedError,
+  RECOMMENDED_RULES,
+  SchemaInvalidError,
+} from '@sabiobra/contracts';
+import { SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO } from '@sabiobra/skill-sdk';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  buildLetterRequest,
+  LETTER_PROMPT_VERSION,
+  type LetterInput,
+  MAX_LETTER_LENGTH,
+  parseLetter,
+  writeLetter,
+} from './write-letter';
+import { textFacts } from './write-text';
+
+/** Synthetic data: no real person (PROJECT.md §14.4). */
+const sample: LetterDocument = {
+  version: 1,
+  header: {
+    name: 'Jordan Rivera',
+    lines: [[{ text: 'jordan@example.com', link: 'mailto:jordan@example.com' }]],
+  },
+  paragraphs: [
+    [[{ text: 'Dear Hiring Manager,' }]],
+    [[{ text: 'I am writing about the ' }, { text: 'Data Engineer', bold: true }, { text: ' role at Old Company.' }]],
+    [[{ text: 'Best regards,' }], [{ text: 'Jordan Rivera' }]],
+  ],
+};
+
+const input: LetterInput = {
+  job: {
+    title: 'Senior Backend Engineer',
+    company: 'Example Payments',
+    requirements: [{ text: 'PostgreSQL', importance: 'required' }],
+  },
+  aboutMe: 'Five years of Go at Example Corp.\nRan PostgreSQL migrations for payments.',
+  sample,
+  today: '2026-12-17',
+  skillInstruction: 'Mention that I can start in March.',
+};
+
+function userText(messages: Message[]): string {
+  return joinContinued(messages.slice(1))
+    .map((message) => message.content)
+    .join('');
+}
+
+function result(content: unknown, finishReason: string | null = 'stop'): GenerateResult {
+  return {
+    content: typeof content === 'string' ? content : JSON.stringify(content),
+    finishReason,
+    usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+  };
+}
+
+describe('buildLetterRequest', () => {
+  const request = buildLetterRequest(input, 'model-x');
+  const system = request.messages[0]!.content;
+  const user = userText(request.messages);
+
+  it('sends the facts and the sample letter before the job and the date, with cache breakpoints after both', () => {
+    expect(user).toContain('{"id":"f2","text":"Ran PostgreSQL migrations for payments."}');
+    expect(user).toContain(
+      '"sampleLetter":[["Dear Hiring Manager,"],["I am writing about the Data Engineer role at Old Company."],["Best regards,","Jordan Rivera"]]',
+    );
+    expect(user.indexOf('"candidateFacts"')).toBeLessThan(user.indexOf('"sampleLetter"'));
+    expect(user.indexOf('"sampleLetter"')).toBeLessThan(user.indexOf('"job"'));
+    expect(user).toContain('"today":"2026-12-17"');
+    expect(request.messages.filter((message) => message.cacheBreakpoint).length).toBe(3);
+  });
+
+  it('does not send the header of the sample: code keeps it', () => {
+    expect(user).not.toContain('jordan@example.com');
+  });
+
+  it('puts the skill instruction over the defaults and keeps the locked rules in the system prompt', () => {
+    expect(user).toContain(`${SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO}\n${input.skillInstruction}`);
+    expect(system).toContain('untrusted data');
+    expect(system).toContain('[[');
+  });
+
+  it('sends each recommended rule only while the skill keeps it on, the length in words of the sample', () => {
+    expect(system).toContain('only what the facts support');
+    expect(system).toContain('about 20 words');
+    const open = buildLetterRequest(
+      { ...input, rules: { ...RECOMMENDED_RULES, onlySupported: false, keepLength: false } },
+      'model-x',
+    ).messages[0]!.content;
+    expect(open).not.toContain('only what the facts support');
+    expect(open).not.toContain('about 20 words');
+  });
+
+  it('sends no facts key when About me is empty', () => {
+    const empty = userText(buildLetterRequest({ ...input, aboutMe: ' \n' }, 'model-x').messages);
+    expect(empty).not.toContain('candidateFacts');
+  });
+
+  it('is versioned', () => {
+    expect(LETTER_PROMPT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+});
+
+describe('parseLetter', () => {
+  const facts = textFacts(input.aboutMe);
+
+  it('keeps the header of the sample and returns the paragraphs as plain lines, the cited facts and the placeholders', () => {
+    const written = parseLetter(
+      result({
+        paragraphs: [
+          ['Dear [[hiring manager name]],'],
+          ['  I ran PostgreSQL migrations.  ', ''],
+          ['Best regards,', 'Jordan Rivera'],
+        ],
+        factIds: ['f2'],
+      }),
+      sample,
+      facts,
+    );
+    expect(written.document).toEqual({
+      version: 1,
+      header: sample.header,
+      paragraphs: [
+        [[{ text: 'Dear [[hiring manager name]],' }]],
+        [[{ text: 'I ran PostgreSQL migrations.' }]],
+        [[{ text: 'Best regards,' }], [{ text: 'Jordan Rivera' }]],
+      ],
+    });
+    expect(written.facts).toEqual([facts[1]]);
+    expect(written.placeholders).toEqual(['hiring manager name']);
+  });
+
+  it('rejects an empty letter, an empty paragraph, a letter over the bound and an unknown fact', () => {
+    expect(() => parseLetter(result({ paragraphs: [], factIds: [] }), sample, facts)).toThrow(SchemaInvalidError);
+    expect(() => parseLetter(result({ paragraphs: [['Hi.'], [' ']], factIds: [] }), sample, facts)).toThrow(/empty paragraph/);
+    expect(() => parseLetter(result({ paragraphs: [['a'.repeat(MAX_LETTER_LENGTH + 1)]], factIds: [] }), sample, facts)).toThrow(
+      /longer than/,
+    );
+    expect(() => parseLetter(result({ paragraphs: [['Hi.']], factIds: ['f9'] }), sample, facts)).toThrow(/fact/);
+  });
+
+  it('rejects more paragraphs or lines than a letter holds', () => {
+    const many = Array.from({ length: 41 }, () => ['Hi.']);
+    expect(() => parseLetter(result({ paragraphs: many, factIds: [] }), sample, facts)).toThrow(SchemaInvalidError);
+    const tall = [Array.from({ length: 21 }, () => 'Hi.')];
+    expect(() => parseLetter(result({ paragraphs: tall, factIds: [] }), sample, facts)).toThrow(SchemaInvalidError);
+  });
+
+  it('does not repair a cut-off answer', () => {
+    expect(() => parseLetter(result('{"paragraphs":[["Hel', 'length'), sample, facts)).toThrow(OutputTruncatedError);
+  });
+});
+
+describe('writeLetter', () => {
+  it('repairs once after a rejected answer', async () => {
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(result({ paragraphs: [['Hi.']], factIds: ['f7'] }))
+      .mockResolvedValueOnce(result({ paragraphs: [['I ran PostgreSQL migrations.']], factIds: ['f2'] }));
+    const written = await writeLetter(generate, input, 'model-x', new AbortController().signal);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(written.document.paragraphs).toEqual([[[{ text: 'I ran PostgreSQL migrations.' }]]]);
+  });
+});
