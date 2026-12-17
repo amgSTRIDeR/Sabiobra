@@ -68,8 +68,8 @@ const canRun = (skill: Skill) => skill.capabilities.includes('analyze') || skill
 const writesCv = (skill: Skill) => skill.capabilities.includes('cv');
 
 const HINTS = {
-  page: 'Select text on the page and run a skill. Without a selection, the skill runs on the whole page.',
-  selection: 'Text is selected: the skill will run on it.',
+  page: 'Select text on the page to run on it instead.',
+  selection: 'Clear the selection to run on the whole page.',
 } as const;
 
 /**
@@ -307,10 +307,15 @@ export function JobAnalysis(props: {
     <>
       <section className="skills" aria-label="Run a skill">
         <h2 className="zone-label">Run a skill</h2>
-        <p className={`hint${selected ? ' hint-selected' : ''}`}>
-          <LinesIcon />
-          <span>{selected ? HINTS.selection : HINTS.page}</span>
-        </p>
+        {/* What a skill will read, as a state that follows the page; the user changes it by selecting text there. */}
+        <div className="scope" role="status">
+          <span className="scope-label">Runs on</span>
+          <span className="scope-options">
+            <span className={selected ? 'scope-option' : 'scope-option scope-on'}>Whole page</span>
+            <span className={selected ? 'scope-option scope-on' : 'scope-option'}>Selected text</span>
+          </span>
+          <small className="scope-hint">{selected ? HINTS.selection : HINTS.page}</small>
+        </div>
         {skills?.length === 0 && (
           <p>
             No skills yet.{' '}
@@ -475,25 +480,6 @@ function CapturedText(props: SkillInput) {
         ))}
       </ol>
     </details>
-  );
-}
-
-const iconProps = {
-  width: 20,
-  height: 20,
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const;
-
-function LinesIcon() {
-  return (
-    <svg {...iconProps} width={18} height={18} aria-hidden="true">
-      <path d="M4 7h10M4 12h16M4 17h12" />
-    </svg>
   );
 }
 

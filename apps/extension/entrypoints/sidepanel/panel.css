@@ -20,20 +20,40 @@
   text-transform: uppercase;
   color: var(--faint);
 }
-.hint {
+/*
+ * What a skill will read: the whole page or the selected text, as two marks of which one is lit.
+ * They show a state that follows the page, so they are not buttons; the hint says how to change it.
+ */
+.scope {
   display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.scope-label {
   font-size: 13px;
   color: var(--muted);
 }
-.hint svg {
-  flex: none;
-  margin-top: 1px;
+.scope-options {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--bg);
 }
-.hint-selected svg {
-  color: var(--cue);
+.scope-option {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.scope-on {
+  background: var(--cue);
+  color: var(--bg);
+  font-weight: 600;
+}
+.scope-hint {
+  flex-basis: 100%;
+  font-size: 12.5px;
 }
 /*
  * Skills are buttons with their name only, alike and several in a row; the details live in
