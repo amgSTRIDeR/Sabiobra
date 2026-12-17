@@ -22,3 +22,18 @@ export {
   type WrittenLetter,
   writeLetter,
 } from './write-letter';
+export {
+  deleteLetterLine,
+  editLetterLine,
+  insertLetterLine,
+  type LetterChange,
+  type LetterDraft,
+  type LetterDraftEdit,
+  type LetterLine,
+  type LetterPart,
+  letterEditCount,
+  letterLineText,
+  letterText,
+  restoreLetterLine,
+  startLetterDraft,
+} from './letter-draft';
