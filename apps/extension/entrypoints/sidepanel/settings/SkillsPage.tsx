@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CAPABILITIES,
   EMPTY_DOCUMENT_LIBRARY,
@@ -64,6 +64,9 @@ const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off:
   },
 ];
 
+/** A skill to open on the Skills tab, and when it was asked for, so that a second click opens it again. */
+export type SkillFocus = { id: string; at: number };
+
 /**
  * Settings → Skills: buttons the user configures from capabilities, library files and an
  * instruction (ADR 0004, decision 7). The app wraps the instruction in its own rules.
@@ -73,6 +76,7 @@ export function SkillsPage(props: {
   save: (skills: Skills) => Promise<void>;
   library: DocumentLibraryState;
   saveLibrary: (library: DocumentLibrary) => Promise<void>;
+  focus: SkillFocus | null;
 }) {
   const { state, save, saveLibrary } = props;
   const library = props.library.status === 'loaded' ? props.library.library : EMPTY_DOCUMENT_LIBRARY;
@@ -118,6 +122,7 @@ export function SkillsPage(props: {
           library={library}
           libraryLoaded={props.library.status === 'loaded'}
           saveLibrary={saveLibrary}
+          focus={props.focus?.id === skill.id ? props.focus.at : null}
           model={model}
           save={save}
         />
@@ -158,8 +163,19 @@ function SkillCard(props: {
   saveLibrary: (library: DocumentLibrary) => Promise<void>;
   model: ModelChoice | null;
   save: (skills: Skills) => Promise<void>;
+  /** When this changes to a time, the card opens and scrolls into view; null otherwise. */
+  focus: number | null;
 }) {
-  const { skill, skills, library, libraryLoaded, saveLibrary, model, save } = props;
+  const { skill, skills, library, libraryLoaded, saveLibrary, model, save, focus } = props;
+  const card = useRef<HTMLDivElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
+
+  // Opened from its pencil in the run: the card opens and comes into view.
+  useEffect(() => {
+    if (focus === null || details.current === null) return;
+    details.current.open = true;
+    card.current?.scrollIntoView({ block: 'start' });
+  }, [focus]);
   const [uploading, setUploading] = useState<Kind | null>(null);
   const [draft, setDraft] = useState(skill);
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
@@ -206,7 +222,7 @@ function SkillCard(props: {
   };
 
   return (
-    <div className="skill-card">
+    <div className="skill-card" ref={card}>
       <ConfirmButton
         icon
         className="card-remove"
@@ -214,7 +230,7 @@ function SkillCard(props: {
         question={`Delete "${skill.name}"? The library files stay.`}
         onConfirm={() => void save(removeSkill(skills, skill.id))}
       />
-      <details>
+      <details ref={details}>
         <summary>
           {skill.name}
           {saved.length > 0 && <span className="badge badge-attention">Needs attention</span>}

@@ -880,3 +880,53 @@
 .cv-preview > div + .letter-paragraph {
   margin-top: 8px;
 }
+
+/* A skill with its pencil: the pencil shows on hover or keyboard focus, so the buttons stay alike at rest. */
+.skill-item {
+  position: relative;
+  display: inline-flex;
+}
+.skill-edit {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.skill-edit:hover {
+  color: var(--text);
+  border-color: var(--cue);
+}
+.skill-edit:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+}
+.skill-item:hover .skill-edit,
+.skill-item:focus-within .skill-edit {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-edit {
+    transition: none;
+  }
+}
+
+/* In place of the play mark: the skill cannot run until it is fixed in settings. */
+.skill-attention {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--check);
+  box-shadow: var(--glow-check);
+}

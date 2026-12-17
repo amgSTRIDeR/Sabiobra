@@ -555,3 +555,8 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings textarea.fact-input:focus-visible {
   outline: none;
 }
+
+/* A card opened from the run scrolls into view below the sticky tabs. */
+.settings .skill-card {
+  scroll-margin-top: 56px;
+}

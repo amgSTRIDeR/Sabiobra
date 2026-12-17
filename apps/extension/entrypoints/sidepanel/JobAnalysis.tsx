@@ -94,8 +94,8 @@ export function JobAnalysis(props: {
   skills: Skill[] | null;
   /** Null while it is read or when it cannot be read: skills that write a CV wait for it. */
   library: DocumentLibrary | null;
-  /** Shows the settings in the panel, on the given tab. */
-  onOpenSettings: (tab: SettingsTab) => void;
+  /** Shows the settings in the panel, on the given tab; on Skills, with the given skill open. */
+  onOpenSettings: (tab: SettingsTab, skillId?: string) => void;
 }) {
   const { tabId, selected, ready, userContext, skills, library, onOpenSettings } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
@@ -369,9 +369,9 @@ export function JobAnalysis(props: {
   /** Why a skill cannot start: a CV or letter skill needs the library and its files in it; null when it can. */
   const blocked = (skill: Skill): string | null => {
     if (!writesCv(skill) && !writesLetter(skill)) return null;
-    if (library === null) return 'The library cannot be read yet. Check it in settings.';
+    if (library === null) return 'The library cannot be read yet.';
     const problems = skillProblems(skill, library);
-    return problems.length > 0 ? `${problems.join(' ')} Fix it in settings.` : null;
+    return problems.length > 0 ? problems.join(' ') : null;
   };
 
   return (
@@ -389,24 +389,43 @@ export function JobAnalysis(props: {
             </p>
           )}
           <div className="skill-list">
-            {skills?.map((skill) => (
-              <Tooltip key={skill.id} text={blocked(skill) ?? skillLine(skill.capabilities)}>
-                <button
-                  type="button"
-                  className="skill"
-                  onClick={() => start(skill)}
-                  disabled={cannotStart || blocked(skill) !== null}
-                >
-                  <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
-                    <path
-                      d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z"
-                      fill="currentColor"
-                    />
-                  </svg>
-                  {skill.name}
-                </button>
-              </Tooltip>
-            ))}
+            {skills?.map((skill) => {
+              const problem = blocked(skill);
+              return (
+                // A skill that cannot run opens its settings instead, to fix it there.
+                <span key={skill.id} className="skill-item">
+                  <Tooltip text={problem === null ? skillLine(skill.capabilities) : `${problem} Click to open it in settings.`}>
+                    <button
+                      type="button"
+                      className="skill"
+                      onClick={() => (problem === null ? start(skill) : onOpenSettings('skills', skill.id))}
+                      disabled={problem === null && cannotStart}
+                    >
+                      {problem === null ? (
+                        <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+                          <path
+                            d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z"
+                            fill="currentColor"
+                          />
+                        </svg>
+                      ) : (
+                        <span className="skill-attention" aria-hidden="true" />
+                      )}
+                      {skill.name}
+                      {problem !== null && <span className="visually-hidden"> · needs attention</span>}
+                    </button>
+                  </Tooltip>
+                  <button
+                    type="button"
+                    className="skill-edit"
+                    aria-label={`Edit skill "${skill.name}"`}
+                    onClick={() => onOpenSettings('skills', skill.id)}
+                  >
+                    <PencilIcon />
+                  </button>
+                </span>
+              );
+            })}
           </div>
         </div>
         {/* What a skill will read: a sentence under the buttons, not a control, since the selection on the page decides it. */}
@@ -608,5 +627,23 @@ function JobStep(props: { extraction: JobExtraction; last: boolean }) {
         <ExtractionView extraction={extraction} />
       </details>
     </TimelineStep>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+    </svg>
   );
 }
