@@ -1,5 +1,6 @@
 import { plainText, type CvDocument, type TextRun } from '@sabiobra/contracts';
 import type { CvResult } from '@/utils/write-cv';
+import { TimelineStep } from './Timeline';
 
 /** Above this, the CV may no longer fit the pages of the base CV. */
 const LENGTH_WARNING = 0.1;
@@ -12,44 +13,51 @@ const PICKED_BY = {
 } as const;
 
 /**
- * The tailored CV of a skill run, read-only. The review with a diff against the base CV and the
- * PDF export come in the next steps (PROJECT.md §10.2).
+ * The CV step: the tailored CV on the lime card, read-only. The review with a diff against the base
+ * CV and the PDF export come in the next steps (PROJECT.md §10.2).
  */
-export function CvResultView(props: { cv: CvResult; busy: boolean; onChoose: (fileId: string) => void }) {
-  const { cv, busy, onChoose } = props;
-  if (cv.status === 'skipped') return <p role="note">{cv.reason}</p>;
+export function CvStep(props: { cv: CvResult; busy: boolean; onChoose: (fileId: string) => void; last: boolean }) {
+  const { cv, busy, onChoose, last } = props;
+  if (cv.status === 'skipped') {
+    return (
+      <TimelineStep mark="idle" title="CV" last={last}>
+        <p className="note">{cv.reason}</p>
+      </TimelineStep>
+    );
+  }
 
   const { lengthChange, operations, document } = cv.tailored;
   const percent = Math.round(lengthChange * 100);
   return (
-    <section aria-label="Tailored CV">
-      <h2>Tailored CV</h2>
-      <p>
-        Based on <strong>{cv.fileName}</strong> ({PICKED_BY[cv.pickedBy]}).
-      </p>
-      {cv.choices.length > 1 && (
-        <label>
-          Tailor another CV:{' '}
-          <select value={cv.fileId} disabled={busy} onChange={(event) => onChoose(event.target.value)}>
-            {cv.choices.map((choice) => (
-              <option key={choice.id} value={choice.id}>
-                {choice.fileName}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <p role={lengthChange > LENGTH_WARNING ? 'alert' : undefined}>
-        {operations.length === 0 ? 'No changes: the CV already fits the job.' : `${operations.length} change(s).`} Length{' '}
-        {percent >= 0 ? '+' : ''}
-        {percent}% against the base CV
-        {lengthChange > LENGTH_WARNING && ': it may no longer fit on the same pages. Shorten it in the review.'}
-      </p>
-      <CvPreview document={document} />
-      <p>
-        <small>Review with the changes marked and PDF export come in a next version.</small>
-      </p>
-    </section>
+    <TimelineStep mark="cue" title="CV" last={last}>
+      <section className="cv-card" aria-label="Tailored CV">
+        <div className="cv-head">
+          <span className="cv-title">Tailored CV</span>
+          <span>
+            {operations.length === 0 ? 'No changes' : `${operations.length} ${operations.length === 1 ? 'change' : 'changes'}`}
+          </span>
+        </div>
+        <CvPreview document={document} />
+        <p className="cv-line">
+          Based on <strong>{cv.fileName}</strong> ({PICKED_BY[cv.pickedBy]}). Length {percent >= 0 ? '+' : ''}
+          {percent}% against it
+          {lengthChange > LENGTH_WARNING && ': it may no longer fit on the same pages.'}
+        </p>
+        {cv.choices.length > 1 && (
+          <label className="cv-line">
+            Tailor another CV:{' '}
+            <select value={cv.fileId} disabled={busy} onChange={(event) => onChoose(event.target.value)}>
+              {cv.choices.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {choice.fileName}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <p className="cv-line">PDF download and a review with the changes marked come in a next version.</p>
+      </section>
+    </TimelineStep>
   );
 }
 
@@ -66,8 +74,8 @@ function CvPreview(props: { document: CvDocument }) {
   const { header, sections } = props.document;
   const headline = header.lines[0];
   return (
-    <article>
-      <h3>{header.name}</h3>
+    <article className="cv-preview">
+      <h4>{header.name}</h4>
       {headline && headline.every((run) => !run.link) && (
         <p>
           <Runs runs={headline} />
@@ -75,7 +83,7 @@ function CvPreview(props: { document: CvDocument }) {
       )}
       {sections.map((section) => (
         <section key={section.heading}>
-          <h4>{section.heading}</h4>
+          <h5>{section.heading}</h5>
           {section.blocks.map((block, index) => {
             // A read-only preview, rendered anew for each result: the position is the key.
             const key = index;

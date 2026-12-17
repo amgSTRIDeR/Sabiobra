@@ -9,7 +9,7 @@ import {
   type UserContext,
 } from '@sabiobra/contracts';
 import { TaskBusyError } from '@sabiobra/core';
-import { aboutMeFacts, extractionKey, extractJob } from '@sabiobra/job-analyzer';
+import { aboutMeFacts, extractionKey, extractJob, type JobExtraction } from '@sabiobra/job-analyzer';
 import {
   analysisRunner,
   fitStages,
@@ -22,7 +22,6 @@ import {
 } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
-import { jobSubject, subjectLine } from '@/utils/result-subject';
 import { skillLine } from '@/utils/skill-line';
 import { skillProblems } from '@/utils/skills';
 import { meter } from '@/utils/usage';
@@ -30,9 +29,10 @@ import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv
 import { generateFor } from '@sabiobra/llm';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from '@/hooks/use-ready-models';
-import { CvResultView } from './CvResultView';
+import { CvStep } from './CvStep';
 import { ExtractionView } from './ExtractionView';
-import { FitReportView } from './FitReportView';
+import { FitStep } from './FitStep';
+import { Subject, TimelineStep } from './Timeline';
 import { UsageView } from './UsageView';
 import { PageReadError, readForSkill } from './read-page';
 
@@ -327,67 +327,90 @@ export function JobAnalysis(props: {
       )}
 
       <section className="result" aria-label="Result">
-        {state.status === 'idle' && <p className="placeholder">Results will appear here</p>}
-        {state.status === 'reading' && <p role="status">Reading the page for {state.skillName}…</p>}
+        {state.status === 'idle' && (
+          <TimelineStep mark="idle" title={<span className="placeholder">Results will appear here</span>} last />
+        )}
+        {state.status === 'reading' && (
+          <TimelineStep mark="cue" title="Reading the page…" last>
+            <p className="note" role="status">
+              {state.skillName}
+            </p>
+          </TimelineStep>
+        )}
         {state.status === 'analyzing' && (
-          <>
-            <p role="status">
-              {state.skillName} on {state.scope === 'selection' ? 'the selection' : 'the page'}
-              {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… this can take a few minutes. You can switch tabs
+          <TimelineStep mark="cue" title={state.scope === 'selection' ? 'Read the selection' : 'Read the whole page'} last>
+            <p className="note" role="status">
+              {state.skillName}
+              {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… This can take a few minutes; you can switch tabs
               meanwhile.
             </p>
-            <button type="button" onClick={() => analysisRunner.cancel()}>
+            <button type="button" className="link" onClick={() => analysisRunner.cancel()}>
               Cancel
             </button>
-          </>
+          </TimelineStep>
         )}
-        {state.status === 'cancelled' && <p role="status">Cancelled.</p>}
-        {state.status === 'failed' && <p role="alert">{state.message}</p>}
+        {state.status === 'cancelled' && (
+          <TimelineStep mark="idle" title="Cancelled" last>
+            <p className="note" role="status">
+              Nothing was kept from this run. Run a skill again when you are ready.
+            </p>
+          </TimelineStep>
+        )}
+        {state.status === 'failed' && (
+          <TimelineStep mark="idle" title="The skill did not finish" last>
+            <p className="note" role="alert">
+              {state.message}
+            </p>
+          </TimelineStep>
+        )}
         {state.status === 'done' && (
           <>
-            <p>
-              <strong>
-                {subjectLine(
-                  jobSubject(state.result.kind === 'fit' ? state.result.report.extraction : state.result.extraction),
-                  state.capture.title,
-                ) ?? 'Untitled page'}
-              </strong>
-            </p>
-            {!choosing && (
-              <button type="button" className="link" onClick={() => setChoosing(true)}>
-                Run another skill
-              </button>
-            )}
-            <p>
-              <small>
-                {state.skill?.name ?? 'Earlier result'} ·{' '}
-                {state.scope === 'selection' ? `selection of ${state.capture.blocks.length} block(s)` : 'whole page'} ·{' '}
-                {state.durationMs === null ? 'from earlier in this session' : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
-              </small>
-            </p>
+            <TimelineStep mark="fits" title={state.scope === 'selection' ? 'Read the selection' : 'Read the whole page'}>
+              <Subject
+                extraction={state.result.kind === 'fit' ? state.result.report.extraction : state.result.extraction}
+                capture={state.capture}
+              />
+              {!choosing && (
+                <button type="button" className="link" onClick={() => setChoosing(true)}>
+                  Run another skill
+                </button>
+              )}
+            </TimelineStep>
             {state.result.kind === 'fit' ? (
-              <FitReportView report={state.result.report} />
+              <FitStep report={state.result.report} last={state.result.cv === null} />
             ) : (
-              <ExtractionView extraction={state.result.extraction} />
+              <JobStep extraction={state.result.extraction} last={state.result.cv === null} />
             )}
             {state.result.cv !== null && (
-              <CvResultView
+              <CvStep
                 cv={state.result.cv}
                 busy={cannotStart || state.skill === null}
                 onChoose={(fileId) => {
                   if (state.skill !== null) start(state.skill, fileId, { scope: state.scope, capture: state.capture });
                 }}
+                last
               />
             )}
-            <UsageView
-              usage={[
-                ...(state.result.kind === 'fit' ? state.result.report.usage : state.result.usage),
-                ...(state.result.cv?.status === 'written' ? [state.result.cv.usage] : []),
-              ]}
-              earlierRun={state.durationMs === null}
-            />
             {state.skill !== null && <LaterParts skill={state.skill} />}
-            <CapturedText scope={state.scope} capture={state.capture} />
+            <details className="details">
+              <summary>Details</summary>
+              <p>
+                <small>
+                  {state.skill?.name ?? 'Earlier result'} ·{' '}
+                  {state.durationMs === null
+                    ? 'from earlier in this session'
+                    : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
+                </small>
+              </p>
+              <UsageView
+                usage={[
+                  ...(state.result.kind === 'fit' ? state.result.report.usage : state.result.usage),
+                  ...(state.result.cv?.status === 'written' ? [state.result.cv.usage] : []),
+                ]}
+                earlierRun={state.durationMs === null}
+              />
+              <CapturedText scope={state.scope} capture={state.capture} />
+            </details>
           </>
         )}
       </section>
@@ -468,5 +491,22 @@ function SkillIcon(props: { capabilities: readonly Capability[] }) {
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M3 7l9 6 9-6" />
     </svg>
+  );
+}
+
+/** Without About me or criteria there is no fit to check: the step shows what the job asks for. */
+function JobStep(props: { extraction: JobExtraction; last: boolean }) {
+  const { extraction, last } = props;
+  const count = extraction.requirements.length;
+  return (
+    <TimelineStep mark="idle" title="Job" last={last}>
+      <p className="note">
+        {count} {count === 1 ? 'requirement' : 'requirements'} read. Add About me or criteria in settings to check fit.
+      </p>
+      <details className="details">
+        <summary>Job details</summary>
+        <ExtractionView extraction={extraction} />
+      </details>
+    </TimelineStep>
   );
 }

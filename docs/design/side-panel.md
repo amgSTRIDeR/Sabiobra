@@ -1,6 +1,6 @@
 # Side panel design
 
-Agreed on 2026-12-16. Not yet in code. The mockup is a design canvas on claude.ai (artifact `E5qirEXj28NkmqRRP7bSVy`), owned by the project owner. The page "Redesign" has the chosen variant C (`RC-Ready`, `RC-ReadySelected`, `RC-Result`). The page "Night" has the colours, the logo and the Day theme of every screen.
+Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on claude.ai (artifact `E5qirEXj28NkmqRRP7bSVy`), owned by the project owner. The page "Redesign" has the chosen variant C (`RC-Ready`, `RC-ReadySelected`, `RC-Result`). The page "Night" has the colours, the logo and the Day theme of every screen.
 
 ## Principles
 
@@ -60,4 +60,7 @@ Statuses:
 
 - Seeing a live selection before a run needs access to the tab. Without an always-allowed site, the hint shows the default text, and after navigating the user clicks the icon again (ADR 0005).
 - UI texts stay in English (§2.2). Labels such as "Check before applying" come from the pack.
+- The panel asks the tab whether text is selected when the pointer enters the panel or the panel is shown; only a yes or no leaves the page.
+- Not built yet: the CV download and its review ("Download PDF", "Review" on the card) wait for the CV export (§10.2); the labels come from the pack with stage P.
+- The fonts of the mockup (Space Grotesk, Inter) are not bundled: the panel uses them only when installed and falls back to the system font, since an extension page loads no web fonts from the network.
 - The user checks the panel by hand in Chrome in both themes.

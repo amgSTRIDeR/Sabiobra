@@ -82,3 +82,30 @@ export function fitSummary(report: FitReport): FitSummary {
     met: [...conditionsWith('meets').map((item) => item.quote), ...criteriaWith('met').map((item) => item.criterion)],
   };
 }
+
+export interface CheckPoint {
+  tone: 'not_a_fit' | 'check_first';
+  title: string;
+  detail: string;
+}
+
+/**
+ * The few points under the verdict: what rules the job out, then what to check before applying.
+ * A condition is titled by the job's words, a criterion by its text; the job's own words come
+ * before the model's reason, since they were checked against the job.
+ */
+export function checkPoints(summary: FitSummary): CheckPoint[] {
+  const point =
+    (tone: CheckPoint['tone']) =>
+    (line: CriterionLine): CheckPoint =>
+      line.criterion === ELIGIBILITY_LINE && line.quote !== ''
+        ? { tone, title: `“${line.quote}”`, detail: line.reason }
+        : { tone, title: line.criterion, detail: line.quote !== '' ? `“${line.quote}”` : line.reason };
+  return [
+    ...summary.notMet.map(point('not_a_fit')),
+    ...(summary.missingRequired.length > 0
+      ? [{ tone: 'not_a_fit' as const, title: 'Missing skills', detail: summary.missingRequired.join('; ') }]
+      : []),
+    ...summary.unclear.map(point('check_first')),
+  ];
+}

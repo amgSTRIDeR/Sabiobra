@@ -12,7 +12,10 @@
   --cue: #c8f560;
   --fit-text: #a9cc86;
   --check-text: #e6c36f;
-  --glow: 1;
+  /* Wet asphalt is too dark to see on Graphite; a lighter grey marks 'not a fit' there. */
+  --not-fit-mark: #7f858e;
+  --glow-check: 0 0 10px #d4a84b;
+  --glow-not-fit: none;
 }
 :root[data-theme="day"] {
   color-scheme: light;
@@ -26,14 +29,15 @@
   --cue: #1c1d1f;
   --fit-text: #3b6420;
   --check-text: #7e5a0e;
-  --glow: 0;
+  --not-fit-mark: #4b5059;
+  --glow-check: none;
+  --glow-not-fit: none;
 }
 :root {
   --lime: #c8f560;
   --ink: #17191c;
   --fits: #8db36b;
   --check: #d4a84b;
-  --not-fit: #4b5059;
 }
 
 body {
@@ -198,10 +202,216 @@ small {
   color: var(--faint);
 }
 
+/* The result timeline: a dot per step on a thin line. */
+.step {
+  display: flex;
+  gap: 14px;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: 14px;
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.dot-fits {
+  background: var(--fits);
+}
+.dot-check {
+  background: var(--check);
+}
+.dot-not-fit {
+  background: var(--not-fit-mark);
+}
+.dot-cue {
+  background: var(--cue);
+}
+.rail-line {
+  flex: 1;
+  width: 2px;
+  margin-top: 6px;
+  background: var(--line);
+}
+.step-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 22px;
+}
+.step-body > * {
+  margin: 0;
+}
+.step-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.subject,
+.muted {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.subject strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Fit: the verdict with its ring, then the points to check. */
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.verdict-text {
+  font:
+    700 21px / 1.15 "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.verdict-fits {
+  color: var(--fit-text);
+}
+.verdict-check {
+  color: var(--check-text);
+}
+.verdict-not-fit {
+  color: var(--text);
+}
+.ring {
+  flex: none;
+}
+.ring-track,
+.ring-arc {
+  fill: none;
+  stroke-width: 10;
+}
+.ring-track {
+  stroke: var(--line);
+}
+.ring-arc {
+  stroke-linecap: round;
+}
+.ring-fits {
+  stroke: var(--fits);
+}
+.ring-check {
+  stroke: var(--check);
+}
+.ring-not-fit {
+  stroke: var(--not-fit-mark);
+}
+.ring-score {
+  fill: var(--text);
+  font:
+    700 26px "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.point {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.lamp {
+  width: 9px;
+  height: 9px;
+  margin-top: 6px;
+  flex: none;
+  border-radius: 999px;
+}
+.lamp-check {
+  background: var(--check);
+  box-shadow: var(--glow-check);
+}
+.lamp-not-fit {
+  background: var(--not-fit-mark);
+  box-shadow: var(--glow-not-fit);
+}
+.details {
+  width: 100%;
+}
+.details > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+/* CV: the lime card, the same in both themes. */
+.cv-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--lime);
+  color: var(--ink);
+}
+.cv-card > * {
+  margin: 0;
+}
+.cv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+}
+.cv-title {
+  font:
+    700 20px "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.cv-line {
+  font-size: 12.5px;
+}
+.cv-preview {
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1e2024;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.cv-preview h4 {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+}
+.cv-preview h5 {
+  margin: 10px 0 2px;
+  font-size: 12.5px;
+}
+.cv-preview p {
+  margin: 2px 0;
+}
+
 /* Last, so that it wins over every control above. */
 .icon-button:focus-visible,
 .skill:focus-visible,
-.link:focus-visible {
+.link:focus-visible,
+.details > summary:focus-visible {
   outline: 2px solid var(--cue);
   outline-offset: 2px;
 }
