@@ -22,6 +22,7 @@ import type { Measure } from './text-layout';
 export { UnsupportedLayoutError } from './layout-read';
 export type { PdfJs } from './pdf-extract';
 export { renderDocument, renderLetter, type Fonts } from './render';
+export { NEUTRAL_LETTER_STYLE } from './neutral-letter';
 
 /**
  * Reads a single-column PDF into document content and its measured style (ADR 0003). The result
