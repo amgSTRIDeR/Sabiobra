@@ -21,8 +21,8 @@
   color: var(--faint);
 }
 /*
- * What a skill will read, said as a sentence with an "Auto" tag: plain text with no surface or
- * frame of a control, so it does not look like a switch. The selection lights the cue colour.
+ * What a skill will read, said as a sentence: plain text with no surface of a control, so it does not
+ * look like a switch. The value sits in a dashed frame; the selection lights the cue colour.
  */
 .scope {
   display: flex;
@@ -37,18 +37,14 @@
   margin: 0;
   font-size: 14px;
 }
-.scope-auto {
-  align-self: center;
-  padding: 1px 6px;
+/* The value in a dashed frame: a note the page fills in, not a control. */
+.scope-value {
+  padding: 1px 8px;
   border: 1px dashed var(--line);
-  border-radius: 6px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--faint);
+  border-radius: 7px;
 }
 .scope-selected {
+  border-color: var(--cue);
   color: var(--cue);
 }
 .scope-hint {

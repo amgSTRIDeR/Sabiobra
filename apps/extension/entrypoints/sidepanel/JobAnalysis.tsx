@@ -310,9 +310,8 @@ export function JobAnalysis(props: {
         {/* What a skill will read: a sentence, not a control, since the selection on the page decides it. */}
         <div className="scope" role="status">
           <p className="scope-line">
-            <span className="scope-auto">Auto</span>
             Runs on{' '}
-            <strong className={selected ? 'scope-selected' : undefined}>
+            <strong className={selected ? 'scope-value scope-selected' : 'scope-value'}>
               {selected ? 'the selected text' : 'the whole page'}
             </strong>
           </p>
