@@ -39,6 +39,7 @@ const skill: Skill = {
   stopWhenNotFit: true,
   templateId: null,
   letterTextId: null,
+  readPage: false,
   rules: RECOMMENDED_RULES,
 };
 

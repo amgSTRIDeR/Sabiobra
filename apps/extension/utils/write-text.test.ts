@@ -17,6 +17,7 @@ const skill: Skill = {
   stopWhenNotFit: true,
   templateId: 'recruiter-message',
   letterTextId: null,
+  readPage: false,
   rules: RECOMMENDED_RULES,
 };
 

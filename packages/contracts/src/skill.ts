@@ -54,13 +54,19 @@ export const skillSchema = z
      * voice and structure only (PROJECT.md §10.3). It is not a material. Skills saved before have none.
      */
     letterTextId: z.uuid().nullable().default(null),
+    /**
+     * The cover letter and texts get the page too, to draw on what it says about the company (PROJECT.md
+     * §10.3); about 2–6k input tokens a request. Skills saved before read it when they write a letter.
+     */
+    readPage: z.boolean().optional(),
     // Skills saved before ADR 0007 have no rules and keep them all on.
     rules: recommendedRulesSchema.default(RECOMMENDED_RULES),
   })
   .refine(
     (skill) => !skill.stopWhenNotFit || skill.capabilities.includes('analyze'),
     '"Stop when the job is not a fit" needs analyze',
-  );
+  )
+  .transform(({ readPage, ...skill }) => ({ ...skill, readPage: readPage ?? skill.capabilities.includes('cover-letter') }));
 
 export const skillsSchema = z
   .strictObject({

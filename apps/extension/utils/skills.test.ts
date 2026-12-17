@@ -53,6 +53,13 @@ describe('skill templates', () => {
     }
     expect(SKILL_TEMPLATES.map((t) => t.id)).toEqual(['check-fit', 'cv-for-job', 'cv-and-letter', 'recruiter-message']);
   });
+
+  it('read the page when they write a letter, and not for a text only', () => {
+    const added = (id: string) => addSkill(EMPTY_SKILLS, template(id)).skills[0]!;
+    expect(added('cv-and-letter').readPage).toBe(true);
+    expect(added('recruiter-message').readPage).toBe(false);
+    expect(addSkill(EMPTY_SKILLS, null).skills[0]!.readPage).toBe(false);
+  });
 });
 
 describe('skill edits', () => {
@@ -81,6 +88,7 @@ describe('skill edits', () => {
       stopWhenNotFit: true,
       templateId: null,
       letterTextId: null,
+      readPage: false,
       rules: { keepFacts: true, onlySupported: true, keepLength: true },
     });
   });

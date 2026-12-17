@@ -48,6 +48,7 @@ export function addSkill(skills: Skills, template: SkillTemplate | null): Skills
     stopWhenNotFit: base.stopWhenNotFit,
     templateId: base.id,
     letterTextId: null,
+    readPage: (base.capabilities as readonly Capability[]).includes('cover-letter'),
     rules: { ...RECOMMENDED_RULES },
   };
   return { ...skills, skills: [...skills.skills, skill] };

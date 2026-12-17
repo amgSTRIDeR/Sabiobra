@@ -56,6 +56,7 @@ const skill: Skill = {
   stopWhenNotFit: true,
   templateId: 'cv-for-job',
   letterTextId: null,
+  readPage: false,
   rules: RECOMMENDED_RULES,
 };
 
