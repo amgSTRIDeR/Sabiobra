@@ -13,6 +13,7 @@ export const ACTIONS = [
   'job-analyzer.criteria',
   'cv-builder.tailor',
   'text-writer.write',
+  'text-writer.letter',
 ] as const;
 export type ActionId = (typeof ACTIONS)[number];
 
@@ -29,6 +30,8 @@ const STEP_EFFORT: Record<ActionId, Effort | undefined> = {
   'cv-builder.tailor': undefined,
   // The model's default until the text eval shows that a lower effort holds.
   'text-writer.write': undefined,
+  // The model's default until the letter eval shows that a lower effort holds.
+  'text-writer.letter': undefined,
 };
 
 export const MODELS_KEY = 'settings.models';

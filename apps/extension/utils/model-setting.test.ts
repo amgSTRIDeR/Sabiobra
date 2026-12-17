@@ -80,6 +80,7 @@ describe('stepModels', () => {
       'job-analyzer.criteria': { ...haiku, effort: 'low' },
       'cv-builder.tailor': haiku,
       'text-writer.write': haiku,
+      'text-writer.letter': haiku,
     });
   });
 });
