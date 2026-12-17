@@ -335,7 +335,7 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings .rule-row > input {
   color: var(--muted);
 }
-/* Strength reads from the fill: solid for a dealbreaker, an edge for important, dashed for nice to have. */
+/* Strength reads from the bars; the frame adds to it: strong for a dealbreaker, plain for important, dashed for nice to have. */
 .settings .mark {
   flex: none;
   display: inline-flex;
@@ -347,9 +347,8 @@ html:root[data-view="settings"][data-theme="day"] {
   border-radius: 8px;
 }
 .settings .mark-3 {
-  border: 1px solid var(--text);
-  background: var(--text);
-  color: var(--bg);
+  border: 1px solid var(--muted);
+  color: var(--text);
 }
 .settings .mark-2 {
   border: 1px solid var(--line);
@@ -367,11 +366,26 @@ html:root[data-view="settings"][data-theme="day"] {
 }
 .settings .legend-line {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin: 0 0 12px;
   color: var(--muted);
   font-size: 12.5px;
+}
+
+.settings .legend-hint {
+  flex-basis: 100%;
+  color: var(--faint);
+}
+
+/* A template and its Add button, joined in one line. */
+.settings .template-pick {
+  display: flex;
+  gap: 8px;
+}
+.settings .template-pick > select {
+  flex: 1;
+  min-width: 0;
 }
 
 /* A recommended rule: its switch, then what it keeps, or the warning when it is off. */

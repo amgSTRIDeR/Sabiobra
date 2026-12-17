@@ -106,24 +106,28 @@ export function SkillsPage(props: {
       {skills.skills.map((skill) => (
         <SkillCard key={skill.id} skill={skill} skills={skills} library={library} model={model} save={save} />
       ))}
-      <p>
-        <label>
-          Template{' '}
-          <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+      {/* The template and the button that adds it sit together, so the button names what it adds. */}
+      <fieldset>
+        <legend>Add a skill</legend>
+        <div className="template-pick">
+          <select value={templateId} onChange={(event) => setTemplateId(event.target.value)} aria-label="Template">
             {SKILL_TEMPLATES.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
           </select>
-        </label>{' '}
-        <button type="button" onClick={() => void add(true)}>
-          Add from template
-        </button>{' '}
-        <button type="button" onClick={() => void add(false)}>
-          Add blank skill
+          <button type="button" className="primary" onClick={() => void add(true)}>
+            Add
+          </button>
+        </div>
+        <p>
+          <small>Starts from the template; you can change everything after.</small>
+        </p>
+        <button type="button" className="quiet" onClick={() => void add(false)}>
+          + Blank skill
         </button>
-      </p>
+      </fieldset>
       {error !== null && <p role="alert">{error}</p>}
     </section>
   );

@@ -95,14 +95,14 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         <legend>My criteria for a suitable job</legend>
         <p className="legend-line">
           {Object.values(IMPORTANCE_MARK).map(({ bars, label, meaning }) => (
-            <span key={label}>
+            <span key={label} title={`${label}: ${meaning}`}>
               <span className={`mark mark-${bars} key`} aria-hidden="true">
                 <Bars count={bars} />
               </span>
-              {label}: {meaning}
+              {label}
             </span>
           ))}
-          <span>Click a mark to change it.</span>
+          <span className="legend-hint">Click a mark to change it.</span>
         </p>
         {rows.length === 0 && <p>No criteria yet. Add your own, or one of the ready rules below.</p>}
         {rows.map((row) => (

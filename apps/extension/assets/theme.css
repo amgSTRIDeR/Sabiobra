@@ -43,9 +43,11 @@
   --check: #d4a84b;
 }
 
-/* The scrollbar takes its room from the start, so the layout does not shift when it appears. */
+/* The scrollbar takes its room from the start, so the layout does not shift; thin and in the page colours, so its room does not show. */
 html {
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) var(--bg);
 }
 body {
   margin: 0;
