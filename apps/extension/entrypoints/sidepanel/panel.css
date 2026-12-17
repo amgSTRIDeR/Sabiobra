@@ -440,7 +440,7 @@
   font-weight: 600;
 }
 
-/* Changes in the CV preview: changed in lime, added in grass, moved underlined, edited by the user in blue-grey; the text says it too. */
+/* Changes in the CV preview: changed in lime, added in grass, moved underlined, edited by the user in warm stone; the text says it too. */
 .cv-mark {
   border-radius: 4px;
   padding: 0 3px;
@@ -453,7 +453,7 @@
   background: #cfe6b8;
 }
 .cv-edited {
-  background: #dde6f1;
+  background: #ede9e1;
 }
 .cv-moved {
   text-decoration: underline dotted;
@@ -629,32 +629,42 @@
   z-index: 2;
   display: block;
   padding: 7px 10px;
-  border-radius: 8px;
-  background: #1e2024;
-  color: #edede8;
+  border: 1px solid #e3e1da;
+  border-radius: 10px;
+  background: #faf9f6;
+  color: #1e2024;
   font-size: 12px;
   font-weight: 400;
   line-height: 1.5;
   letter-spacing: normal;
   text-transform: none;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
+  box-shadow: 0 8px 24px rgb(23 25 28 / 12%);
   opacity: 0;
   visibility: hidden;
+  transform: translateY(-3px);
   pointer-events: none;
   transition:
-    opacity 0.12s ease,
-    visibility 0s linear 0.12s;
+    opacity 0.1s ease,
+    transform 0.1s ease,
+    visibility 0s linear 0.1s;
 }
+/* It eases in a little after the pointer stops, and goes at once. */
 .cv-line-button:hover .cv-was,
 .cv-line-button:focus-visible .cv-was {
   opacity: 1;
   visibility: visible;
+  transform: none;
   transition:
-    opacity 0.12s ease 0.3s,
+    opacity 0.18s ease-out 0.3s,
+    transform 0.18s ease-out 0.3s,
     visibility 0s linear 0.3s;
 }
-.cv-was strong {
-  color: #ffffff;
+@media (prefers-reduced-motion: reduce) {
+  .cv-was,
+  .cv-line-button:hover .cv-was,
+  .cv-line-button:focus-visible .cv-was {
+    transform: none;
+  }
 }
 .cv-was-label {
   display: block;
@@ -662,7 +672,7 @@
   font-size: 10.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #a3a8ae;
+  color: #6a6d74;
 }
 
 /* No access to the tab: the one thing to do, with the icon to click, on a raised zone. */
@@ -704,4 +714,35 @@
   color: var(--text);
   font: inherit;
   font-size: 12px;
+}
+
+/* Without access to the tab the skills wait: dimmed as a whole, the block above says what to do. */
+.skills > * {
+  transition: opacity 0.2s ease;
+}
+.skills-locked > * {
+  opacity: 0.4;
+}
+.skills-locked .skill:disabled {
+  opacity: 1;
+}
+/* Taking the grant back is a quiet text button: no cross (docs/design/side-panel.md). */
+.site-remove {
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.site-remove:hover {
+  color: var(--text);
+}
+.site-remove:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
