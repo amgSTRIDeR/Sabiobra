@@ -3,7 +3,9 @@ import { useSetupStatus } from '@/hooks/use-ready-models';
 import { useSavedLibrary } from '@/hooks/use-saved-library';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
+import { Header, useTheme } from './Header';
 import { JobAnalysis } from './JobAnalysis';
+import './panel.css';
 import { PageReadError, readActivePage, type ActivePage, type ReadScope } from './read-page';
 import { useActionShortcut, usePageAccess, type PageAccess } from './use-page-access';
 import { usePageChange } from './use-page-change';
@@ -25,6 +27,7 @@ export function App() {
   const skills = useSavedSkills();
   const library = useSavedLibrary();
   const [notice, setNotice] = useState<string | null>(null);
+  const theme = useTheme();
 
   // A capture of a page that is no longer shown is stale; its analysis keeps running in the panel.
   const dropPage = useCallback(() => setState({ status: 'idle' }), []);
@@ -61,86 +64,88 @@ export function App() {
 
   const page = state.status === 'done' ? state.page : null;
   return (
-    <main>
-      <h1>Sabiobra</h1>
-      <SetupLine setup={setup} />
-      {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
-      <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
-      {state.status === 'reading' && (
-        <p role="status">{state.scope === 'selection' ? 'Reading the selection…' : 'Reading the page…'}</p>
-      )}
-      {state.status === 'error' && (
-        <button type="button" onClick={() => void readPage()} disabled={access.status !== 'granted'}>
-          Re-read page
-        </button>
-      )}
-      {state.status === 'error' && <p role="alert">{state.message}</p>}
-
-      {page !== null && (
-        // What the analysis below gets: the whole page or the selected text, shown before any model runs.
-        <section aria-label="Text to analyze">
-          <h2>{page.capture.title || 'Untitled page'}</h2>
-          {page.scope === 'page' ? (
-            <p role="status">
-              ✓ Read the whole page ({blockCount(page)}
-              {page.capture.truncated && ', cut to fit the limit'}). If the job is only part of the page, such as a post in a feed
-              or one of several jobs, select it with the mouse and press <strong>Use selection</strong>.
-            </p>
-          ) : (
-            <p role="status">
-              ✓ Read the selected text ({blockCount(page)}
-              {page.capture.truncated && ', cut to fit the limit'}). Select another part and press <strong>Use selection</strong>{' '}
-              again to change it.
-            </p>
-          )}
-          {/* Re-reading also serves pages that change their content without navigating, such as single-page apps. */}
-          <button type="button" onClick={() => void readPage('selection')} disabled={access.status !== 'granted'}>
-            Use selection
-          </button>{' '}
-          <button type="button" onClick={() => void readPage('page')} disabled={access.status !== 'granted'}>
-            {page.scope === 'selection' ? 'Use whole page' : 'Re-read page'}
+    <>
+      <Header theme={theme} />
+      <main className="panel-body">
+        <SetupLine setup={setup} />
+        {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
+        <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
+        {state.status === 'reading' && (
+          <p role="status">{state.scope === 'selection' ? 'Reading the selection…' : 'Reading the page…'}</p>
+        )}
+        {state.status === 'error' && (
+          <button type="button" onClick={() => void readPage()} disabled={access.status !== 'granted'}>
+            Re-read page
           </button>
-          {notice !== null && <p role="alert">{notice}</p>}
-          <details>
-            <summary>{page.scope === 'selection' ? 'Selected text' : 'Captured text'}</summary>
-            <ol>
-              {page.capture.blocks.map((block) => (
-                <li key={block.id}>
-                  <small>
-                    {block.id} · {block.kind}
-                  </small>{' '}
-                  {block.text}
-                </li>
-              ))}
-            </ol>
-          </details>
-        </section>
-      )}
+        )}
+        {state.status === 'error' && <p role="alert">{state.message}</p>}
 
-      {page !== null && (
-        <JobAnalysis
-          // A new scope is new text to analyze: start from a clean state; a running analysis is joined again.
-          key={page.scope}
-          page={page}
-          ready={ready}
-          userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
-          skills={skills === 'unreadable' ? null : skills}
-          library={library === 'unreadable' ? null : library}
-        />
-      )}
-    </main>
+        {page !== null && (
+          // What the analysis below gets: the whole page or the selected text, shown before any model runs.
+          <section aria-label="Text to analyze">
+            <h2>{page.capture.title || 'Untitled page'}</h2>
+            {page.scope === 'page' ? (
+              <p role="status">
+                ✓ Read the whole page ({blockCount(page)}
+                {page.capture.truncated && ', cut to fit the limit'}). If the job is only part of the page, such as a post in a
+                feed or one of several jobs, select it with the mouse and press <strong>Use selection</strong>.
+              </p>
+            ) : (
+              <p role="status">
+                ✓ Read the selected text ({blockCount(page)}
+                {page.capture.truncated && ', cut to fit the limit'}). Select another part and press{' '}
+                <strong>Use selection</strong> again to change it.
+              </p>
+            )}
+            {/* Re-reading also serves pages that change their content without navigating, such as single-page apps. */}
+            <button type="button" onClick={() => void readPage('selection')} disabled={access.status !== 'granted'}>
+              Use selection
+            </button>{' '}
+            <button type="button" onClick={() => void readPage('page')} disabled={access.status !== 'granted'}>
+              {page.scope === 'selection' ? 'Use whole page' : 'Re-read page'}
+            </button>
+            {notice !== null && <p role="alert">{notice}</p>}
+            <details>
+              <summary>{page.scope === 'selection' ? 'Selected text' : 'Captured text'}</summary>
+              <ol>
+                {page.capture.blocks.map((block) => (
+                  <li key={block.id}>
+                    <small>
+                      {block.id} · {block.kind}
+                    </small>{' '}
+                    {block.text}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </section>
+        )}
+
+        {page !== null && (
+          <JobAnalysis
+            // A new scope is new text to analyze: start from a clean state; a running analysis is joined again.
+            key={page.scope}
+            page={page}
+            ready={ready}
+            userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
+            skills={skills === 'unreadable' ? null : skills}
+            library={library === 'unreadable' ? null : library}
+          />
+        )}
+      </main>
+    </>
   );
 }
 
-/** What is still missing before a skill can run, with the way to Options, where every setting lives. */
+/** What is still missing before a skill can run, with the way to Options; once ready, Settings sit in the header. */
 function SetupLine(props: { setup: SetupStatus | undefined }) {
   const { setup } = props;
-  if (setup === undefined) return null;
+  if (setup === undefined || setup.ready) return null;
   return (
-    <p role={setup.ready ? undefined : 'alert'}>
-      {setup.ready ? `Model: ${setup.models['job-analyzer.extract'].model}. ` : `${setup.message} `}
+    <p role="alert">
+      {setup.message}{' '}
       <button type="button" onClick={() => void browser.runtime.openOptionsPage()}>
-        {setup.ready ? 'Settings' : 'Open settings'}
+        Open settings
       </button>
     </p>
   );
