@@ -53,6 +53,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [ ] Side Panel: results per capability once `cv`, `cover-letter` and `text` run; "stop when not a fit"; after an analysis, the skills that apply (code, no model call).
 - [ ] Side Panel redesign (`docs/design/side-panel.md`): two steps (skills, then a result timeline), Graphite and Day themes switched in the header, the page read when a skill runs with the selection used automatically. First the result subject "what · who" (stage P), then the panel. Built on `feat/side-panel-redesign`; to do: the check by hand in Chrome in both themes.
 - [x] Settings in the side panel (ADR 0008): the gear shows the tabs of variant B (canvas page "Settings") in the panel, Options is removed; deletion asks again in place. To do: the check by hand in Chrome, the shared save bar.
+- [x] One document library (ADR 0009): one list of PDFs read as a document or a letter; a skill has a place per document it writes, with its files and an upload. To do: the check by hand in Chrome.
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.
 - [ ] Full export and deletion of the profile, library, skills and settings (never the key).
 

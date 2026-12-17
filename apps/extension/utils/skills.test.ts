@@ -18,6 +18,7 @@ import {
   saveSkills,
   SkillEditError,
   skillProblems,
+  skillSlots,
   toggleCapability,
   updateSkill,
 } from './skills';
@@ -150,9 +151,22 @@ describe('skillProblems', () => {
   it('names a missing CV, a missing letter and a file deleted from the library', () => {
     expect(skillProblems(skill({ fileIds: [crypto.randomUUID()] }), library)).toEqual([
       'A file of this skill was deleted from the library.',
-      'Choose a CV from the library: the skill writes a CV.',
-      'Choose a cover letter from the library: the skill writes a cover letter.',
+      'Choose the document to tailor: the skill writes a CV.',
+      'Choose a sample letter: the skill writes a cover letter.',
     ]);
+  });
+});
+
+describe('skillSlots', () => {
+  it('asks for the files of the capabilities a skill has, in run order', () => {
+    expect(skillSlots(['analyze', 'cv', 'cover-letter']).map(({ kind, label }) => [kind, label])).toEqual([
+      ['cv', 'Document to tailor'],
+      ['letter', 'Sample letter'],
+    ]);
+  });
+
+  it('asks for no file when the skill writes no document', () => {
+    expect(skillSlots(['analyze', 'text'])).toEqual([]);
   });
 });
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CAPABILITIES,
   EMPTY_DOCUMENT_LIBRARY,
+  MAX_LIBRARY_FILES,
   MAX_SKILL_INSTRUCTION_LENGTH,
   MAX_SKILLS,
   type Capability,
@@ -20,12 +21,15 @@ import {
   removeSkill,
   SkillEditError,
   skillProblems,
+  skillSlots,
   toggleCapability,
   updateSkill,
 } from '@/utils/skills';
 import type { DocumentLibraryState } from './use-document-library';
 import type { SkillsState } from './use-skills';
 import { ConfirmButton } from './ConfirmButton';
+import { KIND_TEXT, type Kind, type NewFile, Upload } from './Upload';
+import { addFile } from '@/utils/library-edit';
 import { skillLine } from '@/utils/skill-line';
 
 const loadChosenModel = () => loadModel(browser.storage.local);
@@ -67,8 +71,9 @@ export function SkillsPage(props: {
   state: SkillsState;
   save: (skills: Skills) => Promise<void>;
   library: DocumentLibraryState;
+  saveLibrary: (library: DocumentLibrary) => Promise<void>;
 }) {
-  const { state, save } = props;
+  const { state, save, saveLibrary } = props;
   const library = props.library.status === 'loaded' ? props.library.library : EMPTY_DOCUMENT_LIBRARY;
   const model = useStored([MODELS_KEY], loadChosenModel) ?? null;
   const [templateId, setTemplateId] = useState<string>(SKILL_TEMPLATES[0]?.id ?? '');
@@ -99,13 +104,22 @@ export function SkillsPage(props: {
     <section aria-labelledby="skills-heading">
       <h2 id="skills-heading">Skills</h2>
       <p>
-        A skill is a button in the side panel: what it does, which files from the library it starts from, and your instruction.
-        The app keeps its own rules around your instruction: it never invents employers, dates or skills, and treats the job page
-        as data. This version runs the fit check; CVs, letters and texts come next. At most {MAX_SKILLS} skills.
+        A skill is a button in the side panel: what it does, which files it starts from, and your instruction. The app keeps its
+        own rules around your instruction: it never invents employers, dates or skills, and treats the job page as data. This
+        version runs the fit check; CVs, letters and texts come next. At most {MAX_SKILLS} skills.
       </p>
       {skills.skills.length === 0 && <p>No skills yet. Start from a template.</p>}
       {skills.skills.map((skill) => (
-        <SkillCard key={skill.id} skill={skill} skills={skills} library={library} model={model} save={save} />
+        <SkillCard
+          key={skill.id}
+          skill={skill}
+          skills={skills}
+          library={library}
+          libraryLoaded={props.library.status === 'loaded'}
+          saveLibrary={saveLibrary}
+          model={model}
+          save={save}
+        />
       ))}
       {/* The template and the button that adds it sit together, so the button names what it adds. */}
       <fieldset>
@@ -138,10 +152,14 @@ function SkillCard(props: {
   skill: Skill;
   skills: Skills;
   library: DocumentLibrary;
+  /** Uploads are offered only over a library that was read: saving over an unreadable one would replace it. */
+  libraryLoaded: boolean;
+  saveLibrary: (library: DocumentLibrary) => Promise<void>;
   model: ModelChoice | null;
   save: (skills: Skills) => Promise<void>;
 }) {
-  const { skill, skills, library, model, save } = props;
+  const { skill, skills, library, libraryLoaded, saveLibrary, model, save } = props;
+  const [uploading, setUploading] = useState<Kind | null>(null);
   const [draft, setDraft] = useState(skill);
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
 
@@ -168,6 +186,15 @@ function SkillCard(props: {
 
   const toggleFile = (id: string) =>
     change({ ...draft, fileIds: draft.fileIds.includes(id) ? draft.fileIds.filter((f) => f !== id) : [...draft.fileIds, id] });
+
+  // A file added here joins the library at once and is picked for this skill; the skill saves with Save.
+  const addHere = async (file: NewFile) => {
+    const next = addFile(library, file);
+    await saveLibrary(next);
+    const added = next.files[next.files.length - 1]!;
+    change({ ...draft, fileIds: [...draft.fileIds, added.id] });
+    setUploading(null);
+  };
 
   return (
     <details className="skill-card">
@@ -240,18 +267,37 @@ function SkillCard(props: {
           </fieldset>
         )}
 
-        <fieldset>
-          <legend>Files from the library</legend>
-          {library.files.length === 0 && <p>The library is empty. Upload a CV or a cover letter below.</p>}
-          {library.files.map((file) => (
-            <div key={file.id}>
-              <label>
-                <input type="checkbox" checked={draft.fileIds.includes(file.id)} onChange={() => toggleFile(file.id)} />{' '}
-                {file.fileName} <small>({file.kind === 'cv' ? 'CV' : 'cover letter'})</small>
-              </label>
-            </div>
-          ))}
-        </fieldset>
+        {/* One place per document the skill writes; a capability without documents asks for no file. */}
+        {skillSlots(draft.capabilities).map((slot) => {
+          const files = library.files.filter((file) => file.kind === slot.kind);
+          return (
+            <fieldset key={slot.kind}>
+              <legend>{slot.label}</legend>
+              <p>
+                <small>{slot.hint}</small>
+              </p>
+              {files.length === 0 && <p>No {KIND_TEXT[slot.kind].label.toLowerCase()}s in the library yet.</p>}
+              {files.map((file) => (
+                <label key={file.id}>
+                  <input type="checkbox" checked={draft.fileIds.includes(file.id)} onChange={() => toggleFile(file.id)} />{' '}
+                  {file.fileName}
+                </label>
+              ))}
+              {uploading === slot.kind ? (
+                <Upload kind={slot.kind} onAdd={addHere} />
+              ) : (
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => setUploading(slot.kind)}
+                  disabled={!libraryLoaded || library.files.length >= MAX_LIBRARY_FILES}
+                >
+                  + Upload a PDF
+                </button>
+              )}
+            </fieldset>
+          );
+        })}
 
         <label>
           Instruction — any language; for example what to stress, length, tone, the file name

@@ -12,8 +12,8 @@ The user works with four things:
 
 1. **Pack** — the active domain, such as Jobs, chosen in the settings (ADR 0006).
 2. **Profile** — About me (free-text facts), criteria for a suitable opportunity, and a form card with structured data for application forms (§9.1).
-3. **Library** — the user's own CVs and cover letters as PDFs (§9.2).
-4. **Skills** — buttons the user configures: one or more capabilities of the app (analyse, CV, cover letter, text), files from the library and an instruction (§9.3).
+3. **Library** — one list of the user's own PDFs, such as CVs and letters, shared by all skills (§9.2, ADR 0009).
+4. **Skills** — buttons the user configures: one or more capabilities of the app (analyse, CV, cover letter, text), the files each capability starts from and an instruction (§9.3).
 
 ### 1.1. Principles
 
@@ -38,7 +38,7 @@ Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage
 | --- | --- |
 | Runtime | Side Panel, one Claude model, connection and key status, cancellation, cost per run |
 | Profile | About me, criteria with importance and rules, form card |
-| Library | The user's CV and cover letter PDFs, read into structure and style, previewed |
+| Library | One list of the user's PDFs, read as a document or a letter into structure and style, previewed (ADR 0009) |
 | Packs | Domain packs (ADR 0006): Jobs first; an active pack chosen in the settings; export and import of pack files |
 | Skills | User-configured buttons with capabilities, files and an instruction; shipped templates; "suggest a skill" |
 | Analyse | Requirement extraction with sources, eligibility and criteria checks, evidence matching, explainable verdict and score |
@@ -249,11 +249,11 @@ Criteria are not facts about the user: they are never cited as evidence in a CV 
 
 ### 9.2. Library
 
-The user uploads CVs and cover letters as PDFs. Each file is read into a structured document and a measured style (ADR 0003): header, sections, entries with dates, bullets, paragraphs, links; page size, margins, font sizes, weights, colours, rules under headings. A cover letter is read into the same header and a list of paragraphs with hard line breaks. Only single-column text PDFs are supported; a PDF with columns, images or no text layer is rejected with a reason. The user sees the parsed document and a re-rendered PDF before the file is kept. Files are not owned by a skill; skills refer to them.
+The library is one list of PDFs, not sorted by use (ADR 0009). On upload the user says how a file is read, as a document (a CV, for example) or a letter, or a skill says it when the file is uploaded from the skill. Each file is read into a structured document and a measured style (ADR 0003): header, sections, entries with dates, bullets, paragraphs, links; page size, margins, font sizes, weights, colours, rules under headings. A letter is read into the same header and a list of paragraphs with hard line breaks. Only single-column text PDFs are supported; a PDF with columns, images or no text layer is rejected with a reason. The user sees the parsed document and a re-rendered PDF before the file is kept. Files are not owned by a skill; skills refer to them, so a file used by several skills is updated once.
 
 ### 9.3. Skills
 
-A skill is a button with a name, one or more capabilities run in a fixed order (`analyze` first), files from the library, one instruction, "stop when the job is not a fit" (on by default when `analyze` is included) and the recommended rules: keep the facts of my CV, only what my CV and About me support, keep the length (all on by default, ADR 0007). A skill belongs to a pack, and the side panel shows the skills of the active pack. Each pack ships its templates; the Jobs pack has "Check fit", "CV for this job", "CV and cover letter" and "Message to the recruiter", which the user copies and edits. With several base CVs, code picks the one whose skills overlap the job most and asks the model only when there is no clear winner; the user can change the choice.
+A skill is a button with a name, one or more capabilities run in a fixed order (`analyze` first), the files each capability starts from (a capability that writes a document has a place for them: "Document to tailor" for `cv`, "Sample letter" for `cover-letter`; a file can be picked from the library or uploaded there), one instruction, "stop when the job is not a fit" (on by default when `analyze` is included) and the recommended rules: keep the facts of my CV, only what my CV and About me support, keep the length (all on by default, ADR 0007). A skill belongs to a pack, and the side panel shows the skills of the active pack. Each pack ships its templates; the Jobs pack has "Check fit", "CV for this job", "CV and cover letter" and "Message to the recruiter", which the user copies and edits. With several base CVs, code picks the one whose skills overlap the job most and asks the model only when there is no clear winner; the user can change the choice.
 
 ## 10. Capabilities
 
@@ -327,7 +327,7 @@ Sites are listed as supported only after a terms-of-use check; sites whose terms
 | --- | --- | --- |
 | Profile | version, aboutMe, criteria | `chrome.storage.local`, sent to analysis |
 | Form card | version, card (§9.1) | `chrome.storage.local`, its own key: never part of a prompt |
-| Library | files: name, kind (CV or letter), document structure, measured style | `chrome.storage.local`, Dexie later |
+| Library | files: name, kind (document or letter), document structure, measured style | `chrome.storage.local`, Dexie later |
 | Skill | id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID | `chrome.storage.local` |
 | Settings | model, schema versions | `chrome.storage.local` |
 | Provider key | Claude API key — never exported | `chrome.storage.local` |

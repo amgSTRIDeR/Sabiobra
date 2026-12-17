@@ -46,7 +46,7 @@ export function Settings(props: { tab: SettingsTab; onTab: (tab: SettingsTab) =>
         <FormCardEditor />
       </Panel>
       <Panel id="skills" tab={tab}>
-        <SkillsPage state={skills.state} save={skills.save} library={library.state} />
+        <SkillsPage state={skills.state} save={skills.save} library={library.state} saveLibrary={library.save} />
       </Panel>
       <Panel id="library" tab={tab}>
         <LibraryPage state={library.state} save={library.save} />
