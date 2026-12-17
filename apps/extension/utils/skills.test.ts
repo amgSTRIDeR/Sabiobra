@@ -18,6 +18,7 @@ import {
   saveSkills,
   SkillEditError,
   skillProblems,
+  skillSlots,
   toggleCapability,
   updateSkill,
 } from './skills';
@@ -61,7 +62,12 @@ describe('skill edits', () => {
 
     expect(twice.skills.map((s) => s.name)).toEqual(['CV for this job', 'CV for this job (2)']);
     expect(twice.skills[0]?.id).not.toBe(twice.skills[1]?.id);
-    expect(twice.skills[1]).toMatchObject({ capabilities: ['analyze', 'cv'], fileIds: [], stopWhenNotFit: true });
+    expect(twice.skills[1]).toMatchObject({
+      capabilities: ['analyze', 'cv'],
+      fileIds: [],
+      stopWhenNotFit: true,
+      rules: { keepFacts: true, onlySupported: true, keepLength: true },
+    });
   });
 
   it('adds a blank skill', () => {
@@ -74,6 +80,7 @@ describe('skill edits', () => {
       instruction: '',
       stopWhenNotFit: true,
       templateId: null,
+      rules: { keepFacts: true, onlySupported: true, keepLength: true },
     });
   });
 
@@ -144,9 +151,23 @@ describe('skillProblems', () => {
   it('names a missing CV, a missing letter and a file deleted from the library', () => {
     expect(skillProblems(skill({ fileIds: [crypto.randomUUID()] }), library)).toEqual([
       'A file of this skill was deleted from the library.',
-      'Choose a CV from the library: the skill writes a CV.',
-      'Choose a cover letter from the library: the skill writes a cover letter.',
+      'Choose the document to tailor: the skill writes a CV.',
+      'Choose a sample letter: the skill writes a cover letter.',
     ]);
+  });
+});
+
+describe('skillSlots', () => {
+  it('asks for the files of the capabilities a skill has, in run order', () => {
+    expect(skillSlots(['analyze', 'cv', 'cover-letter']).map(({ kind, label }) => [kind, label])).toEqual([
+      ['cv', 'Document to tailor'],
+      ['letter', 'Sample letter'],
+      ['text', 'Materials'],
+    ]);
+  });
+
+  it('offers only materials, never required, when the skill writes no document', () => {
+    expect(skillSlots(['analyze', 'text']).map(({ kind, missing }) => [kind, missing])).toEqual([['text', null]]);
   });
 });
 

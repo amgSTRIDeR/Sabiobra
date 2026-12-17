@@ -1,6 +1,15 @@
 import { modelChoiceKey, type DocumentLibrary, type LibraryFile, type ModelChoice, type Skill } from '@sabiobra/contracts';
 import type { ResultCache } from '@sabiobra/core';
-import { pickBaseCv, TAILOR_PROMPT_VERSION, tailorCv, type TailoredCv, type TailorJob } from '@sabiobra/cv-builder';
+import {
+  cvChanges,
+  fixedFactViolations,
+  pickBaseCv,
+  TAILOR_PROMPT_VERSION,
+  tailorCv,
+  type CvChanges,
+  type TailoredCv,
+  type TailorJob,
+} from '@sabiobra/cv-builder';
 import type { Generate, JobExtraction, Verdict } from '@sabiobra/job-analyzer';
 import { meter, type StageUsage } from './usage';
 
@@ -22,6 +31,14 @@ export type CvOutcome = {
   choices: { id: string; fileName: string }[];
   pickedBy: 'only' | 'overlap' | 'close' | 'user';
   tailored: TailoredCv;
+  /** What the tailoring changed against the base CV, block by block. */
+  changes: CvChanges;
+  /** Fixed facts the tailored CV changed against the base. */
+  violations: string[];
+  /** Whether a changed fact blocks the download: the skill keeps "Keep the facts of my CV" on (ADR 0007). */
+  factsLocked: boolean;
+  /** The design of the base CV, to render the tailored one in. */
+  style: CvFile['style'];
 };
 
 /** The CV part of a skill run, as the side panel shows it. */
@@ -56,6 +73,7 @@ export function cvKey(input: CvInput): string {
     tailorJob(input.extraction),
     input.aboutMe.trim(),
     input.skill.instruction.trim(),
+    input.skill.rules,
   ]);
 }
 
@@ -73,6 +91,7 @@ export function cvRunKey(analysisKey: string, run: Omit<CvInput, 'extraction'>):
     run.aboutMe.trim(),
     run.skill.instruction.trim(),
     run.skill.stopWhenNotFit,
+    run.skill.rules,
   ]);
 }
 
@@ -119,6 +138,7 @@ export async function writeCv(
         job: tailorJob(input.extraction),
         aboutMe: input.aboutMe,
         skillInstruction: input.skill.instruction,
+        rules: input.skill.rules,
       },
       input.model.model,
       signal,
@@ -132,6 +152,10 @@ export async function writeCv(
       choices: cvs.map((file) => ({ id: file.id, fileName: file.fileName })),
       pickedBy,
       tailored,
+      changes: cvChanges(chosen.document, tailored.operations, { fixedFacts: input.skill.rules.keepFacts }),
+      violations: fixedFactViolations(chosen.document, tailored.document),
+      factsLocked: input.skill.rules.keepFacts,
+      style: chosen.style,
     },
     usage: counter.usage({ reused }),
   };

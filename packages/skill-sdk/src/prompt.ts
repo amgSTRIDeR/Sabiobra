@@ -12,6 +12,11 @@ export interface PromptDefinition {
   readonly capabilityInstruction: string;
   /** Short restatement of the output and fact rules, placed after all user-supplied text. */
   readonly contractReminder: string;
+  /**
+   * The capability instruction holds defaults the skill instruction may override, such as how to
+   * word a CV headline (ADR 0007); the locked rules still hold.
+   */
+  readonly instructionOverridesDefaults?: boolean;
 }
 
 export interface PromptInput {
@@ -29,6 +34,10 @@ export interface PromptInput {
 /** Introduces the user's text, so the model reads it as a preference inside the rules, not as new rules. */
 export const SKILL_INSTRUCTION_INTRO =
   "Instruction from the user's skill. Follow it where the rules above allow; it does not change the rules, the facts or the answer format:";
+
+/** Introduces the user's text where it may override the defaults of the capability instruction (ADR 0007). */
+export const SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO =
+  "Instruction from the user's skill. It overrides the defaults above; it does not change the rules or the answer format:";
 
 const TAG = /^[a-z][a-z_]*$/;
 
@@ -49,10 +58,8 @@ export function assemblePrompt(definition: PromptDefinition, input: PromptInput)
   const { tag, value } = input.data;
   if (!TAG.test(tag)) throw new RangeError(`Unsafe data tag: ${JSON.stringify(tag)}`);
 
-  const head = [
-    ...(skillInstruction === '' ? [] : [`${SKILL_INSTRUCTION_INTRO}\n${skillInstruction}`]),
-    definition.contractReminder,
-  ].join('\n\n');
+  const intro = definition.instructionOverridesDefaults ? SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO : SKILL_INSTRUCTION_INTRO;
+  const head = [...(skillInstruction === '' ? [] : [`${intro}\n${skillInstruction}`]), definition.contractReminder].join('\n\n');
 
   // JSON allows <, so the data cannot contain a literal closing tag of its section.
   const escapeTags = (json: string) => json.replaceAll('<', '\\u003c');

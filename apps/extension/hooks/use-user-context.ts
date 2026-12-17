@@ -7,7 +7,7 @@ export type UserContextState = { status: 'loading' } | LoadedUserContext;
 
 const load = () => loadUserContext(browser.storage.local);
 
-/** About me and criteria, kept in step between Options and the side panel. */
+/** About me and criteria, kept in step between the settings and the run. */
 export function useUserContext(): { state: UserContextState; save: (context: UserContext) => Promise<void> } {
   const state = useStored([CONTEXT_KEY], load) ?? { status: 'loading' };
   // The storage change reloads the state.

@@ -59,6 +59,15 @@ describe('cvView', () => {
     );
   });
 
+  // ADR 0007: with "Keep the facts of my CV" off, the fixed sections are editable like any other.
+  it('gives the fixed sections IDs and no "(fixed)" mark when the facts are open', () => {
+    const { text, refs } = cvView(cv, { fixedFacts: false });
+
+    expect(text).toContain('s4 ## EDUCATION\nb4 ¶ BSc Computer Science, Example University, 2016');
+    expect(text).not.toContain('(fixed)');
+    expect(refs.get('b4')).toEqual({ type: 'block', section: 3, block: 0 });
+  });
+
   it('keeps contacts, the name and link addresses out of the text', () => {
     const { text } = cvView(cv);
 

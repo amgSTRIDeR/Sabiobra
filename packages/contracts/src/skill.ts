@@ -8,6 +8,23 @@ export const capabilitySchema = z.enum(CAPABILITIES);
 export const MAX_SKILL_INSTRUCTION_LENGTH = 8_000;
 export const MAX_SKILLS = 20;
 
+/**
+ * Recommended rules of a skill (ADR 0007): on by default, each one the user may switch off.
+ * Security rules are not here: they are locked in the prompts and in code.
+ */
+export const recommendedRulesSchema = z.strictObject({
+  /** Employers, past job titles, dates, education, certificates and language levels stay as in the base CV. */
+  keepFacts: z.boolean(),
+  /** Nothing about the job seeker that the CV or About me does not support. */
+  onlySupported: z.boolean(),
+  /** A rewritten block is no longer than the one it replaces. */
+  keepLength: z.boolean(),
+});
+
+export type RecommendedRules = z.infer<typeof recommendedRulesSchema>;
+
+export const RECOMMENDED_RULES: RecommendedRules = { keepFacts: true, onlySupported: true, keepLength: true };
+
 const inRunOrder = (capabilities: readonly Capability[]) =>
   capabilities.every((capability, i) => i === 0 || CAPABILITIES.indexOf(capabilities[i - 1]!) < CAPABILITIES.indexOf(capability));
 
@@ -32,6 +49,8 @@ export const skillSchema = z
       .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
       .max(40)
       .nullable(),
+    // Skills saved before ADR 0007 have no rules and keep them all on.
+    rules: recommendedRulesSchema.default(RECOMMENDED_RULES),
   })
   .refine(
     (skill) => !skill.stopWhenNotFit || skill.capabilities.includes('analyze'),

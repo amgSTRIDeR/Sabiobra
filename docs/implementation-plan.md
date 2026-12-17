@@ -51,7 +51,10 @@ A short record of finished work; details are in the commits and ADRs.
 - [x] Prompt assembly with the layers of `PROJECT.md` §7.3: locked rules and the capability instruction as app layers, the skill instruction (up to 8,000 characters) as a user layer; app layers can no longer be replaced. Tests: layer order, locked rules always present, user text never after the contract reminder. For `analyze` the general analysis instruction is the capability instruction of `job-analyzer`.
 - [x] Side Panel: a button per skill; a skill with `analyze` checks fit under its instruction (or reads the requirements without About me and criteria) and says which of its parts come later. Default skills from the templates are saved on install.
 - [ ] Side Panel: results per capability once `cv`, `cover-letter` and `text` run; "stop when not a fit"; after an analysis, the skills that apply (code, no model call).
-- [ ] Side Panel redesign (`docs/design/side-panel.md`): two steps (skills, then a result timeline), Graphite and Day themes switched in the header, the page read when a skill runs with the selection used automatically. First the result subject "what · who" (stage P), then the panel.
+- [ ] Side Panel redesign (`docs/design/side-panel.md`): two steps (skills, then a result timeline), Graphite and Day themes switched in the header, the page read when a skill runs with the selection used automatically. First the result subject "what · who" (stage P), then the panel. Built on `feat/side-panel-redesign`; to do: the check by hand in Chrome in both themes.
+- [x] Settings in the side panel (ADR 0008): the gear shows the tabs of variant B (canvas page "Settings") in the panel, Options is removed; deletion asks again in place. To do: the check by hand in Chrome, the shared save bar.
+- [x] One document library (ADR 0009): one list of PDFs read as a document or a letter; a skill has a place per document it writes, with its files and an upload. To do: the check by hand in Chrome.
+- [x] Library kinds found by the app and text material (ADR 0009): a PDF is read as a document or a letter by itself; text from paste, .txt, .md or any PDF is a skill's material, sent with About me. Later: DOCX.
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.
 - [ ] Full export and deletion of the profile, library, skills and settings (never the key).
 
@@ -59,19 +62,20 @@ A short record of finished work; details are in the commits and ADRs.
 
 - [ ] Pick the base CV among the skill's files by skill overlap; ask the model only without a clear winner; the user can change it. Done: `pickBaseCv` scores skill and experience requirements by the share of their terms each CV holds (required 2, preferred 1) and returns a clear winner or the close CVs; the Side Panel takes the first of the close CVs and lets the user tailor another; to do: `cv-builder.select` for a tie.
 - [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache. Done: `cv-builder.tailor` 0.2.0 (`tailorCv`) with About me as facts, one repair when the patch rejects an operation, a length rule per block and the length change reported, not rejected; runs from the Side Panel after the analysis (`writeCv`, default effort as in the eval), skipped when the job is not a fit and the skill stops then; the CV is shown read-only with its base file and length change. A failed tailoring fails the whole run; the analysis stages stay cached.
-- [ ] Fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export.
-- [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction.
+- [x] Fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export: `fixedFactViolations` also checks the name and contact lines; the side panel turns off the download and lists what changed.
+- [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction. Done: `cvChanges` marks changed, added and moved blocks in the side panel preview (the base text on hover) and counts removed ones; "Download PDF" renders the tailored CV in the base design as `<base file> - <company>.pdf`; to do: accept, edit or reject per block, and the file name rule of the instruction.
 - [ ] Evals on synthetic CVs and postings. Done: `tailoring.eval.ts` on three scenarios (fixed facts, unsupported skills, skills in the headline and first section, first bullets, banned words, length). Results (2026-12-16, `claude-haiku-5-5`): tailor 0.1.0 kept every fixed fact and claimed nothing unsupported, but CVs grew by 9-28% and an older entry kept an unrelated first bullet; tailor 0.2.0 met every check in three runs out of three, length -2% to +3%, one request each. Output tokens grew with 0.2.0 (up to 3.2k for 5 operations, 14 s); watch them as CVs get longer.
+- [ ] Recommended rules (ADR 0007): only security rules locked; "keep the facts", "only what my CV and About me support" and "keep the length" per skill, on by default; the instruction overrides the tailoring defaults (the headline names the job title when asked); with "keep the facts" off, entries and fixed sections can change and differences are marked instead of blocking export. Done: ADR 0007; `cv-builder.tailor` 0.3.0 builds its prompt from the skill's `rules`; the skill editor switches them; the panel marks changed facts when the facts are open; the eval scenario `backend-exact-headline`. To do: run the tailoring eval with 0.3.0 and record the result.
 - [ ] Property tests for the PDF roundtrip with fast-check (dependency to approve).
 - [ ] Known difference: the 4.5 pt indent of skill lines is not kept.
 
 ## P — Domain packs (ADR 0006)
 
 - [ ] `contracts`: pack schema (identity, subject fields with closed types, subject line, condition and rule kinds, document kinds with fixed facts, text kinds, card keys, domain instructions, labels, skill templates); rejection tests.
-- [ ] Subject: every analysis returns "what · who" from the pack's subject fields, falling back to the page title; the side panel shows it only after the page is read.
+- [ ] Subject: every analysis returns "what · who" from the pack's subject fields, falling back to the page title; the side panel shows it only after the page is read. Done: `subjectLine` joins the fields found, else the page title; `jobSubject` (title · company) stands in for the Jobs pack and the side panel shows the line above the result; to do: the fields from the pack.
 - [ ] Jobs pack: move the extraction fields, condition and rule kinds, CV fixed sections, form card keys, labels and skill templates into it; the domain instruction replaces the general analysis instruction.
 - [ ] Engines read the pack: answer schemas built by code from the pack's fields; the extraction, fit, tailoring and suggestion evals keep their recorded scores.
-- [ ] `Skill` and criteria carry a pack ID; stored data migrated to the Jobs pack; Options chooses the active pack; the side panel shows its skills.
+- [ ] `Skill` and criteria carry a pack ID; stored data migrated to the Jobs pack; the settings choose the active pack; the side panel shows its skills.
 - [ ] Pack export and import: validated like shipped packs, marked "not evaluated" without evals.
 - [ ] A second pack (open calls for artists) with fixtures and evals, to prove a domain needs no new engine code.
 
@@ -84,7 +88,7 @@ A short record of finished work; details are in the commits and ADRs.
 ## F — Autofill
 
 - [ ] `form.inspect` across the top document, same-origin frames and open Shadow DOM; opaque IDs; sensitive values never read.
-- [ ] Frame discovery and per-origin `chrome.permissions.request`; granted origins with revoke in Options.
+- [ ] Frame discovery and per-origin `chrome.permissions.request`; granted origins with revoke in the settings.
 - [ ] Dictionary + HTML attribute mapping to form card keys; the model only for ambiguous fields.
 - [ ] Sensitive keys (work authorization, sponsorship, relocation, notice, availability, salary) always need explicit approval; denylisted field categories.
 - [ ] Policy Engine: one-time approval ID bound to origin, frame, document and revision.

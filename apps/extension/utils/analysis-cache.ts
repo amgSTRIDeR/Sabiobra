@@ -1,7 +1,10 @@
+import type { PageCapture, Skill } from '@sabiobra/contracts';
 import { ResultCache, SingleTaskRunner } from '@sabiobra/core';
 import type { TailoredCv } from '@sabiobra/cv-builder';
 import type { CriterionResult, EligibilityCheck, JobExtraction, RequirementMatch } from '@sabiobra/job-analyzer';
 import type { FitReport, FitStages } from './check-fit';
+import type { RunProgress } from './run-progress';
+import { TabResults } from './tab-results';
 import type { StageUsage } from './usage';
 import type { CvResult } from './write-cv';
 
@@ -18,7 +21,8 @@ export interface AnalysisMeta {
   /** The skill that started the task, shown while it runs. */
   skillName: string;
   scope: 'page' | 'selection';
-  blockCount: number;
+  /** What the skill reads: the whole page or the selection, read when the skill started. */
+  capture: PageCapture;
   /** `performance.now()` of this panel when the task started. */
   startedAt: number;
 }
@@ -38,4 +42,17 @@ export const tailoredCvs = new ResultCache<TailoredCv>(20);
  * One analysis at a time for the whole panel; it keeps running while the user switches tabs.
  * Finished results are reused for an unchanged page.
  */
-export const analysisRunner = new SingleTaskRunner<PanelResult, AnalysisMeta>(new ResultCache<PanelResult>(20));
+export const analysisRunner = new SingleTaskRunner<PanelResult, AnalysisMeta, RunProgress>(new ResultCache<PanelResult>(20));
+
+/** The result a tab showed last, shown again when the user comes back to the tab. */
+export interface TabResult {
+  /** Null for a run the panel joined, which any skill may have started. */
+  skill: Skill | null;
+  result: PanelResult;
+  scope: AnalysisMeta['scope'];
+  capture: PageCapture;
+  /** Null when the result was reused from earlier in this session. */
+  durationMs: number | null;
+}
+
+export const tabResults = new TabResults<TabResult>();

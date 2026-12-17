@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { JobExtraction } from '@sabiobra/job-analyzer';
 import type { FitReport } from './check-fit';
-import { fitSummary } from './fit-summary';
+import { checkPoints, ELIGIBILITY_LINE, fitSummary } from './fit-summary';
 
 const requirement = (text: string, importance: 'required' | 'preferred' | 'unclear') => ({
   text,
@@ -152,5 +152,29 @@ describe('fitSummary with the eligibility check', () => {
     const met = fitSummary({ ...report, extraction: job, eligibility: [{ id: 'e1', status: 'meets', factIds: ['f1'] }] }).met;
 
     expect(met[0]).toBe('US citizens only');
+  });
+});
+
+describe('checkPoints', () => {
+  it('names what rules the job out first, then what to check', () => {
+    expect(checkPoints(fitSummary(report))).toEqual([
+      { tone: 'not_a_fit', title: 'No US citizenship', detail: '“Must be a US citizen”' },
+      { tone: 'not_a_fit', title: 'Salary above $150k', detail: 'Pay is $120k.' },
+      { tone: 'not_a_fit', title: 'Missing skills', detail: 'Kafka' },
+      { tone: 'check_first', title: 'Contractor possible', detail: 'Contract type not stated.' },
+    ]);
+  });
+
+  it('titles a condition by the job words and details it by About me', () => {
+    const condition = {
+      criterion: ELIGIBILITY_LINE,
+      quote: 'Remote, Brazil only',
+      reason: 'About me: Lives in Uruguay',
+      dealbreaker: true,
+    };
+
+    expect(checkPoints({ notMet: [condition], missingRequired: [], unclear: [], met: [] })).toEqual([
+      { tone: 'not_a_fit', title: '“Remote, Brazil only”', detail: 'About me: Lives in Uruguay' },
+    ]);
   });
 });

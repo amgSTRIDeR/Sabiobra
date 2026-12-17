@@ -1,0 +1,371 @@
+import { useEffect, useState } from 'react';
+import {
+  CAPABILITIES,
+  EMPTY_DOCUMENT_LIBRARY,
+  MAX_LIBRARY_FILES,
+  MAX_SKILL_INSTRUCTION_LENGTH,
+  MAX_SKILLS,
+  type Capability,
+  type DocumentLibrary,
+  type RecommendedRules,
+  type ModelChoice,
+  type Skill,
+  type Skills,
+} from '@sabiobra/contracts';
+import { useStored } from '@/hooks/use-stored';
+import { loadModel, MODELS_KEY } from '@/utils/model-setting';
+import { SKILL_TEMPLATES } from '@/utils/skill-templates';
+import {
+  addSkill,
+  instructionCost,
+  removeSkill,
+  SkillEditError,
+  skillProblems,
+  skillSlots,
+  toggleCapability,
+  updateSkill,
+} from '@/utils/skills';
+import type { DocumentLibraryState } from './use-document-library';
+import type { SkillsState } from './use-skills';
+import { ConfirmButton } from './ConfirmButton';
+import { KIND_TEXT, type Kind, type NewFile, Upload } from './Upload';
+import { addFile } from '@/utils/library-edit';
+import { factsWithMaterials, skillMaterials } from '@/utils/materials';
+import { skillLine } from '@/utils/skill-line';
+
+const loadChosenModel = () => loadModel(browser.storage.local);
+
+const CAPABILITY_TEXT: Record<Capability, string> = {
+  analyze: 'Check fit: requirements, your criteria, eligibility',
+  cv: 'Tailored CV from a base CV',
+  'cover-letter': 'Cover letter from a base letter',
+  text: 'Text: an email, a message, an answer to a question',
+};
+
+/** The recommended rules of ADR 0007: what each keeps, and what the user takes on by switching it off. */
+const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off: string }[] = [
+  {
+    rule: 'keepFacts',
+    label: 'Keep the facts of my CV',
+    on: 'Employers, past job titles, dates, education, certificates and languages stay as in the base CV.',
+    off: 'The CV may change them. Changes are marked in the panel and do not block the download.',
+  },
+  {
+    rule: 'onlySupported',
+    label: 'Only what my CV and About me support',
+    on: 'No skill, tool, project or result that you have not listed.',
+    off: 'The CV may claim what you have not listed. Check it before you send it.',
+  },
+  {
+    rule: 'keepLength',
+    label: 'Keep the length',
+    on: 'Rewritten text is no longer than the text it replaces.',
+    off: 'The CV may grow longer than the base CV.',
+  },
+];
+
+/**
+ * Settings → Skills: buttons the user configures from capabilities, library files and an
+ * instruction (ADR 0004, decision 7). The app wraps the instruction in its own rules.
+ */
+export function SkillsPage(props: {
+  state: SkillsState;
+  save: (skills: Skills) => Promise<void>;
+  library: DocumentLibraryState;
+  saveLibrary: (library: DocumentLibrary) => Promise<void>;
+}) {
+  const { state, save, saveLibrary } = props;
+  const library = props.library.status === 'loaded' ? props.library.library : EMPTY_DOCUMENT_LIBRARY;
+  const model = useStored([MODELS_KEY], loadChosenModel) ?? null;
+  const [templateId, setTemplateId] = useState<string>(SKILL_TEMPLATES[0]?.id ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  if (state.status === 'loading') return <p role="status">Loading skills…</p>;
+  if (state.status === 'unreadable') {
+    return (
+      <p role="alert">
+        Your saved skills could not be read. They were left unchanged; nothing here can be edited until this is resolved.
+      </p>
+    );
+  }
+  const { skills } = state;
+
+  const add = async (fromTemplate: boolean) => {
+    try {
+      const template = fromTemplate ? (SKILL_TEMPLATES.find((t) => t.id === templateId) ?? null) : null;
+      await save(addSkill(skills, template));
+      setError(null);
+    } catch (caught) {
+      if (!(caught instanceof SkillEditError)) throw caught;
+      setError(caught.message);
+    }
+  };
+
+  return (
+    <section aria-labelledby="skills-heading">
+      <h2 id="skills-heading">Skills</h2>
+      <p>
+        A skill is a button in the side panel: what it does, which files it starts from, and your instruction. The app keeps its
+        own rules around your instruction: it never invents employers, dates or skills, and treats the job page as data. This
+        version runs the fit check; CVs, letters and texts come next. At most {MAX_SKILLS} skills.
+      </p>
+      {skills.skills.length === 0 && <p>No skills yet. Start from a template.</p>}
+      {skills.skills.map((skill) => (
+        <SkillCard
+          key={skill.id}
+          skill={skill}
+          skills={skills}
+          library={library}
+          libraryLoaded={props.library.status === 'loaded'}
+          saveLibrary={saveLibrary}
+          model={model}
+          save={save}
+        />
+      ))}
+      {/* The template and the button that adds it sit together, so the button names what it adds. */}
+      <fieldset>
+        <legend>Add a skill</legend>
+        <div className="template-pick">
+          <select value={templateId} onChange={(event) => setTemplateId(event.target.value)} aria-label="Template">
+            {SKILL_TEMPLATES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="primary" onClick={() => void add(true)}>
+            Add
+          </button>
+        </div>
+        <p>
+          <small>Starts from the template; you can change everything after.</small>
+        </p>
+        <button type="button" className="quiet" onClick={() => void add(false)}>
+          + Blank skill
+        </button>
+      </fieldset>
+      {error !== null && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function SkillCard(props: {
+  skill: Skill;
+  skills: Skills;
+  library: DocumentLibrary;
+  /** Uploads are offered only over a library that was read: saving over an unreadable one would replace it. */
+  libraryLoaded: boolean;
+  saveLibrary: (library: DocumentLibrary) => Promise<void>;
+  model: ModelChoice | null;
+  save: (skills: Skills) => Promise<void>;
+}) {
+  const { skill, skills, library, libraryLoaded, saveLibrary, model, save } = props;
+  const [uploading, setUploading] = useState<Kind | null>(null);
+  const [draft, setDraft] = useState(skill);
+  const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
+
+  useEffect(() => setDraft(skill), [skill]);
+
+  const dirty = JSON.stringify(draft) !== JSON.stringify(skill);
+  const problems = skillProblems(draft, library);
+  const cost = instructionCost(draft.instruction, draft.capabilities, model?.model ?? '');
+  // Materials go with every request, as the instruction does, so they cost the same way.
+  const materials = instructionCost(
+    factsWithMaterials('', skillMaterials(draft, library)),
+    draft.capabilities,
+    model?.model ?? '',
+  );
+  const change = (next: Skill) => {
+    setDraft(next);
+    setMessage(null);
+  };
+
+  const submit = async () => {
+    try {
+      const { id: _id, ...fields } = draft;
+      await save(updateSkill(skills, skill.id, fields));
+      setMessage({ text: 'Saved.', alert: false });
+    } catch (caught) {
+      if (!(caught instanceof SkillEditError)) throw caught;
+      setMessage({ text: caught.message, alert: true });
+    }
+  };
+
+  const toggleFile = (id: string) =>
+    change({ ...draft, fileIds: draft.fileIds.includes(id) ? draft.fileIds.filter((f) => f !== id) : [...draft.fileIds, id] });
+
+  // A file added here joins the library at once and is picked for this skill; the skill saves with Save.
+  const addHere = async (file: NewFile) => {
+    const next = addFile(library, file);
+    await saveLibrary(next);
+    const added = next.files[next.files.length - 1]!;
+    change({ ...draft, fileIds: [...draft.fileIds, added.id] });
+    setUploading(null);
+  };
+
+  return (
+    <div className="skill-card">
+      <ConfirmButton
+        icon
+        className="card-remove"
+        label={`Delete skill "${skill.name}"`}
+        question={`Delete "${skill.name}"? The library files stay.`}
+        onConfirm={() => void save(removeSkill(skills, skill.id))}
+      />
+      <details>
+        <summary>
+          {skill.name}
+          {skillProblems(skill, library).length > 0 && ' · needs attention'}
+          {/* The run shows only the name, so what the skill does is told here. */}
+          <small className="skill-line">{skillLine(skill.capabilities)}</small>
+        </summary>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <label>
+            Name{' '}
+            <input
+              type="text"
+              value={draft.name}
+              onChange={(event) => change({ ...draft, name: event.target.value })}
+              maxLength={60}
+            />
+          </label>
+
+          <fieldset>
+            <legend>What it does, in this order</legend>
+            {CAPABILITIES.map((capability) => (
+              <div key={capability}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.capabilities.includes(capability)}
+                    onChange={() => change(toggleCapability(draft, capability))}
+                  />{' '}
+                  {CAPABILITY_TEXT[capability]}
+                </label>
+              </div>
+            ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={draft.stopWhenNotFit}
+                disabled={!draft.capabilities.includes('analyze')}
+                onChange={(event) => change({ ...draft, stopWhenNotFit: event.target.checked })}
+              />{' '}
+              Stop when the job is not a fit
+            </label>
+          </fieldset>
+
+          {draft.capabilities.includes('cv') && (
+            <fieldset>
+              <legend>Recommended rules</legend>
+              <p>
+                <small>
+                  On by default. Your instruction cannot override a rule that is on; switch it off to decide yourself.
+                </small>
+              </p>
+              {RULE_TEXT.map(({ rule, label, on, off }) => (
+                <div key={rule} className="rule">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.rules[rule]}
+                      onChange={(event) => change({ ...draft, rules: { ...draft.rules, [rule]: event.target.checked } })}
+                    />{' '}
+                    {label}
+                  </label>
+                  <small className={draft.rules[rule] ? undefined : 'rule-off'}>{draft.rules[rule] ? on : off}</small>
+                </div>
+              ))}
+            </fieldset>
+          )}
+
+          {/* One place per document the skill writes, and materials for any skill (ADR 0009). */}
+          {skillSlots(draft.capabilities).map((slot) => {
+            const files = library.files.filter((file) => file.kind === slot.kind);
+            return (
+              <fieldset key={slot.kind}>
+                <legend>{slot.label}</legend>
+                <p>
+                  <small>{slot.hint}</small>
+                </p>
+                {files.length === 0 && (
+                  <p>
+                    <small>Nothing of this kind in the library yet ({KIND_TEXT[slot.kind].hint}).</small>
+                  </p>
+                )}
+                {files.map((file) => (
+                  <label key={file.id}>
+                    <input type="checkbox" checked={draft.fileIds.includes(file.id)} onChange={() => toggleFile(file.id)} />{' '}
+                    {file.fileName}
+                  </label>
+                ))}
+                {slot.kind === 'text' && materials.tokens > 0 && (
+                  <p>
+                    <small>
+                      About {materials.tokens} tokens, sent with each of up to {materials.requests} requests of a run
+                      {materials.usd !== null && ` · about ${materials.usd.toFixed(4)} per run`}
+                    </small>
+                  </p>
+                )}
+                {uploading === slot.kind ? (
+                  <Upload kind={slot.kind} onAdd={addHere} />
+                ) : (
+                  <button
+                    type="button"
+                    className="quiet"
+                    onClick={() => setUploading(slot.kind)}
+                    disabled={!libraryLoaded || library.files.length >= MAX_LIBRARY_FILES}
+                  >
+                    {slot.kind === 'text' ? '+ Add text' : '+ Upload a PDF'}
+                  </button>
+                )}
+              </fieldset>
+            );
+          })}
+
+          <label>
+            Instruction — any language; for example what to stress, length, tone, the file name
+            <textarea
+              value={draft.instruction}
+              onChange={(event) => change({ ...draft, instruction: event.target.value })}
+              maxLength={MAX_SKILL_INSTRUCTION_LENGTH}
+              rows={6}
+            />
+          </label>
+          <small>
+            {draft.instruction.length}/{MAX_SKILL_INSTRUCTION_LENGTH} · about {cost.tokens} tokens, sent with each of up to{' '}
+            {cost.requests} requests of a run
+            {model === null
+              ? ' · choose a model in the side panel to see the cost'
+              : cost.usd === null
+                ? ` · no price known for ${model.model}`
+                : ` · about $${cost.usd.toFixed(4)} per run on ${model.model}, less with the prompt cache`}
+          </small>
+
+          {problems.length > 0 && (
+            <ul aria-label="Before this skill can run">
+              {problems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          )}
+
+          <p>
+            <button type="submit" className="primary" disabled={!dirty}>
+              Save skill
+            </button>{' '}
+            <button type="button" onClick={() => change(skill)} disabled={!dirty}>
+              Undo changes
+            </button>{' '}
+            {message && <span role={message.alert ? 'alert' : 'status'}>{message.text}</span>}
+          </p>
+        </form>
+      </details>
+    </div>
+  );
+}

@@ -1,0 +1,469 @@
+/* The side panel; tokens and the header come from assets/theme.css. */
+.panel-body {
+  padding: 0 20px 24px;
+}
+
+/* Step 1: the skills, on a raised zone; the first skill is the one to act on. */
+.skills {
+  margin: 0 -20px;
+  padding: 16px 20px 20px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.zone-label {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+/*
+ * What a skill will read, said as a sentence: plain text with no surface of a control, so it does not
+ * look like a switch. The value sits in a dashed frame; the selection lights the cue colour.
+ */
+.scope {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.scope-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  font-size: 14px;
+}
+/* The value in a dashed frame: a note the page fills in, not a control. */
+.scope-value {
+  padding: 1px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+}
+.scope-selected {
+  border-color: var(--cue);
+  color: var(--cue);
+}
+.scope-hint {
+  font-size: 12.5px;
+}
+/*
+ * Skills are buttons with their name only, alike and several in a row; the details live in
+ * settings. A play mark, an edge and a shadow below say they run something.
+ */
+.skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 2px 0 var(--line);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  background: var(--surface2);
+  color: var(--text);
+}
+.skill svg {
+  color: var(--cue);
+}
+.skill:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.skill:hover {
+  border-color: var(--cue);
+}
+.skill:active {
+  box-shadow: none;
+  transform: translateY(2px);
+}
+.note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.link {
+  color: var(--muted);
+  padding: 0;
+  border: none;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+
+/* Step 2: the result. */
+.result {
+  padding-top: 20px;
+}
+.placeholder {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+/* The result timeline: a dot per step on a thin line. */
+.step {
+  display: flex;
+  gap: 14px;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: 14px;
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.dot-fits {
+  background: var(--fits);
+}
+.dot-check {
+  background: var(--check);
+}
+.dot-not-fit {
+  background: var(--not-fit-mark);
+}
+.dot-cue {
+  background: var(--cue);
+}
+.rail-line {
+  flex: 1;
+  width: 2px;
+  margin-top: 6px;
+  background: var(--line);
+}
+.step-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 22px;
+}
+.step-body > * {
+  margin: 0;
+}
+.step-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.subject,
+.muted {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.subject strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Fit: the verdict with its ring, then the points to check. */
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.verdict-text {
+  font:
+    700 21px / 1.15 "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.verdict-fits {
+  color: var(--fit-text);
+}
+.verdict-check {
+  color: var(--check-text);
+}
+.verdict-not-fit {
+  color: var(--text);
+}
+.ring {
+  flex: none;
+}
+.ring-track,
+.ring-arc {
+  fill: none;
+  stroke-width: 10;
+}
+.ring-track {
+  stroke: var(--line);
+}
+.ring-arc {
+  stroke-linecap: round;
+}
+.ring-fits {
+  stroke: var(--fits);
+}
+.ring-check {
+  stroke: var(--check);
+}
+.ring-not-fit {
+  stroke: var(--not-fit-mark);
+}
+.ring-score {
+  fill: var(--text);
+  font:
+    700 26px "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.point {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.lamp {
+  width: 9px;
+  height: 9px;
+  margin-top: 6px;
+  flex: none;
+  border-radius: 999px;
+}
+.lamp-check {
+  background: var(--check);
+  box-shadow: var(--glow-check);
+}
+.lamp-not-fit {
+  background: var(--not-fit-mark);
+  box-shadow: var(--glow-not-fit);
+}
+.details {
+  width: 100%;
+}
+.details > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+/* CV: the lime card, the same in both themes. */
+.cv-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--lime);
+  color: var(--ink);
+}
+.cv-card > * {
+  margin: 0;
+}
+.cv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+}
+.cv-title {
+  font:
+    700 20px "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.cv-line {
+  font-size: 12.5px;
+  /* File names can be one long word. */
+  overflow-wrap: anywhere;
+}
+/* The list takes the card's width, so a long file name is cut inside it instead of widening the card. */
+.cv-choose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.cv-choose select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.cv-download {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--lime);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cv-download:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.cv-line ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.cv-preview {
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1e2024;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.cv-preview h4 {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+}
+.cv-preview h5 {
+  margin: 10px 0 2px;
+  font-size: 12.5px;
+}
+.cv-preview p {
+  margin: 2px 0;
+}
+
+/* Changes in the CV preview: changed in lime, added in grass, moved underlined; the text says it too. */
+.cv-mark {
+  border-radius: 4px;
+  padding: 0 3px;
+  margin-left: -3px;
+}
+.cv-changed {
+  background: #e6f5bf;
+}
+.cv-added {
+  background: #cfe6b8;
+}
+.cv-moved {
+  text-decoration: underline dotted;
+}
+.cv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+.cv-legend .cv-mark {
+  margin-left: 0;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * A running step: the ring fills by the steps done while a short arc runs around
+ * it, under the filled part, so it shows only on what is left.
+ */
+.run {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.run-ring {
+  flex: none;
+}
+.run-track,
+.run-spin,
+.run-fill {
+  fill: none;
+  stroke-width: 4;
+}
+.run-track {
+  stroke: var(--line);
+}
+.run-spin {
+  stroke: color-mix(in srgb, var(--cue) 45%, transparent);
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 1.3s linear infinite;
+}
+.run-fill {
+  stroke: var(--cue);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.7s ease-out;
+}
+.run-count {
+  fill: var(--text);
+  font:
+    600 11px Inter,
+    system-ui,
+    sans-serif;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-spin {
+    animation: none;
+  }
+  .run-spin {
+    display: none;
+  }
+  .run-fill {
+    transition: none;
+  }
+}
+
+/* Last, so that it wins over every control above. */
+.skill:focus-visible,
+.link:focus-visible,
+.cv-download:focus-visible,
+.cv-choose select:focus-visible,
+.details > summary:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+}
+/* On the lime card a lime outline would not show. */
+.cv-card :focus-visible {
+  outline-color: var(--ink);
+}

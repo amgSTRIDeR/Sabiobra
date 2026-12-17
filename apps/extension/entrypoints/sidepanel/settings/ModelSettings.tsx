@@ -11,7 +11,7 @@ const RECOMMENDED = CLAUDE_MODEL_SUGGESTIONS[0].model;
 /** The select value that shows a field for any other model name. */
 const OTHER = '';
 
-/** Options → Model: the Claude API key and the one model every step runs on (ADR 0004). */
+/** Settings → Model: the Claude API key and the one model every step runs on (ADR 0004). */
 export function ModelSettings() {
   const [saved, setSaved] = useState<ModelChoice | null>(null);
   const [draft, setDraft] = useState('');
@@ -87,6 +87,7 @@ export function ModelSettings() {
       <fieldset>
         <legend>Claude model</legend>
         <select
+          className="wide-input"
           value={suggested ? draft : OTHER}
           onChange={(event) => setDraft(event.target.value === OTHER ? '' : event.target.value)}
           aria-label="Claude model"
@@ -101,13 +102,19 @@ export function ModelSettings() {
         {/* Any model name the API accepts can be typed, for example a newer one. */}
         {!suggested && (
           <input
+            className="wide-input"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Model name, for example claude-sonnet-5-5"
             aria-label="Claude model name"
           />
         )}{' '}
-        <button type="button" onClick={() => void saveChosenModel()} disabled={draft.trim() === (saved?.model ?? '')}>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void saveChosenModel()}
+          disabled={draft.trim() === (saved?.model ?? '')}
+        >
           Save model
         </button>
         {draftChoice !== null &&
@@ -136,6 +143,7 @@ function KeyForm(props: { configured: boolean; onSave: (apiKey: string) => void;
     <fieldset>
       <legend>Claude API key ({ANTHROPIC_HOST})</legend>
       <input
+        className="wide-input"
         type="password"
         value={apiKey}
         onChange={(event) => setApiKey(event.target.value)}
@@ -143,7 +151,7 @@ function KeyForm(props: { configured: boolean; onSave: (apiKey: string) => void;
         aria-label="Claude API key"
         autoComplete="off"
       />{' '}
-      <button type="button" onClick={() => props.onSave(apiKey.trim())} disabled={apiKey.trim() === ''}>
+      <button type="button" className="primary" onClick={() => props.onSave(apiKey.trim())} disabled={apiKey.trim() === ''}>
         Save and allow access
       </button>{' '}
       {props.configured && (

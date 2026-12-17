@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_DOCUMENT_LIBRARY, MAX_LIBRARY_FILES, type DocumentLibrary, type LibraryDocument } from '@sabiobra/contracts';
-import { addFile, LibraryEditError, removeFile } from './library-edit';
+import {
+  EMPTY_DOCUMENT_LIBRARY,
+  MAX_LIBRARY_FILES,
+  MAX_TEXT_FILE_LENGTH,
+  type DocumentLibrary,
+  type LibraryDocument,
+} from '@sabiobra/contracts';
+import { addFile, LibraryEditError, removeFile, textFile } from './library-edit';
 
 const imported = {
   fileName: 'Jordan_Rivera_CV.pdf',
@@ -47,5 +53,26 @@ describe('library edits', () => {
 
     expect(removeFile(library, first!.id).files.map((file) => file.fileName)).toEqual(['B.pdf']);
     expect(() => removeFile(library, crypto.randomUUID())).toThrow(/No file/);
+  });
+});
+
+describe('textFile', () => {
+  it('keeps pasted or uploaded text with its name, trimmed', () => {
+    expect(textFile('Projects.md', '  Led a team of 4\n')).toEqual({
+      ok: true,
+      file: { kind: 'text', fileName: 'Projects.md', text: 'Led a team of 4' },
+    });
+  });
+
+  it('turns away empty text and text over the limit, with what to do', () => {
+    expect(textFile('Notes.txt', ' \n ')).toEqual({ ok: false, reason: 'The text is empty.' });
+    expect(textFile('Notes.txt', 'x'.repeat(MAX_TEXT_FILE_LENGTH + 1))).toEqual({
+      ok: false,
+      reason: `The text is longer than ${MAX_TEXT_FILE_LENGTH.toLocaleString('en-US')} characters. Shorten it or split it into several files.`,
+    });
+  });
+
+  it('asks for a name', () => {
+    expect(textFile('  ', 'text')).toEqual({ ok: false, reason: 'Enter a name for the text.' });
   });
 });

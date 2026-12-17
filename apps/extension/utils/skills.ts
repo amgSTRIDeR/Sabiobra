@@ -2,10 +2,12 @@ import {
   CAPABILITIES,
   MAX_SKILL_INSTRUCTION_LENGTH,
   MAX_SKILLS,
+  RECOMMENDED_RULES,
   skillsSchema,
   EMPTY_SKILLS,
   type Capability,
   type DocumentLibrary,
+  type LibraryFile,
   type Skill,
   type Skills,
 } from '@sabiobra/contracts';
@@ -45,6 +47,7 @@ export function addSkill(skills: Skills, template: SkillTemplate | null): Skills
     instruction: base.instruction,
     stopWhenNotFit: base.stopWhenNotFit,
     templateId: base.id,
+    rules: { ...RECOMMENDED_RULES },
   };
   return { ...skills, skills: [...skills.skills, skill] };
 }
@@ -78,17 +81,58 @@ export function toggleCapability(skill: Skill, capability: Capability): Skill {
   return { ...skill, capabilities, stopWhenNotFit };
 }
 
+/**
+ * A place in a skill for files of one kind (ADR 0009): a capability that writes a document asks for
+ * its base; materials are open to every skill.
+ */
+export interface SkillSlot {
+  /** The capability that needs the files; null for materials, which any skill may use. */
+  capability: Capability | null;
+  /** How the files are read: as a document of sections and entries, or as a letter. */
+  kind: LibraryFile['kind'];
+  label: string;
+  hint: string;
+  /** Says what is missing and why, when the slot is empty; null when the files are optional. */
+  missing: string | null;
+}
+
+const SLOTS: SkillSlot[] = [
+  {
+    capability: 'cv',
+    kind: 'cv',
+    label: 'Document to tailor',
+    hint: 'Your CV as a PDF. With several, you choose one in the result.',
+    missing: 'Choose the document to tailor: the skill writes a CV.',
+  },
+  {
+    capability: 'cover-letter',
+    kind: 'letter',
+    label: 'Sample letter',
+    hint: 'A letter of yours as a PDF: its design and voice are kept.',
+    missing: 'Choose a sample letter: the skill writes a cover letter.',
+  },
+  {
+    capability: null,
+    kind: 'text',
+    label: 'Materials',
+    hint: 'Optional. Text the skill sends to the model with About me, as more facts about you: projects, results, notes.',
+    missing: null,
+  },
+];
+
+/** The file places of a skill with these capabilities, in run order. */
+export function skillSlots(capabilities: readonly Capability[]): SkillSlot[] {
+  return SLOTS.filter((slot) => slot.capability === null || capabilities.includes(slot.capability));
+}
+
 /** What stops the skill from running with this library, for the user to fix; empty when it can run. */
 export function skillProblems(skill: Skill, library: DocumentLibrary): string[] {
   const files = skill.fileIds.map((id) => library.files.find((file) => file.id === id));
   const kinds = new Set(files.flatMap((file) => (file ? [file.kind] : [])));
   const problems: string[] = [];
   if (files.includes(undefined)) problems.push('A file of this skill was deleted from the library.');
-  if (skill.capabilities.includes('cv') && !kinds.has('cv'))
-    problems.push('Choose a CV from the library: the skill writes a CV.');
-  if (skill.capabilities.includes('cover-letter') && !kinds.has('letter')) {
-    problems.push('Choose a cover letter from the library: the skill writes a cover letter.');
-  }
+  for (const slot of skillSlots(skill.capabilities))
+    if (slot.missing !== null && !kinds.has(slot.kind)) problems.push(slot.missing);
   return problems;
 }
 

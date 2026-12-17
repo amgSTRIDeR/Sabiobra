@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { documentLibrarySchema, EMPTY_DOCUMENT_LIBRARY, MAX_LIBRARY_FILES } from './document-library';
+import { documentLibrarySchema, EMPTY_DOCUMENT_LIBRARY, MAX_LIBRARY_FILES, MAX_TEXT_FILE_LENGTH } from './document-library';
 
 const cv = {
   fileName: 'Jordan_Rivera_CV_Backend_Engineer_Go.pdf',
@@ -40,6 +40,13 @@ const letterFile = {
   style: { ...letterShared, headerRule: null, afterHeader: 30, paragraphGap: 24 },
 };
 
+const textFile = {
+  id: '2c4e6a8b-1d3f-4a5c-9e7b-0f2d4c6e8a1b',
+  kind: 'text',
+  fileName: 'Projects.md',
+  text: 'Payments platform: cut settlement time from 2 days to 2 hours.',
+};
+
 const withFiles = (...files: unknown[]) => ({ version: 3, files });
 
 describe('documentLibrarySchema', () => {
@@ -48,6 +55,12 @@ describe('documentLibrarySchema', () => {
 
     expect(documentLibrarySchema.parse(library)).toEqual(library);
     expect(documentLibrarySchema.parse(EMPTY_DOCUMENT_LIBRARY)).toEqual(EMPTY_DOCUMENT_LIBRARY);
+  });
+
+  it('keeps a text file next to PDFs, as material for skills (ADR 0009)', () => {
+    const library = withFiles(cvFile, textFile);
+
+    expect(documentLibrarySchema.parse(library)).toEqual(library);
   });
 
   it.each([
@@ -60,6 +73,8 @@ describe('documentLibrarySchema', () => {
     ['two files with one ID', withFiles(cvFile, { ...letterFile, id: cvFile.id })],
     ['two files with one name in another case', withFiles(cvFile, { ...letterFile, fileName: cvFile.fileName.toLowerCase() })],
     ['a file name with a path', withFiles({ ...cvFile, fileName: '../cv.pdf' })],
+    ['an empty text file', withFiles({ ...textFile, text: '  ' })],
+    ['a text file over the limit', withFiles({ ...textFile, text: 'x'.repeat(MAX_TEXT_FILE_LENGTH + 1) })],
     ['an extra field on a file', withFiles({ ...cvFile, skillId: 'x' })],
     [
       `more than ${MAX_LIBRARY_FILES} files`,

@@ -1,0 +1,106 @@
+/*
+ * Tokens of docs/design/side-panel.md, shared by the side panel and Options; Graphite is the default,
+ * Day is its light pair. The theme is set on <html> by `useTheme`.
+ */
+:root,
+:root[data-theme="graphite"] {
+  color-scheme: dark;
+  --bg: #17191c;
+  --surface: #22252a;
+  --surface2: #2b2f35;
+  --line: #33373d;
+  --text: #edede8;
+  --muted: #a3a8ae;
+  --faint: #8b9096;
+  --cue: #c8f560;
+  --fit-text: #a9cc86;
+  --check-text: #e6c36f;
+  /* Wet asphalt is too dark to see on Graphite; a lighter grey marks 'not a fit' there. */
+  --not-fit-mark: #7f858e;
+  --glow-check: 0 0 10px #d4a84b;
+  --glow-not-fit: none;
+}
+:root[data-theme="day"] {
+  color-scheme: light;
+  --bg: #f2f1ec;
+  --surface: #ffffff;
+  --surface2: #e8e6e0;
+  --line: #dad8d1;
+  --text: #1c1d1f;
+  --muted: #575a61;
+  --faint: #6a6d74;
+  --cue: #1c1d1f;
+  --fit-text: #3b6420;
+  --check-text: #7e5a0e;
+  --not-fit-mark: #4b5059;
+  --glow-check: none;
+  --glow-not-fit: none;
+}
+:root {
+  --lime: #c8f560;
+  --ink: #17191c;
+  --fits: #8db36b;
+  --check: #d4a84b;
+}
+
+/*
+ * No room is kept for the scrollbar, so no empty strip shows when there is nothing to scroll; it is
+ * thin, so the layout shifts only a little when it appears.
+ */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) var(--bg);
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    14px / 1.45 Inter,
+    system-ui,
+    sans-serif;
+}
+a {
+  color: var(--muted);
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+small {
+  color: var(--muted);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+}
+.header-title {
+  margin: 0;
+  font:
+    600 16px "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+.icon-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: none;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.icon-button:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+}

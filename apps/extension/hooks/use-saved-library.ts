@@ -7,7 +7,7 @@ const load = async () => {
   return loaded.status === 'loaded' ? loaded.library : 'unreadable';
 };
 
-/** The user's library for the side panel, kept in step with Options; null while reading. */
+/** The user's library for the side panel, kept in step with its settings; null while reading. */
 export function useSavedLibrary(): DocumentLibrary | 'unreadable' | null {
   return useStored([LIBRARY_KEY], load) ?? null;
 }

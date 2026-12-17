@@ -24,6 +24,11 @@ export interface CvView {
   headline: boolean;
 }
 
+/** How the CV is opened to the model; facts are fixed unless the skill switched the rule off (ADR 0007). */
+export interface CvViewOptions {
+  fixedFacts?: boolean;
+}
+
 export function isFixedSection(heading: string): boolean {
   return FIXED_SECTION.test(heading);
 }
@@ -33,7 +38,8 @@ export function isFixedSection(heading: string): boolean {
  * may edit, `s` and `e` for sections and entries it may only insert after. Contact lines and the
  * name are left out: the CV needs no change there, and they are personal data.
  */
-export function cvView(document: CvDocument): CvView {
+export function cvView(document: CvDocument, options: CvViewOptions = {}): CvView {
+  const fixedFacts = options.fixedFacts ?? true;
   const refs = new Map<string, ViewRef>();
   const links = new Map<string, string>();
   const counters = { b: 0, e: 0, s: 0 };
@@ -53,7 +59,7 @@ export function cvView(document: CvDocument): CvView {
   if (headline) lines.push(`${HEADLINE_ID}: ${first.map((run) => run.text).join('')}`);
 
   document.sections.forEach((section, sectionIndex) => {
-    const fixed = isFixedSection(section.heading);
+    const fixed = fixedFacts && isFixedSection(section.heading);
     const sectionId = next('s');
     refs.set(sectionId, { type: 'section', section: sectionIndex });
     lines.push(`${sectionId} ## ${section.heading}${fixed ? ' (fixed)' : ''}`);

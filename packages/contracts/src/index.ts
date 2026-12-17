@@ -42,9 +42,11 @@ export {
   libraryDocumentSchema,
   libraryFileSchema,
   libraryLetterSchema,
+  libraryTextSchema,
+  MAX_TEXT_FILE_LENGTH,
   MAX_LIBRARY_FILES,
 } from './document-library';
-export type { DocumentLibrary, LibraryDocument, LibraryFile, LibraryLetter } from './document-library';
+export type { DocumentLibrary, LibraryDocument, LibraryFile, LibraryLetter, LibraryText } from './document-library';
 export { letterDocumentSchema, letterStyleSchema } from './letter-document';
 export type { LetterDocument, LetterStyle } from './letter-document';
 export { EMPTY_FORM_CARD, formCardSchema } from './form-card';
@@ -55,7 +57,9 @@ export {
   EMPTY_SKILLS,
   MAX_SKILL_INSTRUCTION_LENGTH,
   MAX_SKILLS,
+  RECOMMENDED_RULES,
+  recommendedRulesSchema,
   skillSchema,
   skillsSchema,
 } from './skill';
-export type { Capability, Skill, Skills } from './skill';
+export type { Capability, RecommendedRules, Skill, Skills } from './skill';

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RECOMMENDED_RULES } from '@sabiobra/contracts';
 import type {
   CvDocument,
   DocumentLibrary,
@@ -54,6 +55,7 @@ const skill: Skill = {
   instruction: 'Keep it to one page.',
   stopWhenNotFit: true,
   templateId: 'cv-for-job',
+  rules: RECOMMENDED_RULES,
 };
 
 const extraction: JobExtraction = {
@@ -98,6 +100,11 @@ describe('writeCv', () => {
       { id: ID.frontend, fileName: 'Frontend_CV.pdf' },
     ]);
     expect(outcome.tailored.document.header.lines[0]).toEqual([{ text: 'Frontend Engineer (React)' }]);
+    expect(outcome.changes.headline).not.toBeNull();
+    expect(outcome.changes.removed).toBe(0);
+    expect(outcome.violations).toEqual([]);
+    const frontend = library.files.find((file) => file.id === ID.frontend);
+    expect(outcome.style).toEqual(frontend?.kind === 'cv' ? frontend.style : undefined);
     expect(sent(generate)).toContain('TypeScript, React, CSS');
     expect(sent(generate)).toContain('Keep it to one page.');
     expect(sent(generate)).toContain('Built React apps.');
@@ -109,6 +116,28 @@ describe('writeCv', () => {
       inputTokens: 1200,
       outputTokens: 300,
     });
+  });
+
+  // ADR 0007: the recommended rules come from the skill.
+  it('sends the rules the skill keeps on and leaves out one it switched off', async () => {
+    const kept = answering({ operations: [] });
+    await writeCv(kept, new ResultCache<TailoredCv>(5), input, signal);
+    const off = answering({ operations: [] });
+    const loose = { ...input, skill: { ...skill, rules: { ...RECOMMENDED_RULES, keepLength: false } } };
+    await writeCv(off, new ResultCache<TailoredCv>(5), loose, signal);
+
+    expect(sent(kept)).toContain('no longer than the text it replaces');
+    expect(sent(off)).not.toContain('no longer than the text it replaces');
+  });
+
+  it('blocks the download for changed facts only while the skill keeps the facts', async () => {
+    const generate = answering({ operations: [] });
+    const { outcome } = await writeCv(generate, new ResultCache<TailoredCv>(5), input, signal);
+    const open = { ...input, skill: { ...skill, rules: { ...RECOMMENDED_RULES, keepFacts: false } } };
+    const { outcome: openOutcome } = await writeCv(generate, new ResultCache<TailoredCv>(5), open, signal);
+
+    expect(outcome.factsLocked).toBe(true);
+    expect(openOutcome.factsLocked).toBe(false);
   });
 
   it('takes the first of the close CVs when none leads clearly', async () => {
@@ -157,12 +186,13 @@ describe('writeCv', () => {
 });
 
 describe('cvKey', () => {
-  it('changes with the chosen file, the instruction, About me, the model and the job', () => {
+  it('changes with the chosen file, the instruction, About me, the rules, the model and the job', () => {
     const key = cvKey(input);
     expect(cvKey({ ...input })).toBe(key);
     expect(cvKey({ ...input, fileId: ID.backend })).not.toBe(key);
     expect(cvKey({ ...input, skill: { ...skill, instruction: 'Other' } })).not.toBe(key);
     expect(cvKey({ ...input, aboutMe: 'Other' })).not.toBe(key);
+    expect(cvKey({ ...input, skill: { ...skill, rules: { ...RECOMMENDED_RULES, keepFacts: false } } })).not.toBe(key);
     expect(cvKey({ ...input, model: { ...haiku, effort: 'low' } })).not.toBe(key);
     expect(cvKey({ ...input, extraction: { ...extraction, requirements: [] } })).not.toBe(key);
   });
@@ -200,5 +230,8 @@ describe('cvRunKey', () => {
     expect(cvRunKey('fit-key', { ...run, fileId: ID.backend })).not.toBe(key);
     expect(cvRunKey('fit-key', { ...run, skill: { ...skill, stopWhenNotFit: false } })).not.toBe(key);
     expect(cvRunKey('fit-key', { ...run, aboutMe: 'Other' })).not.toBe(key);
+    expect(cvRunKey('fit-key', { ...run, skill: { ...skill, rules: { ...RECOMMENDED_RULES, onlySupported: false } } })).not.toBe(
+      key,
+    );
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 /**
  * A value read from `chrome.storage.local`, read again whenever one of its keys changes, so that a
- * change saved in Options shows in the side panel at once. `undefined` until the first read.
+ * change saved in the settings shows in the run at once. `undefined` until the first read.
  */
 export function useStored<T>(keys: readonly string[], load: () => Promise<T>): T | undefined {
   const [value, setValue] = useState<T>();

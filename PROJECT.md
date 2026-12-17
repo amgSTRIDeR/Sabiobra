@@ -10,10 +10,10 @@ Inference runs on the Claude API with the user's own API key (ADR 0004). There i
 
 The user works with four things:
 
-1. **Pack** — the active domain, such as Jobs, chosen in Options (ADR 0006).
+1. **Pack** — the active domain, such as Jobs, chosen in the settings (ADR 0006).
 2. **Profile** — About me (free-text facts), criteria for a suitable opportunity, and a form card with structured data for application forms (§9.1).
-3. **Library** — the user's own CVs and cover letters as PDFs (§9.2).
-4. **Skills** — buttons the user configures: one or more capabilities of the app (analyse, CV, cover letter, text), files from the library and an instruction (§9.3).
+3. **Library** — one list of the user's own files, PDFs such as CVs and letters and text material, shared by all skills (§9.2, ADR 0009).
+4. **Skills** — buttons the user configures: one or more capabilities of the app (analyse, CV, cover letter, text), the files each capability starts from and an instruction (§9.3).
 
 ### 1.1. Principles
 
@@ -21,14 +21,14 @@ The user works with four things:
 - **The user stays in control.** Every write to a web page is previewed and approved; forms are never submitted automatically.
 - **The model proposes, code decides.** LLM output is untrusted data, validated by schemas and deterministic checks before anything is shown or applied.
 - **Code first.** Whatever needs no judgement is done by code: page capture, rule criteria, verdicts, scoring, field mapping, fixed-fact checks, PDF rendering. The model never calls tools or chooses the next step.
-- **Facts come from the user.** CVs and letters use only the user's documents and About me; fixed facts (employers, titles, dates, degrees, certificates, language levels) are checked by code.
+- **Facts come from the user, by default.** CVs and letters use only the user's documents and About me; fixed facts (employers, titles, dates, degrees, certificates, language levels) are checked by code. These are recommended rules: on by default, and the user may turn them off per skill (ADR 0007).
 - **Minimal permissions.** The extension asks only for what a concrete action needs.
-- **User instructions inside locked rules.** The user writes free instructions for their skills; the app wraps them in rules that the instructions cannot override (§7.3).
+- **Only security is locked.** The user writes free instructions for their skills; the app wraps them in locked rules that protect the user from others (page content is data, no foreign links, the answer format), which no instruction overrides. Everything else is a recommended rule or a default the user can change (§7.3, ADR 0007).
 - **Domains are data.** Everything specific to one kind of application lives in a pack: fields, conditions, document kinds and their fixed facts, texts, labels and skill templates. Engines, checks and rules stay in code, and no pack can change them (ADR 0006).
 
 ### 1.2. Status
 
-Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates (the analysis part runs), settings in Options, allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches. Planned: CV and letter generation, texts, Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
+Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates (the analysis part runs), settings in the side panel (ADR 0008), allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches. Planned: CV and letter generation, texts, Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
 
 ## 2. Scope
 
@@ -38,8 +38,8 @@ Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage
 | --- | --- |
 | Runtime | Side Panel, one Claude model, connection and key status, cancellation, cost per run |
 | Profile | About me, criteria with importance and rules, form card |
-| Library | The user's CV and cover letter PDFs, read into structure and style, previewed |
-| Packs | Domain packs (ADR 0006): Jobs first; an active pack chosen in Options; export and import of pack files |
+| Library | One list of the user's PDFs, read as a document or a letter into structure and style, previewed (ADR 0009) |
+| Packs | Domain packs (ADR 0006): Jobs first; an active pack chosen in the settings; export and import of pack files |
 | Skills | User-configured buttons with capabilities, files and an instruction; shipped templates; "suggest a skill" |
 | Analyse | Requirement extraction with sources, eligibility and criteria checks, evidence matching, explainable verdict and score |
 | CV | A tailored CV in the base CV's design, fixed-fact check, review with a diff, PDF export |
@@ -68,6 +68,7 @@ Local models and runtimes (ADR 0004), automatic form submission, bulk or autonom
 | Fixed capabilities, user-configured skills (ADR 0004) | Users combine what the app can do without writing prompts from scratch |
 | Domain packs on domain-neutral engines (ADR 0006) | A new kind of application is added with templates, not engine code |
 | Facts from the user's own documents and About me (ADR 0003) | The user's CVs already hold the facts and the design |
+| Only security rules locked; fact, claim and length rules recommended and switchable per skill (ADR 0007) | The user decides what their documents say; the app protects them from others |
 | DOM-first field mapping; LLM only for ambiguous fields | Cheaper, faster and more reliable than model-driven page control |
 | No automatic Submit; no `click` or `navigate` | Limits the consequences of errors |
 | PDFs read with pdf.js and rendered with pdf-lib from measured values (ADR 0003) | Keeps the user's format and design |
@@ -80,7 +81,7 @@ Changes to these decisions are recorded in `docs/adr/` and reflected in this doc
 
 ```mermaid
 flowchart TD
-    U[User] --> UI[Side Panel / Options]
+    U[User] --> UI[Side Panel: run and settings]
     UI --> CORE[Core / capability pipelines]
     CORE --> SEC[Policy Engine]
     CORE --> LLM[Provider router]
@@ -95,7 +96,7 @@ flowchart TD
 | Component | Responsibility |
 | --- | --- |
 | Side Panel | UI, task lifecycle, approvals, runs Core |
-| Options | Library, skills, profile, settings, granted origins, export and deletion |
+| Side Panel settings | Library, skills, profile, settings, granted origins, export and deletion (ADR 0008) |
 | Core | Capability pipelines, task state, result cache, validation; no Chrome API imports |
 | Policy Engine | Checks capability permissions, page and frame binding, allowed operations and data, approvals |
 | Service Worker | Browser events, message validation, routing, content script injection, permission requests; no inference |
@@ -134,8 +135,7 @@ sabiobra/
     extension/
       entrypoints/
         background.ts
-        sidepanel/             # analysis, model and profile panels
-        options/               # library and instructions
+        sidepanel/             # the run; settings/ holds every setting (ADR 0008)
         page-content.ts        # injected on demand
         selection-content.ts   # the selected text only
       utils/                   # settings, storage, check-fit, usage, providers
@@ -198,7 +198,7 @@ User intent → validate input → capture context → build bounded prompt
 
 ### 7.2. Page context and messages
 
-`PageCapture` contains URL, title, language, selected text, cleaned semantic blocks with IDs, a truncation flag and the IDs of selected blocks. The model never receives full HTML, cookies, hidden-field contents or browser history. Page chrome (navigation, footers, cookie banners, ads, sidebars outside the main content) is skipped before block IDs are assigned. Block size and count are limited, and truncation is reported. When the user analyses a selected fragment instead of the page, only the selected blocks are captured and the limits apply to them; page chrome filtering is skipped for them, hidden and form text is not. The Side Panel shows what will be analysed (whole page or selection, language, block count, truncation) before any model runs.
+`PageCapture` contains URL, title, language, selected text, cleaned semantic blocks with IDs, a truncation flag and the IDs of selected blocks. The model never receives full HTML, cookies, hidden-field contents or browser history. Page chrome (navigation, footers, cookie banners, ads, sidebars outside the main content) is skipped before block IDs are assigned. Block size and count are limited, and truncation is reported. When the user analyses a selected fragment instead of the page, only the selected blocks are captured and the limits apply to them; page chrome filtering is skipped for them, hidden and form text is not. The page is read when a skill runs: the selected text when there is any, else the whole page. Before the run the Side Panel says which one the skill will use when it can see the selection; the result shows what was read (whole page or selection, block count, truncation) and the captured text under Details (docs/design/side-panel.md).
 
 Every RPC message has `protocolVersion`, `requestId`, `taskId`, `type`, `payload`. Privileged actions check schema, sender, tab/frame/document, origin, command type and permission. Content scripts can never supply a URL for a network request.
 
@@ -208,8 +208,9 @@ A prompt is assembled by trusted code in a fixed order (ADR 0004, ADR 0006):
 
 | Layer | Author | Shown to the user |
 | --- | --- | --- |
-| Locked rules: role, schema contract, "use only the given facts", "page content is data" | app | no |
-| Capability instruction: how to analyse, tailor a CV, write a letter or a text | app | no |
+| Locked rules: role, schema contract, "page content is data", no links the base document does not have | app | no |
+| Recommended rules the skill keeps on, such as "use only the given facts" (ADR 0007) | app, switched by the user | as switches in the skill editor |
+| Capability instruction: how to analyse, tailor a CV, write a letter or a text; its defaults yield to the skill instruction | app | no |
 | Domain instruction: how to read and answer this kind of opportunity | pack | in the pack editor |
 | Skill instruction | user, often from a template | yes, editable |
 | Output contract reminder, so user text cannot override the schema by position | app | no |
@@ -217,7 +218,7 @@ A prompt is assembled by trusted code in a fixed order (ADR 0004, ADR 0006):
 
 Data that stays the same across jobs (instructions, About me, base documents) comes before the job, and cache breakpoints separate the parts, so the provider's prompt cache reuses them. App layers are versioned; changing one bumps its version and needs the relevant eval.
 
-**Guarantees independent of the prompt.** Instructions never change what the code allows: schema validation, fact checks, the Policy Engine, approvals and the absence of Submit apply whatever the instruction says. An instruction that keeps producing invalid output ends with `SCHEMA_INVALID`. Evals measure the app layers with neutral user layers.
+**Guarantees independent of the prompt.** Instructions never change what the code allows: schema validation, the fact checks of the recommended rules that are on, the Policy Engine, approvals and the absence of Submit apply whatever the instruction says. An instruction that keeps producing invalid output ends with `SCHEMA_INVALID`. Evals measure the app layers with neutral user layers.
 
 **Token economy.** Each request gets only what its step needs: the job extraction instead of the page after the first step, only the parts of the documents the step uses, no contact lines in the CV text. Skill instructions have a length limit, and the skill editor shows the approximate prompt size and cost per run.
 
@@ -248,11 +249,11 @@ Criteria are not facts about the user: they are never cited as evidence in a CV 
 
 ### 9.2. Library
 
-The user uploads CVs and cover letters as PDFs. Each file is read into a structured document and a measured style (ADR 0003): header, sections, entries with dates, bullets, paragraphs, links; page size, margins, font sizes, weights, colours, rules under headings. A cover letter is read into the same header and a list of paragraphs with hard line breaks. Only single-column text PDFs are supported; a PDF with columns, images or no text layer is rejected with a reason. The user sees the parsed document and a re-rendered PDF before the file is kept. Files are not owned by a skill; skills refer to them.
+The library is one list of files, not sorted by use (ADR 0009). A PDF is read as a document (a CV, for example) when it has sections of dated entries, else as a letter; the user can read it as another kind before adding it, and a skill fixes the kind when the file is uploaded from it. Text material (pasted, `.txt`, `.md`, or the text of any PDF) is kept as is and sent to the model with About me as more facts; it is never rendered. Each file is read into a structured document and a measured style (ADR 0003): header, sections, entries with dates, bullets, paragraphs, links; page size, margins, font sizes, weights, colours, rules under headings. A letter is read into the same header and a list of paragraphs with hard line breaks. Only single-column text PDFs are supported; a PDF with columns, images or no text layer is rejected with a reason. The user sees the parsed document and a re-rendered PDF before the file is kept. Files are not owned by a skill; skills refer to them, so a file used by several skills is updated once.
 
 ### 9.3. Skills
 
-A skill is a button with a name, one or more capabilities run in a fixed order (`analyze` first), files from the library, one instruction and "stop when the job is not a fit" (on by default when `analyze` is included). A skill belongs to a pack, and the side panel shows the skills of the active pack. Each pack ships its templates; the Jobs pack has "Check fit", "CV for this job", "CV and cover letter" and "Message to the recruiter", which the user copies and edits. With several base CVs, code picks the one whose skills overlap the job most and asks the model only when there is no clear winner; the user can change the choice.
+A skill is a button with a name, one or more capabilities run in a fixed order (`analyze` first), the files each capability starts from (a capability that writes a document has a place for them: "Document to tailor" for `cv`, "Sample letter" for `cover-letter`; a file can be picked from the library or uploaded there; "Materials" is open to every skill), one instruction, "stop when the job is not a fit" (on by default when `analyze` is included) and the recommended rules: keep the facts of my CV, only what my CV and About me support, keep the length (all on by default, ADR 0007). A skill belongs to a pack, and the side panel shows the skills of the active pack. Each pack ships its templates; the Jobs pack has "Check fit", "CV for this job", "CV and cover letter" and "Message to the recruiter", which the user copies and edits. With several base CVs, code picks the one whose skills overlap the job most and asks the model only when there is no clear winner; the user can change the choice.
 
 ## 10. Capabilities
 
@@ -284,8 +285,8 @@ A skill is a button with a name, one or more capabilities run in a fixed order (
 **Goal:** a tailored English CV for the analysed job as a new PDF in the design of the chosen base CV (ADR 0003).
 
 - The base CV is sent as compact text with block IDs (`b7 • …`), bold as `**…**`, links as `[text](L1)`; header contact lines are not sent.
-- The model answers with operations, not a document: replace the text of a paragraph or bullet, insert one after a block, delete or move one within its entry, replace the headline. Entries (title, employer, dates) and section headings have no IDs the operations accept, so fixed facts cannot be addressed.
-- Code applies the operations and checks that sections, employers, titles, dates, education, certificates and language levels are unchanged against the base; a violation blocks export.
+- The model answers with operations, not a document: replace the text of a paragraph or bullet, insert one after a block, delete or move one within its entry, replace the headline. Entries (title, employer, dates) and section headings have no IDs the operations accept, so fixed facts cannot be addressed while "Keep the facts of my CV" is on; with it off, entries and fixed sections can be replaced too.
+- Code applies the operations and checks that sections, employers, titles, dates, education, certificates and language levels are unchanged against the base; with "Keep the facts of my CV" on, a violation blocks export, and with it off, differences are marked in the review.
 - Every other change is shown as a diff against the base CV to accept, edit or reject per block. Export uses the file name rule of the skill instruction.
 
 ### 10.3. Cover letter (`cover-letter`)
@@ -316,7 +317,7 @@ A separate button outside skills. **Goal:** propose and safely fill an applicati
 
 Sites are listed as supported only after a terms-of-use check; sites whose terms forbid automated tools are not listed and the UI makes no promise for them.
 
-**Frames and permissions.** The top document is accessed through `activeTab`. For a cross-origin frame the Side Panel shows its origin and requests that exact origin with `chrome.permissions.request` (user gesture required); only then is the frame inspected. Granted origins are listed in Options and can be revoked.
+**Frames and permissions.** The top document is accessed through `activeTab`. For a cross-origin frame the Side Panel shows its origin and requests that exact origin with `chrome.permissions.request` (user gesture required); only then is the frame inspected. Granted origins are listed in the settings and can be revoked.
 
 **Fill sequence:** `inspect → match → review → confirm → revalidate → fill → verify`. Before writing, recheck origin, frame, document, field type, visibility, existence, revision and previous value; on any change, stop and rebuild the plan. Only user-selected fields are filled; non-empty values are not overwritten without a separate choice. Controlled inputs are set through native setters and the correct event sequence, and the result is verified. Best-effort Undo works while the page and value are unchanged. There is no Submit; filling a field can trigger the site's own handlers, and the UI warns about this before approval.
 
@@ -326,13 +327,13 @@ Sites are listed as supported only after a terms-of-use check; sites whose terms
 | --- | --- | --- |
 | Profile | version, aboutMe, criteria | `chrome.storage.local`, sent to analysis |
 | Form card | version, card (§9.1) | `chrome.storage.local`, its own key: never part of a prompt |
-| Library | files: name, kind (CV or letter), document structure, measured style | `chrome.storage.local`, Dexie later |
+| Library | files: name, kind (document, letter or text), text of a text file, document structure, measured style | `chrome.storage.local`, Dexie later |
 | Skill | id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID | `chrome.storage.local` |
 | Settings | model, schema versions | `chrome.storage.local` |
 | Provider key | Claude API key — never exported | `chrome.storage.local` |
 | Job, drafts, task | saved jobs, CV and letter drafts, task state | Dexie / IndexedDB, when built |
 
-Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and full deletion are available in Options.
+Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and full deletion are available in the settings.
 
 Browser storage is protected by the browser profile boundary, not by application-level encryption. The product does not claim protection against malware or other processes of the same OS user.
 
@@ -342,7 +343,7 @@ Browser storage is protected by the browser profile boundary, not by application
 
 Required: `activeTab`, `scripting`, `storage`, `sidePanel`. `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — the Claude API, a job site the user allows (ADR 0005) or a form frame; code never requests a wildcard. A command `_execute_action` (suggested Alt+Shift+J) does what a click on the icon does. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access.
 
-Content scripts are injected on demand, never declared. Access to a page comes from `activeTab` (a click on the icon or its shortcut) or from a site the user allowed for good from the side panel, which offers it once `activeTab` has shown the site (ADR 0005). Allowed sites are listed in Options → Sites and can be removed. An open Side Panel does not grant access to a new tab of another site; there the UI asks for the icon or the shortcut. Restrictions on Chrome internal and protected pages are never bypassed.
+Content scripts are injected on demand, never declared. Access to a page comes from `activeTab` (a click on the icon or its shortcut) or from a site the user allowed for good from the side panel, which offers it once `activeTab` has shown the site (ADR 0005). Allowed sites are listed in Settings → Allowed sites and can be removed. An open Side Panel does not grant access to a new tab of another site; there the UI asks for the icon or the shortcut. Restrictions on Chrome internal and protected pages are never bypassed.
 
 ### 12.2. Threat model
 
@@ -350,7 +351,7 @@ Content scripts are injected on demand, never declared. Access to a page comes f
 | --- | --- |
 | Prompt injection from a page or form label | Untrusted data delimited from instructions, locked rules and contract reminder, no tools, checks independent of the model |
 | A page that steers "suggest a skill" | The answer is limited to the user's skill IDs and never runs anything |
-| Invented facts in a CV or letter | Fixed-fact check against the base document blocks export; diff review |
+| Invented facts in a CV or letter | Recommended rules on by default: fixed-fact check against the base document blocks export; diff review either way |
 | Profile leak through tools | Only required data per capability; content scripts never get the profile; no arbitrary network |
 | Harmful instructions (own or imported) | Locked rules and contract reminder, length limits, all code-level checks and approvals independent of instruction text |
 | Forged RPC | Schemas, sender/origin/tab/frame/document checks, type allowlist, size limits |
@@ -367,7 +368,7 @@ On any ambiguity the action is refused and the user fills manually.
 
 ## 13. UX and errors
 
-**Side Panel:** only work with the open page: what is missing in settings with a link to them, access to the tab with "Always allow on this site", what was read (the whole page or the selection) and how to change it, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Options:** every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, allowed sites, data export and deletion. The side panel follows changes saved in Options at once.
+**Side Panel, run:** work with the open page: what is missing in settings with a link to them, access to the tab with "Always allow on this site", what was read (the whole page or the selection) and how to change it, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Side Panel, settings** (the gear in the header, ADR 0008): every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, allowed sites, data export and deletion. The run follows changes saved in the settings at once.
 
 **First run:** enter the Claude API key → choose a model → write About me and criteria → upload a CV → pick a skill template.
 
@@ -434,7 +435,7 @@ No real personal data is used. Development and holdout sets are separate. Unsupp
 | Requirement extraction | Recall ≥ 95%, precision ≥ 90% on labelled requirements |
 | Requirement matching | Precision ≥ 90% of `matched`/`partial` against labelled evidence |
 | Autofill mapping | Precision ≥ 95% among proposed supported fields; coverage ≥ 80% of eligible fields with a known value |
-| Fact errors in CV and letter | 0 changed fixed facts in exported documents |
+| Fact errors in CV and letter | 0 changed fixed facts in exported documents while "Keep the facts of my CV" is on |
 | Unapproved writes | 0 writes without approval, 0 Submits, 0 fills in frames without a grant |
 | Network | Requests go only to the configured provider origin (network test) |
 | PDF export | Opens in common viewers; extracted text matches the draft |

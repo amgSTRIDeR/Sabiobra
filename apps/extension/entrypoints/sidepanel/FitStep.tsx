@@ -8,14 +8,14 @@ import {
   type Verdict,
 } from '@sabiobra/job-analyzer';
 import type { FitReport } from '@/utils/check-fit';
-import { ELIGIBILITY_LINE, fitSummary, type CriterionLine } from '@/utils/fit-summary';
+import { checkPoints, fitSummary } from '@/utils/fit-summary';
 import { ExtractionView, Sources } from './ExtractionView';
-import './fit-report.css';
+import { TimelineStep, type Mark } from './Timeline';
 
-const VERDICTS: Record<Verdict, { text: string; tone: string }> = {
-  not_a_fit: { text: '✗ Not a fit', tone: 'fit-red' },
-  check_first: { text: '? Check before applying', tone: 'fit-yellow' },
-  fits: { text: '✓ Fits your criteria', tone: 'fit-green' },
+const VERDICTS: Record<Verdict, { text: string; mark: Mark }> = {
+  not_a_fit: { text: 'Not a fit', mark: 'not-fit' },
+  check_first: { text: 'Check before applying', mark: 'check' },
+  fits: { text: 'Fits your criteria', mark: 'fits' },
 };
 
 const CRITERION_STATUS_TEXT: Record<CriterionStatus, string> = {
@@ -41,86 +41,69 @@ const MATCH_GROUPS: { status: MatchStatus; heading: string }[] = [
 
 const IMPORTANCE_ORDER: Record<RequirementImportance, number> = { required: 0, preferred: 1, unclear: 2 };
 
-/** A short verdict with coloured lists to read at a glance; the full breakdown is collapsed below. */
-export function FitReportView({ report }: { report: FitReport }) {
+/** The Fit step: the verdict with the skills score in a ring, the few points to check, and the details. */
+export function FitStep({ report, last }: { report: FitReport; last: boolean }) {
   const { extraction, verdict, score } = report;
   const summary = fitSummary(report);
-  const verdictView = verdict === null ? null : VERDICTS[verdict.verdict];
+  const points = checkPoints(summary);
+  const view = verdict === null ? null : VERDICTS[verdict.verdict];
   return (
-    <div>
-      <h2>{extraction.title?.text ?? 'Job title not stated'}</h2>
-      {verdictView === null ? (
-        <p className="fit-verdict fit-neutral">No verdict: add About me or criteria above.</p>
+    <TimelineStep mark={view?.mark ?? 'idle'} title="Fit" last={last}>
+      {view === null ? (
+        <p className="note">No verdict: add About me or criteria in settings.</p>
       ) : (
-        <p role="status" className={`fit-verdict ${verdictView.tone}`}>
-          {verdictView.text}
-          {score?.score != null && <> · skills {score.score}/100</>}
-        </p>
-      )}
-
-      {(summary.notMet.length > 0 || summary.missingRequired.length > 0) && (
-        <div className="fit-group fit-red">
-          <h3>✗ Doesn't fit</h3>
-          <ul>
-            {summary.notMet.map((item) => (
-              <CriterionItem key={`${item.criterion}|${item.quote}`} item={item} />
-            ))}
-            {summary.missingRequired.length > 0 && (
-              <li className="fit-reason">Missing skills: {summary.missingRequired.join('; ')}</li>
-            )}
-          </ul>
+        <div className="verdict" role="status">
+          {score?.score != null && <ScoreRing score={score.score} mark={view.mark} />}
+          <span className={`verdict-text verdict-${view.mark}`}>{view.text}</span>
         </div>
       )}
-
-      {summary.unclear.length > 0 && (
-        <div className="fit-group fit-yellow">
-          <h3>? Not stated or unclear</h3>
-          <ul>
-            {summary.unclear.map((item) => (
-              <CriterionItem key={`${item.criterion}|${item.quote}`} item={item} />
-            ))}
-          </ul>
-        </div>
+      {points.length > 0 && (
+        <ul className="points">
+          {points.map((point) => (
+            <li key={`${point.title}|${point.detail}`} className="point">
+              <span className={`lamp lamp-${point.tone === 'not_a_fit' ? 'not-fit' : 'check'}`} aria-hidden="true" />
+              <span>
+                <strong>{point.title}</strong> {point.detail !== '' && <span className="muted">{point.detail}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
-
-      {summary.met.length > 0 && (
-        <div className="fit-group fit-green">
-          <h3>✓ Fits</h3>
-          <p>{summary.met.join(' · ')}</p>
-        </div>
-      )}
-
-      <details>
-        <summary>Details</summary>
+      <details className="details">
+        <summary>Fit details</summary>
+        {summary.met.length > 0 && (
+          <p>
+            <strong>Fits:</strong> {summary.met.join(' · ')}
+          </p>
+        )}
         <EligibilityDetails report={report} />
         <CriteriaDetails report={report} />
         <SkillsMatch report={report} />
         <h3>Job</h3>
         <ExtractionView extraction={extraction} />
       </details>
-    </div>
+    </TimelineStep>
   );
 }
 
-/** One short line, as large as the heading; the criterion shows on hover. */
-function CriterionItem({ item }: { item: CriterionLine }) {
+/** The skills score of 100 as a ring in the colour of the verdict. */
+function ScoreRing({ score, mark }: { score: number; mark: Mark }) {
   return (
-    <li className="fit-reason" title={item.criterion}>
-      {item.dealbreaker && (
-        <span className="fit-tag" title="Dealbreaker" role="img" aria-label="Dealbreaker">
-          ⛔{' '}
-        </span>
-      )}
-      {/* The job's own words when there are some: they were checked against the job, the reason was not. */}
-      {item.quote !== '' ? `“${item.quote}”` : item.reason !== '' ? item.reason : item.criterion}
-      {/* For a condition the reason names About me facts, written by code, not by the model. */}
-      {item.criterion === ELIGIBILITY_LINE && item.quote !== '' && (
-        <>
-          {' '}
-          <small>— {item.reason}</small>
-        </>
-      )}
-    </li>
+    <svg className="ring" width="64" height="64" viewBox="0 0 92 92" role="img" aria-label={`Skills ${score} of 100`}>
+      <circle cx="46" cy="46" r="38" className="ring-track" />
+      <circle
+        cx="46"
+        cy="46"
+        r="38"
+        className={`ring-arc ring-${mark}`}
+        pathLength={100}
+        strokeDasharray={`${score} 100`}
+        transform="rotate(-90 46 46)"
+      />
+      <text x="46" y="54" textAnchor="middle" className="ring-score">
+        {score}
+      </text>
+    </svg>
   );
 }
 

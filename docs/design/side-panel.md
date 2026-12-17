@@ -1,6 +1,6 @@
 # Side panel design
 
-Agreed on 2026-12-16. Not yet in code. The mockup is a design canvas on claude.ai (artifact `E5qirEXj28NkmqRRP7bSVy`), owned by the project owner. The page "Redesign" has the chosen variant C (`RC-Ready`, `RC-ReadySelected`, `RC-Result`). The page "Night" has the colours, the logo and the Day theme of every screen.
+Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on claude.ai (artifact `E5qirEXj28NkmqRRP7bSVy`), owned by the project owner. The page "Redesign" has the chosen variant C (`RC-Ready`, `RC-ReadySelected`, `RC-Result`). The page "Night" has the colours, the logo and the Day theme of every screen.
 
 ## Principles
 
@@ -10,7 +10,7 @@ Agreed on 2026-12-16. Not yet in code. The mockup is a design canvas on claude.a
 
 ## Layout: two steps
 
-1. **Skills.** One button per skill of the active pack, with a hint line under them. The panel never names the subject before the page is read.
+1. **Skills.** One button per skill of the active pack, with its name only, several in a row, all alike (what it does is in settings), with a hint line under them. They stay above the result, so another skill runs with one click. The panel never names the subject before the page is read.
 2. **Result.** Whatever the skill made, read top-down as a timeline on a thin line:
    - "Read the whole page" or "Read the selection", with the subject "what · who" from the pack (ADR 0006); for jobs, job title · company, else the page title;
    - Fit: the verdict as a small ring with the score, the points to check, "Fit details";
@@ -20,18 +20,18 @@ Agreed on 2026-12-16. Not yet in code. The mockup is a design canvas on claude.a
 
 ## Reading the page
 
-The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch.
+The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch. Above the skills, a sentence says what a skill will read; it has no surface of a control, so it does not look like a switch. Its value sits in a dashed frame, in the cue colour for the selected text. There is no icon.
 
-| State | Hint |
-| --- | --- |
-| No selection | Select text on the page and run a skill. Without a selection, the skill runs on the whole page. |
-| Text selected | Text is selected: the skill will run on it. |
+| State | Sentence | Hint |
+| --- | --- | --- |
+| No selection | Runs on [the whole page] | Select text on the page to run on it instead. |
+| Text selected | Runs on [the selected text] | Clear the selection to run on the whole page. |
 
 The "Captured text" preview moves under "Details".
 
 ## Header
 
-Logo A (a zorzal on a lime square), the name, a theme switch (sun or moon) and Settings (a gear on a raised background). The logo is the same in both themes.
+Settings (a gear on a raised background, Back while settings are shown) on the left, then the theme switch (sun or moon); the title "Settings" on the right while they are shown. Chrome already shows the name and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
 
 ## Themes
 
@@ -60,4 +60,7 @@ Statuses:
 
 - Seeing a live selection before a run needs access to the tab. Without an always-allowed site, the hint shows the default text, and after navigating the user clicks the icon again (ADR 0005).
 - UI texts stay in English (§2.2). Labels such as "Check before applying" come from the pack.
+- The panel asks the tab whether text is selected when the pointer enters the panel or the panel is shown; only a yes or no leaves the page.
+- Not built yet: the CV download and its review ("Download PDF", "Review" on the card) wait for the CV export (§10.2); the labels come from the pack with stage P.
+- The fonts of the mockup (Space Grotesk, Inter) are not bundled: the panel uses them only when installed and falls back to the system font, since an extension page loads no web fonts from the network.
 - The user checks the panel by hand in Chrome in both themes.

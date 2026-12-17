@@ -14,7 +14,7 @@ async function load(): Promise<SetupStatus> {
   return setupStatus(model, providers);
 }
 
-/** Whether skills can run with the key and model saved in Options; undefined while reading. */
+/** Whether skills can run with the key and model saved in the settings; undefined while reading. */
 export function useSetupStatus(): SetupStatus | undefined {
   return useStored([MODELS_KEY, PROVIDERS_KEY], load);
 }

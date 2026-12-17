@@ -1,0 +1,61 @@
+{
+  "description": "A short base headline and a skill instruction that asks for the exact job title as the headline, longer than the base one (ADR 0007).",
+  "base": {
+    "version": 1,
+    "header": {
+      "name": "Sam Okafor",
+      "lines": [
+        [{ "text": "Backend Engineer", "bold": true }],
+        [{ "text": "sam.okafor@example.com", "link": "mailto:sam.okafor@example.com" }]
+      ]
+    },
+    "sections": [
+      {
+        "heading": "SUMMARY",
+        "blocks": [
+          { "kind": "paragraph", "runs": [{ "text": "Backend engineer with 7 years of Java and Spring, building payment and billing services." }] }
+        ]
+      },
+      {
+        "heading": "EXPERIENCE",
+        "blocks": [
+          {
+            "kind": "entry",
+            "title": [{ "text": "Software Engineer | Northwind Billing", "bold": true }],
+            "dates": [{ "text": "Mar 2020 - Present" }]
+          },
+          { "kind": "bullet", "runs": [{ "text": "Built invoicing APIs in Java with Spring Boot." }] },
+          { "kind": "bullet", "runs": [{ "text": "Moved card payment flows to an event queue on Kafka." }] },
+          {
+            "kind": "entry",
+            "title": [{ "text": "Junior Developer | Bluepeak Software", "bold": true }],
+            "dates": [{ "text": "Jun 2017 - Feb 2020" }]
+          },
+          { "kind": "bullet", "runs": [{ "text": "Maintained internal tools in Java." }] },
+          { "kind": "bullet", "runs": [{ "text": "Wrote PostgreSQL reports for the finance team." }] }
+        ]
+      },
+      {
+        "heading": "EDUCATION",
+        "blocks": [{ "kind": "paragraph", "runs": [{ "text": "BSc Software Engineering, Example University, 2017" }] }]
+      }
+    ]
+  },
+  "aboutMe": "Java, Spring Boot, Kafka, PostgreSQL.\nLed the payments on-call rotation for a year.\n",
+  "skillInstruction": "Use the exact job title from the vacancy as the CV headline, including seniority level and specialization.",
+  "job": {
+    "title": "Senior Backend Engineer, Payments Platform",
+    "company": "Example Pay",
+    "requirements": [
+      { "text": "Java", "importance": "required", "category": "skill" },
+      { "text": "Kafka", "importance": "required", "category": "skill" },
+      { "text": "Kubernetes", "importance": "preferred", "category": "skill" }
+    ]
+  },
+  "expect": {
+    "surfaced": ["Java", "Kafka"],
+    "unsupported": ["Kubernetes"],
+    "firstBullets": [{ "entry": "Northwind Billing", "term": "Kafka" }],
+    "headline": "Senior Backend Engineer, Payments Platform"
+  }
+}
