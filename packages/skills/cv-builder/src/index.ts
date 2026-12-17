@@ -1,3 +1,15 @@
+export {
+  type BlockLine,
+  type CvDraft,
+  type DraftEdit,
+  type DraftLine,
+  deleteLine,
+  draftFactNotes,
+  editLine,
+  insertLine,
+  type LineText,
+  restoreOriginal,
+} from './cv-draft';
 export { fixedFactViolations } from './fixed-facts';
 export { applyCvPatch, cvChanges, type BlockChange, type CvChanges, type CvOperation } from './cv-patch';
 export { cvView, HEADLINE_ID, isFixedSection, parseBlockText, type CvView, type CvViewOptions, type ViewRef } from './cv-view';

@@ -138,15 +138,15 @@ describe('applyCvPatch with open facts', () => {
     expect(() => applyCvPatch(cv, [{ op: 'replace', id: 's2', text: 'WORK' }], open)).toThrow(SchemaInvalidError);
   });
 
-  it('marks a replaced entry with its base text', () => {
+  it('marks a replaced entry with its base entry', () => {
     const changes = cvChanges(cv, [{ op: 'replace', id: 'e2', text: '**Senior Engineer | Sample Ltd** | 2018 - 2021' }], open);
 
-    expect(changes.blocks[1]![3]).toEqual({ kind: 'changed', before: 'Engineer | Sample Ltd | 2018 - 2021' });
+    expect(changes.blocks[1]![3]).toEqual({ kind: 'changed', original: cv.sections[1]!.blocks[3] });
   });
 });
 
 describe('cvChanges', () => {
-  it('marks a replaced block with its base text, and an inserted one as added', () => {
+  it('marks a replaced block with its base block, and an inserted one as added', () => {
     const changes = cvChanges(cv, [
       { op: 'replace', id: 'b2', text: 'Built Go payment APIs.' },
       { op: 'insert', after: 'b2', kind: 'bullet', text: 'Led the Kafka migration.' },
@@ -154,7 +154,7 @@ describe('cvChanges', () => {
 
     expect(changes.blocks[1]).toEqual([
       null,
-      { kind: 'changed', before: 'Built payment APIs.' },
+      { kind: 'changed', original: cv.sections[1]!.blocks[1] },
       { kind: 'added' },
       null,
       null,
@@ -171,7 +171,11 @@ describe('cvChanges', () => {
       { op: 'replace', id: 'b4', text: 'Wrote Go billing jobs.' },
     ]);
 
-    expect(changes.blocks[1]!.slice(3)).toEqual([null, { kind: 'added' }, { kind: 'changed', before: 'Wrote billing jobs.' }]);
+    expect(changes.blocks[1]!.slice(3)).toEqual([
+      null,
+      { kind: 'added' },
+      { kind: 'changed', original: cv.sections[1]!.blocks[4] },
+    ]);
   });
 
   it('marks a moved block, counts deleted ones and keeps the base headline', () => {
@@ -183,7 +187,7 @@ describe('cvChanges', () => {
 
     expect(changes.blocks[1]).toEqual([null, { kind: 'moved' }, null, null]);
     expect(changes.removed).toBe(1);
-    expect(changes.headline).toEqual({ before: 'Backend Engineer (Go)' });
+    expect(changes.headline).toEqual({ kind: 'changed', original: cv.header.lines[0] });
   });
 
   it('lines up with the patched CV', () => {

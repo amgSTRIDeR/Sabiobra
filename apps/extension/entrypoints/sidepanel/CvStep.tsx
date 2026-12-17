@@ -1,4 +1,4 @@
-import { plainText, type CvDocument, type TextRun } from '@sabiobra/contracts';
+import { plainText, type CvBlock, type CvDocument, type TextRun } from '@sabiobra/contracts';
 import type { BlockChange, CvChanges } from '@sabiobra/cv-builder';
 import { useState, type ReactNode } from 'react';
 import { tailoredFileName } from '@/utils/cv-file-name';
@@ -177,13 +177,19 @@ function Runs(props: { runs: readonly TextRun[] }) {
   });
 }
 
-const CHANGE_TEXT: Record<BlockChange['kind'], string> = { added: 'Added', changed: 'Changed', moved: 'Moved' };
+const CHANGE_TEXT: Record<BlockChange['kind'], string> = { added: 'Added', changed: 'Changed', moved: 'Moved', edited: 'Edited' };
+
+/** A base line as plain text: an entry as its title and dates. */
+function blockText(block: CvBlock): string {
+  if (block.kind !== 'entry') return plainText(block.runs);
+  return block.dates.length > 0 ? `${plainText(block.title)} | ${plainText(block.dates)}` : plainText(block.title);
+}
 
 /** A block of the preview, highlighted when the tailoring changed it; a changed one shows its base text on hover. */
 function Marked(props: { change: BlockChange | null; children: ReactNode }) {
   const { change, children } = props;
   if (change === null) return <p>{children}</p>;
-  const title = change.kind === 'changed' ? `Was: ${change.before}` : CHANGE_TEXT[change.kind];
+  const title = change.kind === 'changed' ? `Was: ${blockText(change.original)}` : CHANGE_TEXT[change.kind];
   return (
     <p className={`cv-mark cv-${change.kind}`} title={title}>
       <span className="visually-hidden">{CHANGE_TEXT[change.kind]}: </span>
@@ -226,7 +232,13 @@ function CvPreview(props: { document: CvDocument; changes: CvChanges }) {
     <article className="cv-preview">
       <h4>{header.name}</h4>
       {headline && headline.every((run) => !run.link) && (
-        <Marked change={changes.headline === null ? null : { kind: 'changed', before: changes.headline.before }}>
+        <Marked
+          change={
+            changes.headline === null
+              ? null
+              : { kind: 'changed', original: { kind: 'paragraph', runs: changes.headline.original } }
+          }
+        >
           <Runs runs={headline} />
         </Marked>
       )}
