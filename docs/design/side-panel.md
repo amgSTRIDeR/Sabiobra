@@ -20,12 +20,12 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 
 ## Reading the page
 
-The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch. Above the skills, a sentence says what a skill will read; it has no surface of a control, so it does not look like a switch. Its value sits in a dashed frame, in the cue colour for the selected text. There is no icon.
+The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch. Under the skill buttons, one quiet line says what a skill will read, with the hint after a dot; the zone label sits close to the buttons, so the action comes first; it has no surface of a control, so it does not look like a switch. Its value sits in a dashed frame, in the cue colour for the selected text. There is no icon.
 
 | State | Sentence | Hint |
 | --- | --- | --- |
-| No selection | Runs on [the whole page] | Select text on the page to run on it instead. |
-| Text selected | Runs on [the selected text] | Clear the selection to run on the whole page. |
+| No selection | Runs on [the whole page] | · select text to narrow it |
+| Text selected | Runs on [the selected text] | · clear it to use the whole page |
 
 The "Captured text" preview moves under "Details".
 

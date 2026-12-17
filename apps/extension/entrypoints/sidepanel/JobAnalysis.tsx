@@ -69,8 +69,8 @@ const canRun = (skill: Skill) => skill.capabilities.includes('analyze') || skill
 const writesCv = (skill: Skill) => skill.capabilities.includes('cv');
 
 const HINTS = {
-  page: 'Select text on the page to run on it instead.',
-  selection: 'Clear the selection to run on the whole page.',
+  page: 'select text to narrow it',
+  selection: 'clear it to use the whole page',
 } as const;
 
 /**
@@ -308,42 +308,46 @@ export function JobAnalysis(props: {
   return (
     <>
       <section className="skills" aria-label="Run a skill">
-        <h2 className="zone-label">Run a skill</h2>
-        {/* What a skill will read: a sentence, not a control, since the selection on the page decides it. */}
-        <div className="scope" role="status">
-          <p className="scope-line">
-            Runs on{' '}
-            <strong className={selected ? 'scope-value scope-selected' : 'scope-value'}>
-              {selected ? 'the selected text' : 'the whole page'}
-            </strong>
-          </p>
-          <small className="scope-hint">{selected ? HINTS.selection : HINTS.page}</small>
-        </div>
-        {skills?.length === 0 && (
-          <p>
-            No skills yet.{' '}
-            <button type="button" className="link" onClick={() => onOpenSettings('skills')}>
-              Add one in settings
-            </button>
-          </p>
-        )}
-        <div className="skill-list">
-          {skills?.map((skill) => (
-            <Tooltip key={skill.id} text={blocked(skill) ?? skillLine(skill.capabilities)}>
-              <button
-                type="button"
-                className="skill"
-                onClick={() => start(skill)}
-                disabled={cannotStart || blocked(skill) !== null}
-              >
-                <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
-                  <path d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z" fill="currentColor" />
-                </svg>
-                {skill.name}
+        {/* The action first: the label sits close to its buttons. */}
+        <div className="skills-main">
+          <h2 className="zone-label">Run a skill</h2>
+          {skills?.length === 0 && (
+            <p>
+              No skills yet.{' '}
+              <button type="button" className="link" onClick={() => onOpenSettings('skills')}>
+                Add one in settings
               </button>
-            </Tooltip>
-          ))}
+            </p>
+          )}
+          <div className="skill-list">
+            {skills?.map((skill) => (
+              <Tooltip key={skill.id} text={blocked(skill) ?? skillLine(skill.capabilities)}>
+                <button
+                  type="button"
+                  className="skill"
+                  onClick={() => start(skill)}
+                  disabled={cannotStart || blocked(skill) !== null}
+                >
+                  <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+                    <path
+                      d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                  {skill.name}
+                </button>
+              </Tooltip>
+            ))}
+          </div>
         </div>
+        {/* What a skill will read: a sentence under the buttons, not a control, since the selection on the page decides it. */}
+        <p className="scope-line" role="status">
+          Runs on{' '}
+          <strong className={selected ? 'scope-value scope-selected' : 'scope-value'}>
+            {selected ? 'the selected text' : 'the whole page'}
+          </strong>
+          <span className="scope-hint">· {selected ? HINTS.selection : HINTS.page}</span>
+        </p>
         {!hasProfile && userContext !== null && (
           <p className="note">
             Without About me or criteria a skill only reads the job's requirements. Add them in settings to check fit.

@@ -6,11 +6,20 @@
 /* Step 1: the skills, on a raised zone; the first skill is the one to act on. */
 .skills {
   margin: 0 -20px;
-  padding: 16px 20px 20px;
+  padding: 16px 20px 18px;
   background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+/* The label and its buttons: closer to each other than to the line below. */
+.skills-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skills-main > p {
+  margin: 0;
 }
 .zone-label {
   margin: 0;
@@ -21,24 +30,23 @@
   color: var(--faint);
 }
 /*
- * What a skill will read, said as a sentence: plain text with no surface of a control, so it does not
- * look like a switch. The value sits in a dashed frame; the selection lights the cue colour.
+ * What a skill will read, said as one quiet sentence under the buttons: plain text with no surface of
+ * a control, so it does not look like a switch. The value sits in a dashed frame; the selection
+ * lights the cue colour.
  */
-.scope {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 .scope-line {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0 6px;
+  gap: 2px 6px;
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
+  color: var(--muted);
 }
 /* The value in a dashed frame: a note the page fills in, not a control. */
 .scope-value {
+  font-weight: 600;
+  color: var(--text);
   padding: 1px 8px;
   border: 1px dashed var(--line);
   border-radius: 7px;
@@ -48,7 +56,7 @@
   color: var(--cue);
 }
 .scope-hint {
-  font-size: 12.5px;
+  color: var(--faint);
 }
 /*
  * Skills are buttons with their name only, alike and several in a row; the details live in
