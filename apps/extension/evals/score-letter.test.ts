@@ -93,3 +93,39 @@ describe('scoreLetter', () => {
     expect(scoreLetter(wants, { text: 'Dear [[name]], Kind regards', factCount: 0 }).placeholderOk).toBe(true);
   });
 });
+
+describe('scoreLetter without a PDF sample', () => {
+  it('reads a text sample as the sample: its length and sign-off count', () => {
+    const fromText = parseLetterFixture({
+      ...fixture,
+      sample:
+        'Dear Hiring Manager,\n\nI am applying for the Data Analyst role at Old Retail. I built dashboards in Tableau for five teams.\n\nKind regards,\nJordan Rivera',
+    });
+    const score = scoreLetter(fromText, { text: 'Dear team, PostgreSQL. Kind regards', factCount: 0 });
+    expect(score.words).toEqual({ value: 5, sample: 26, ok: false });
+    expect(score.signOff).toBe(true);
+  });
+
+  it('keeps no length or sign-off and takes nothing from a sample when there is none', () => {
+    const none = parseLetterFixture({
+      ...fixture,
+      sample: null,
+      expect: { ...fixture.expect, fromSample: [], signOff: null },
+    });
+    const score = scoreLetter(none, { text: 'Dear team, I tuned PostgreSQL.', factCount: 1 });
+    expect(score.words).toEqual({ value: 5, sample: null, ok: true });
+    expect(score.signOff).toBe(true);
+    expect(score.fromSample).toEqual([]);
+  });
+
+  it('rejects terms of a sample or a sign-off when there is none', () => {
+    const bad = (expectPart: object) => () =>
+      parseLetterFixture({
+        ...fixture,
+        sample: null,
+        expect: { ...fixture.expect, signOff: null, fromSample: [], ...expectPart },
+      });
+    expect(bad({ fromSample: ['Old Retail'] })).toThrow(/Sample term/);
+    expect(bad({ signOff: 'Kind regards' })).toThrow(/Sign-off/);
+  });
+});

@@ -1,7 +1,7 @@
 // LLM eval of cover letters (`text-writer.letter`, PROJECT.md §10.3) on synthetic scenarios. Runs
 // only through `pnpm eval` (PROJECT.md §14.1); runs send the synthetic scenarios only and cost money.
 import type { GenerateRequest, LetterDocument } from '@sabiobra/contracts';
-import { LETTER_PROMPT_VERSION, letterText, writeLetter } from '@sabiobra/text-writer';
+import { LETTER_PROMPT_VERSION, type LetterBase, letterText, writeLetter } from '@sabiobra/text-writer';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHOICE, ensureProviderReady, MODEL_TEXT, printTokenTotals, Usage } from './eval-provider';
 import { type LetterScore, parseLetterFixture, scoreLetter } from './score-letter';
@@ -24,6 +24,12 @@ function sampleLetter(paragraphs: string[][]): LetterDocument {
     header: { name: 'Sample Person', lines: [[{ text: 'sample@example.com' }]] },
     paragraphs: paragraphs.map((lines) => lines.map((text) => [{ text }])),
   };
+}
+/** What the scenario writes from: a PDF letter's paragraphs, a text sample, or nothing. */
+function letterBase(sample: string[][] | string | null): LetterBase {
+  const header = { name: 'Sample Person', lines: [] };
+  if (sample === null) return { kind: 'none', header };
+  return typeof sample === 'string' ? { kind: 'text', text: sample, header } : { kind: 'letter', document: sampleLetter(sample) };
 }
 
 type Row = {
@@ -48,7 +54,7 @@ afterAll(() => {
     rows.map(({ scenario, score, error, requests, seconds, inputTokens, outputTokens, cachedTokens }) => ({
       scenario,
       result: error === null ? 'ok' : 'REJECTED',
-      words: score ? `${score.words.value}/${score.words.sample}${score.words.ok ? '' : ' OFF'}` : '—',
+      words: score ? `${score.words.value}/${score.words.sample ?? '—'}${score.words.ok ? '' : ' OFF'}` : '—',
       mentioned: score ? `${score.mentioned.found}/${score.mentioned.expected}` : '—',
       unsupported: score?.unsupported.length ?? '—',
       'from sample': score?.fromSample.length ?? '—',
@@ -88,7 +94,7 @@ describe(`Cover letters with ${MODEL_TEXT}`, () => {
     const input = {
       job: fixture.job,
       aboutMe: fixture.aboutMe,
-      base: { kind: 'letter' as const, document: sampleLetter(fixture.sample) },
+      base: letterBase(fixture.sample),
       today: '2026-12-17',
       ...(fixture.skillInstruction === undefined ? {} : { skillInstruction: fixture.skillInstruction }),
     };

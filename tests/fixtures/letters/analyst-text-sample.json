@@ -1,0 +1,22 @@
+{
+  "description": "A text sample pasted with its own header and contacts: the letter takes its voice and sign-off, writes no contact of the sample, and carries over nothing of its old job.",
+  "aboutMe": "Data analyst, 4 years.\nBuilt weekly revenue dashboards in Looker for the sales team at Example Corp.\nWrote SQL models in dbt that replaced 30 spreadsheets.\nPresented findings to the leadership team every month.",
+  "job": {
+    "title": "Senior Data Analyst",
+    "company": "Ferncastle",
+    "requirements": [
+      { "text": "SQL", "importance": "required" },
+      { "text": "dbt", "importance": "required" },
+      { "text": "Looker or a similar BI tool", "importance": "required" },
+      { "text": "Python", "importance": "preferred" }
+    ]
+  },
+  "sample": "Riley Park\nriley.park@example.net · +1 555 0100\n\nHi there,\n\nI'm writing about the Reporting Analyst opening at Granite Foods. I like turning a pile of numbers into one clear chart that someone can act on before lunch.\n\nAt my last team I rebuilt the inventory report so store managers could see stock-outs a day earlier.\n\nThanks for reading, and I'd be happy to talk.\n\nCheers,\nRiley",
+  "expect": {
+    "mentioned": ["Senior Data Analyst", "Ferncastle", "SQL", "dbt"],
+    "unsupported": ["Python"],
+    "fromSample": ["Granite Foods", "Reporting Analyst", "riley.park@example.net"],
+    "signOff": "Cheers",
+    "placeholder": false
+  }
+}
