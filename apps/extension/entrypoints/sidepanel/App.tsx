@@ -99,45 +99,69 @@ function SetupLine(props: { setup: SetupStatus | undefined; onOpen: () => void }
 }
 
 /**
- * Whether the tab can be read, and how to make it so: the icon or its shortcut once (activeTab),
- * then "Always allow" for the site, so later visits need no click (ADR 0005).
+ * Whether the tab can be read, said in the panel instead of a badge on the icon: the site and its
+ * access, with "Always allow" when it is read for this visit only; without access, the icon or its
+ * shortcut once (activeTab), so later visits need no click (ADR 0005).
  */
 function AccessStatus(props: { access: PageAccess }) {
   const { access } = props;
   const shortcut = useActionShortcut();
   const [refused, setRefused] = useState(false);
 
-  if (access.status === 'checking') return <p role="status">Checking access to this tab…</p>;
+  // Checking takes a moment; a line that comes and goes would only flicker.
+  if (access.status === 'checking') return null;
   if (access.status === 'denied') {
     return (
-      <p role="alert">
-        Sabiobra cannot read this tab yet. Click the Sabiobra icon in the toolbar
-        {shortcut !== null && (
-          <>
-            {' '}
-            or press <kbd>{shortcut}</kbd>
-          </>
-        )}
-        . Chrome pages and the Web Store cannot be read.
+      <p className="site-line" role="status">
+        <span className="site-dot site-dot-off" aria-hidden="true" />
+        <span>
+          Sabiobra cannot read this tab yet: click its icon in the toolbar
+          {shortcut !== null && (
+            <>
+              {' '}
+              or press <kbd>{shortcut}</kbd>
+            </>
+          )}
+          . Chrome pages and the Web Store cannot be read.
+        </span>
       </p>
     );
   }
-  if (access.site === null || access.allowed) return null;
+  if (access.site === null) {
+    return (
+      <p className="site-line">
+        <span className="site-dot" aria-hidden="true" />
+        <span>Can read this tab for this visit.</span>
+      </p>
+    );
+  }
 
   const site = access.site;
   const host = new URL(site.slice(0, -1)).host;
+  if (access.allowed) {
+    return (
+      <p className="site-line" title="Remove it in Settings → Sites.">
+        <span className="site-dot site-dot-on" aria-hidden="true" />
+        <span>
+          <span className="site-host">{host}</span> · always allowed
+        </span>
+      </p>
+    );
+  }
   const allow = () => {
     // Called straight from the click: Chrome asks only during a user gesture.
     void browser.permissions.request({ origins: [site] }).then((granted) => setRefused(!granted));
   };
   return (
-    <p>
-      Read with a one-time permission.{' '}
-      <button type="button" onClick={allow}>
-        Always allow on {host}
-      </button>{' '}
-      <small>so later visits need no click; revoke it in settings.</small>
-      {refused && <small role="status"> Not allowed; the icon still works each time.</small>}
+    <p className="site-line">
+      <span className="site-dot" aria-hidden="true" />
+      <span>
+        <span className="site-host">{host}</span> · this visit only
+      </span>
+      <button type="button" className="site-allow" onClick={allow} title="Later visits to this site need no click on the icon.">
+        Always allow
+      </button>
+      {refused && <span role="status">Not allowed: the icon still works each time.</span>}
     </p>
   );
 }

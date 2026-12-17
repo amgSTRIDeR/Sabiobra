@@ -1,16 +1,13 @@
-import { accessIndicator, probePageAccess, type ExecuteScript } from '@/utils/page-access';
+import { accessTitle, probePageAccess, type ExecuteScript } from '@/utils/page-access';
 import { seedDefaultSkills } from '@/utils/skills';
 
 export default defineBackground(() => {
   const executeScript: ExecuteScript = (injection) => browser.scripting.executeScript(injection);
 
-  // Per-tab badge and tooltip on the toolbar icon show whether the tab can be read.
+  // The tooltip of the toolbar icon says whether the tab can be read; the panel shows it too.
   async function refreshIndicator(tabId: number): Promise<void> {
-    const { badgeText, title } = accessIndicator(await probePageAccess(executeScript, tabId));
-    await Promise.all([browser.action.setBadgeText({ tabId, text: badgeText }), browser.action.setTitle({ tabId, title })]);
+    await browser.action.setTitle({ tabId, title: accessTitle(await probePageAccess(executeScript, tabId)) });
   }
-
-  void browser.action.setBadgeBackgroundColor({ color: '#1a7f37' });
 
   // The shipped templates become the first skills; an update keeps the ones already saved.
   browser.runtime.onInstalled.addListener(() => void seedDefaultSkills(browser.storage.local));

@@ -568,3 +568,49 @@
 .cv-download:focus-visible {
   outline-color: var(--text);
 }
+
+/* Access to the tab, said in the panel instead of a badge on the icon (ADR 0005). */
+.site-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.site-host {
+  color: var(--text);
+}
+.site-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+  box-sizing: border-box;
+}
+.site-dot-on {
+  border: none;
+  background: var(--fits);
+}
+.site-dot-off {
+  border-style: dashed;
+}
+.site-allow {
+  min-height: 28px;
+  padding: 2px 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.site-allow:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+}
