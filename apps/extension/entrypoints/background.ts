@@ -1,16 +1,38 @@
+import { clearAttention, markedTabs, PANEL_PORT, showAttention, wantsAttention } from '@/utils/action-icon';
 import { accessTitle, probePageAccess, type ExecuteScript } from '@/utils/page-access';
 import { seedDefaultSkills } from '@/utils/skills';
 
 export default defineBackground(() => {
   const executeScript: ExecuteScript = (injection) => browser.scripting.executeScript(injection);
+  // Open side panels, one per window at most; each holds a port while it is open.
+  let openPanels = 0;
 
-  // The tooltip of the toolbar icon says whether the tab can be read; the panel shows it too.
+  // The tooltip of the toolbar icon says whether the tab can be read; while the panel is open on a
+  // tab it cannot read, the icon also asks for a click (no badge: it covers the icon).
   async function refreshIndicator(tabId: number): Promise<void> {
-    await browser.action.setTitle({ tabId, title: accessTitle(await probePageAccess(executeScript, tabId)) });
+    const hasAccess = await probePageAccess(executeScript, tabId);
+    await browser.action.setTitle({ tabId, title: accessTitle(hasAccess) });
+    if (wantsAttention({ panelOpen: openPanels > 0, hasAccess })) await showAttention(tabId);
+    else await clearAttention(tabId);
+  }
+
+  async function refreshActiveTabs(): Promise<void> {
+    const tabs = await browser.tabs.query({ active: true });
+    await Promise.all(tabs.flatMap((tab) => (tab.id === undefined ? [] : [refreshIndicator(tab.id)])));
   }
 
   // The shipped templates become the first skills; an update keeps the ones already saved.
   browser.runtime.onInstalled.addListener(() => void seedDefaultSkills(browser.storage.local));
+
+  browser.runtime.onConnect.addListener((port) => {
+    if (port.name !== PANEL_PORT) return;
+    openPanels += 1;
+    void refreshActiveTabs();
+    port.onDisconnect.addListener(() => {
+      openPanels -= 1;
+      if (openPanels === 0) for (const tabId of markedTabs()) void clearAttention(tabId);
+    });
+  });
 
   // Handled here instead of `openPanelOnActionClick`: that path does not grant activeTab.
   // An action click grants activeTab for the clicked tab; clicking again with the panel
@@ -27,4 +49,8 @@ export default defineBackground(() => {
   browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (changeInfo.status === 'complete') void refreshIndicator(tabId);
   });
+
+  // A site allowed from the panel or removed in the settings.
+  browser.permissions.onAdded.addListener(() => void refreshActiveTabs());
+  browser.permissions.onRemoved.addListener(() => void refreshActiveTabs());
 });

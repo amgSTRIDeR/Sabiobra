@@ -3,6 +3,7 @@ import { useSetupStatus } from '@/hooks/use-ready-models';
 import { useSavedLibrary } from '@/hooks/use-saved-library';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
+import { PANEL_PORT } from '@/utils/action-icon';
 import { tabResults } from '@/utils/analysis-cache';
 import type { SettingsTab } from '@/utils/settings-tab';
 import type { SetupStatus } from '@/utils/setup-status';
@@ -37,6 +38,12 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.view = view;
   }, [view]);
+
+  // While this port is open the toolbar icon asks for a click on tabs the panel cannot read.
+  useEffect(() => {
+    const port = browser.runtime.connect({ name: PANEL_PORT });
+    return () => port.disconnect();
+  }, []);
 
   // A result belongs to the page it was made from: a tab forgets it when it navigates or closes.
   useEffect(() => {
@@ -112,19 +119,27 @@ function AccessStatus(props: { access: PageAccess }) {
   if (access.status === 'checking') return null;
   if (access.status === 'denied') {
     return (
-      <p className="site-line" role="status">
-        <span className="site-dot site-dot-off" aria-hidden="true" />
-        <span>
-          Sabiobra cannot read this tab yet: click its icon in the toolbar
-          {shortcut !== null && (
-            <>
-              {' '}
-              or press <kbd>{shortcut}</kbd>
-            </>
-          )}
-          . Chrome pages and the Web Store cannot be read.
-        </span>
-      </p>
+      <section className="access-ask" role="status" aria-label="Access to this tab">
+        <img className="access-icon" src="/icon/48.png" alt="" width={36} height={36} />
+        <div>
+          <p className="access-title">
+            Click the Sabiobra icon to read this page
+            <span className="access-arrow" aria-hidden="true">
+              ↗
+            </span>
+          </p>
+          <p className="access-text">
+            It is in the toolbar, above this panel
+            {shortcut !== null && (
+              <>
+                {', or press '}
+                <kbd>{shortcut}</kbd>
+              </>
+            )}
+            . Chrome pages and the Web Store cannot be read.
+          </p>
+        </div>
+      </section>
     );
   }
   if (access.site === null) {

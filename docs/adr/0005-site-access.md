@@ -29,5 +29,5 @@ Without access Chrome hides the tab's URL from the extension, unless it holds th
 ## Consequences
 
 - Permissions in the manifest do not change: `optional_host_permissions: ["https://*/*"]` already exists for the Claude API and form frames. No new warning at installation.
-- On a granted site the side panel shows access as soon as the page loads. (2026-12-17: the badge on the icon was dropped, as it covered the icon; the panel says whether the site is allowed always or for this visit, with "Always allow" when it can be.)
+- On a granted site the side panel shows access as soon as the page loads. (2026-12-17: the badge on the icon was dropped, as it covered the icon; the panel says whether the site is allowed always or for this visit, with "Always allow" when it can be. While the panel is open on a tab it cannot read, the icon breathes twice and keeps a small dot until a click; the panel holds a port to the background so the dot goes when it closes.)
 - A preset list of common job sites and applicant tracking systems to allow from Options is possible later; it would ask for each origin by name, not for a wildcard.

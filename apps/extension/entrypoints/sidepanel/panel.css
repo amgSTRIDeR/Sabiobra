@@ -664,3 +664,44 @@
   text-transform: uppercase;
   color: #a3a8ae;
 }
+
+/* No access to the tab: the one thing to do, with the icon to click, on a raised zone. */
+.access-ask {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.access-icon {
+  flex: none;
+  border-radius: 9px;
+}
+.access-ask p {
+  margin: 0;
+}
+.access-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.access-arrow {
+  margin-left: 6px;
+  color: var(--cue);
+}
+.access-ask .access-text {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.access-text kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
