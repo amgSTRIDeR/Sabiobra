@@ -56,8 +56,8 @@ export function CvStep(props: {
           {lengthChange > LENGTH_WARNING && ': it may no longer fit on the same pages.'}
         </p>
         {cv.choices.length > 1 && (
-          <label className="cv-line">
-            Tailor another CV:{' '}
+          <label className="cv-line cv-choose">
+            Tailor another CV
             <select value={cv.fileId} disabled={busy} onChange={(event) => onChoose(event.target.value)}>
               {cv.choices.map((choice) => (
                 <option key={choice.id} value={choice.id}>

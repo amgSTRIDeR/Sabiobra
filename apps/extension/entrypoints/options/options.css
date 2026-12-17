@@ -1,4 +1,34 @@
 /* Options in the panel's themes; tokens and the header come from assets/theme.css. */
+
+/*
+ * Options is read longer than the panel: the same themes, softer. Lower contrast between the page,
+ * its zones and the text, and fields lighter than their zone instead of dark holes in it.
+ * `html:root` outweighs the selectors of theme.css whichever file loads first.
+ */
+html:root,
+html:root[data-theme="graphite"] {
+  --bg: #1e2125;
+  --surface: #262a2f;
+  --surface2: #2e3238;
+  --field: #33383e;
+  --line: #3b4047;
+  --text: #e3e3dd;
+  --muted: #a9adb3;
+  --faint: #8f949a;
+}
+html:root[data-theme="day"] {
+  --bg: #f5f4f0;
+  --surface: #fcfbf8;
+  --surface2: #f0eee9;
+  --field: #ffffff;
+  --line: #e1dfd8;
+  --text: #2a2b2e;
+  --muted: #5e6168;
+  --faint: #73767c;
+}
+body {
+  line-height: 1.55;
+}
 main {
   max-width: 60rem;
   margin: 0 auto;
@@ -26,6 +56,7 @@ h2,
 h3,
 h4 {
   font-family: "Space Grotesk", Inter, system-ui, sans-serif;
+  font-weight: 600;
   line-height: 1.2;
 }
 h2 {
@@ -66,7 +97,7 @@ textarea {
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--bg);
+  background: var(--field);
   color: var(--text);
   font: inherit;
 }
@@ -99,7 +130,7 @@ input[type="file"]::file-selector-button {
 }
 fieldset button,
 fieldset input[type="file"]::file-selector-button {
-  background: var(--bg);
+  background: var(--field);
 }
 button:disabled {
   cursor: default;
@@ -122,7 +153,7 @@ details > summary {
 }
 .library-file button,
 .skill button {
-  background: var(--bg);
+  background: var(--field);
 }
 
 /* A plain reading of the parsed document, on paper as in the side panel, so the user can check it. */
