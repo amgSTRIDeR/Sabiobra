@@ -331,14 +331,14 @@ export function JobAnalysis(props: {
           <TimelineStep mark="idle" title={<span className="placeholder">Results will appear here</span>} last />
         )}
         {state.status === 'reading' && (
-          <TimelineStep mark="cue" title="Reading the page…" last>
+          <TimelineStep mark="cue" title="Reading the page…" last busy>
             <p className="note" role="status">
               {state.skillName}
             </p>
           </TimelineStep>
         )}
         {state.status === 'analyzing' && (
-          <TimelineStep mark="cue" title={state.scope === 'selection' ? 'Read the selection' : 'Read the whole page'} last>
+          <TimelineStep mark="cue" title={state.scope === 'selection' ? 'Read the selection' : 'Read the whole page'} last busy>
             <p className="note" role="status">
               {state.skillName}
               {ownRunning?.progress ? ` · ${ownRunning.progress}` : ''}… This can take a few minutes; you can switch tabs
