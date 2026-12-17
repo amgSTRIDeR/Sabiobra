@@ -3,6 +3,7 @@ import { useSetupStatus } from '@/hooks/use-ready-models';
 import { useSavedLibrary } from '@/hooks/use-saved-library';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
+import { accessView } from '@/utils/access-view';
 import { PANEL_PORT } from '@/utils/action-icon';
 import { tabResults } from '@/utils/analysis-cache';
 import type { SettingsTab } from '@/utils/settings-tab';
@@ -19,7 +20,7 @@ export function App() {
   const setup = useSetupStatus();
   const ready = setup?.ready ? setup : null;
   const access = usePageAccess();
-  const noAccess = useNoAccess(access);
+  const accessShown = useAccessView(access);
   const userContext = useUserContext();
   const skills = useSavedSkills();
   const library = useSavedLibrary();
@@ -71,9 +72,13 @@ export function App() {
       <main className="panel-body" hidden={view !== 'run'}>
         <SetupLine setup={setup} onOpen={() => openSettings('model')} />
         {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
-        <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
+        <AccessStatus
+          key={access.status === 'granted' ? (access.site ?? 'none') : access.status}
+          access={access}
+          view={accessShown}
+        />
         {/* Without access there is nothing to run a skill on: only the way to give access shows. */}
-        {!noAccess && (
+        {accessShown === 'skills' && (
           <JobAnalysis
             // Each tab shows its own result; a skill still running for it is joined again.
             key={tabId ?? 'none'}
@@ -96,15 +101,11 @@ export function App() {
   );
 }
 
-/**
- * Whether the tab cannot be read. While access is checked again (a tab switch or a navigation) the
- * last answer stands, so the skills neither flash on a tab that cannot be read nor blink off on one
- * that can.
- */
-function useNoAccess(access: PageAccess): boolean {
-  const last = useRef(false);
-  if (access.status !== 'checking') last.current = access.status === 'denied';
-  return last.current;
+/** What the panel shows for the tab's access, remembering whether each tab seen could be read. */
+function useAccessView(access: PageAccess): ReturnType<typeof accessView> {
+  const known = useRef(new Map<number, boolean>());
+  if (access.status !== 'checking' && access.tabId !== null) known.current.set(access.tabId, access.status === 'granted');
+  return accessView(access, known.current);
 }
 
 /** What is still missing before a skill can run, with the way to settings; once ready, Settings sit in the header. */
@@ -126,14 +127,13 @@ function SetupLine(props: { setup: SetupStatus | undefined; onOpen: () => void }
  * access, with "Always allow" when it is read for this visit only; without access, the icon or its
  * shortcut once (activeTab), so later visits need no click (ADR 0005).
  */
-function AccessStatus(props: { access: PageAccess }) {
-  const { access } = props;
+function AccessStatus(props: { access: PageAccess; view: ReturnType<typeof accessView> }) {
+  const { access, view } = props;
   const shortcut = useActionShortcut();
   const [refused, setRefused] = useState(false);
 
-  // Checking takes a moment; a line that comes and goes would only flicker.
-  if (access.status === 'checking') return null;
-  if (access.status === 'denied') {
+  if (view === 'wait') return null;
+  if (view === 'ask') {
     return (
       <section className="access-ask" role="status" aria-label="Access to this tab">
         <img className="access-icon" src="/icon/48.png" alt="" width={36} height={36} />
@@ -158,6 +158,8 @@ function AccessStatus(props: { access: PageAccess }) {
       </section>
     );
   }
+  // A tab known to be readable while it is checked again: the line comes back with the answer.
+  if (access.status !== 'granted') return null;
   if (access.site === null) {
     return (
       <p className="site-line">

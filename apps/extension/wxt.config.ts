@@ -5,7 +5,9 @@ import { DEV_MANIFEST_KEY } from './manifest-key';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
-    name: 'Sabiobra',
+    // Chrome shows the name above the side panel, with no subtitle: the name says what it is for.
+    name: 'Sabiobra – Application Assistant',
+    short_name: 'Sabiobra',
     description: 'AI assistant for job applications: job fit, tailored CVs and application texts.',
     // A stable extension ID; whether a store build keeps it is decided before release (S6).
     key: DEV_MANIFEST_KEY,

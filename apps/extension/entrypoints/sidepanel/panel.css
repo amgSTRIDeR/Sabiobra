@@ -613,24 +613,17 @@
   font-size: 12.5px;
   cursor: pointer;
 }
-/* A button that reads as one: an outline in the cue colour and a plus. */
+/* Looks like a skill button, so it reads as one, but round. */
 .site-allow {
-  gap: 6px;
-  padding: 0 14px 0 11px;
-  border: 1.5px solid var(--cue);
-  background: none;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 0 var(--line);
+  background: var(--surface2);
   color: var(--text);
   font-weight: 600;
 }
-.site-allow::before {
-  content: "+";
-  color: var(--cue);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1;
-}
 .site-allow:hover {
-  background: color-mix(in srgb, var(--cue) 14%, transparent);
+  border-color: var(--cue);
 }
 .site-allow:focus-visible {
   outline: 2px solid var(--cue);
