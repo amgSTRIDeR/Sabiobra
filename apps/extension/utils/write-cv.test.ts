@@ -100,6 +100,8 @@ describe('writeCv', () => {
     expect(outcome.tailored.document.header.lines[0]).toEqual([{ text: 'Frontend Engineer (React)' }]);
     expect(outcome.changes.headline).not.toBeNull();
     expect(outcome.changes.removed).toBe(0);
+    expect(outcome.violations).toEqual([]);
+    expect(outcome.style).toEqual(library.files.find((file) => file.id === ID.frontend)?.style);
     expect(sent(generate)).toContain('TypeScript, React, CSS');
     expect(sent(generate)).toContain('Keep it to one page.');
     expect(sent(generate)).toContain('Built React apps.');

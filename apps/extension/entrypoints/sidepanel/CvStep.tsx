@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
 import { plainText, type CvDocument, type TextRun } from '@sabiobra/contracts';
 import type { BlockChange, CvChanges } from '@sabiobra/cv-builder';
-import type { CvResult } from '@/utils/write-cv';
+import { useState, type ReactNode } from 'react';
+import { tailoredFileName } from '@/utils/cv-file-name';
+import type { CvOutcome, CvResult } from '@/utils/write-cv';
 import { TimelineStep } from './Timeline';
 
 /** Above this, the CV may no longer fit the pages of the base CV. */
@@ -15,11 +16,18 @@ const PICKED_BY = {
 } as const;
 
 /**
- * The CV step: the tailored CV on the lime card, read-only. The review with a diff against the base
- * CV and the PDF export come in the next steps (PROJECT.md §10.2).
+ * The CV step: the tailored CV on the lime card with its changes marked, and its PDF in the design of
+ * the base CV. Accepting or rejecting each change comes in a next step (PROJECT.md §10.2).
  */
-export function CvStep(props: { cv: CvResult; busy: boolean; onChoose: (fileId: string) => void; last: boolean }) {
-  const { cv, busy, onChoose, last } = props;
+export function CvStep(props: {
+  cv: CvResult;
+  /** The hiring company, for the file name; null when the job does not name it. */
+  company: string | null;
+  busy: boolean;
+  onChoose: (fileId: string) => void;
+  last: boolean;
+}) {
+  const { cv, company, busy, onChoose, last } = props;
   if (cv.status === 'skipped') {
     return (
       <TimelineStep mark="idle" title="CV" last={last}>
@@ -41,6 +49,7 @@ export function CvStep(props: { cv: CvResult; busy: boolean; onChoose: (fileId: 
         </div>
         <CvPreview document={document} changes={cv.changes} />
         <ChangesLegend changes={cv.changes} />
+        <DownloadPdf cv={cv} company={company} />
         <p className="cv-line">
           Based on <strong>{cv.fileName}</strong> ({PICKED_BY[cv.pickedBy]}). Length {percent >= 0 ? '+' : ''}
           {percent}% against it
@@ -58,9 +67,94 @@ export function CvStep(props: { cv: CvResult; busy: boolean; onChoose: (fileId: 
             </select>
           </label>
         )}
-        <p className="cv-line">PDF download and a review with the changes marked come in a next version.</p>
+        <p className="cv-line">Accepting or rejecting each change comes in a next version.</p>
       </section>
     </TimelineStep>
+  );
+}
+
+/**
+ * Renders the tailored CV in the base CV's design and saves it. Blocked when the fixed-fact check
+ * found a change (PROJECT.md §10.2); the renderer loads on the first click.
+ */
+function DownloadPdf(props: { cv: CvOutcome; company: string | null }) {
+  const { cv, company } = props;
+  const [state, setState] = useState<{ status: 'idle' | 'rendering' } | { status: 'failed'; message: string }>({
+    status: 'idle',
+  });
+  const blocked = cv.violations.length > 0;
+
+  const download = async () => {
+    setState({ status: 'rendering' });
+    try {
+      const [{ renderDocument }, { loadFonts }] = await Promise.all([
+        import('@sabiobra/documents'),
+        import('@sabiobra/documents/browser'),
+      ]);
+      const pdf = await renderDocument(cv.tailored.document, cv.style, await loadFonts());
+      const url = URL.createObjectURL(new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = tailoredFileName(cv.fileName, company);
+      link.click();
+      // The download has started by then; the URL is not needed after that.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setState({ status: 'idle' });
+    } catch (error) {
+      // DevTools of this panel only; the CV stays in the panel.
+      console.error(error);
+      setState({
+        status: 'failed',
+        message: 'The PDF could not be made. Try again; if it fails again, check the base CV in settings.',
+      });
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="cv-download"
+        disabled={blocked || state.status === 'rendering'}
+        onClick={() => void download()}
+      >
+        <DownloadIcon />
+        {state.status === 'rendering' ? 'Preparing the PDF…' : 'Download PDF'}
+      </button>
+      {blocked && (
+        <div className="cv-line" role="note">
+          Download is off: the tailored CV changed facts that must stay as in the base CV.
+          <ul>
+            {cv.violations.map((violation) => (
+              <li key={violation}>{violation}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {state.status === 'failed' && (
+        <p className="cv-line" role="alert">
+          {state.message}
+        </p>
+      )}
+    </>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </svg>
   );
 }
 

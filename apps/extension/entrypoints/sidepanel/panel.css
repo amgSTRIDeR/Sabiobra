@@ -389,6 +389,28 @@ small {
 .cv-line {
   font-size: 12.5px;
 }
+.cv-download {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--lime);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cv-download:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.cv-line ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
 .cv-preview {
   max-height: 280px;
   overflow: auto;
@@ -493,6 +515,7 @@ small {
 .icon-button:focus-visible,
 .skill:focus-visible,
 .link:focus-visible,
+.cv-download:focus-visible,
 .details > summary:focus-visible {
   outline: 2px solid var(--cue);
   outline-offset: 2px;

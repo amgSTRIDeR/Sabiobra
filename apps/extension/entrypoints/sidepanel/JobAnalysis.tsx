@@ -384,6 +384,9 @@ export function JobAnalysis(props: {
             {state.result.cv !== null && (
               <CvStep
                 cv={state.result.cv}
+                company={
+                  (state.result.kind === 'fit' ? state.result.report.extraction : state.result.extraction).company?.text ?? null
+                }
                 busy={cannotStart || state.skill === null}
                 onChoose={(fileId) => {
                   if (state.skill !== null) start(state.skill, fileId, { scope: state.scope, capture: state.capture });

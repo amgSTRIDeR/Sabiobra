@@ -2,6 +2,7 @@ import { modelChoiceKey, type DocumentLibrary, type LibraryFile, type ModelChoic
 import type { ResultCache } from '@sabiobra/core';
 import {
   cvChanges,
+  fixedFactViolations,
   pickBaseCv,
   TAILOR_PROMPT_VERSION,
   tailorCv,
@@ -32,6 +33,10 @@ export type CvOutcome = {
   tailored: TailoredCv;
   /** What the tailoring changed against the base CV, block by block. */
   changes: CvChanges;
+  /** Fixed facts the tailored CV changed against the base; any blocks the download. */
+  violations: string[];
+  /** The design of the base CV, to render the tailored one in. */
+  style: CvFile['style'];
 };
 
 /** The CV part of a skill run, as the side panel shows it. */
@@ -143,6 +148,8 @@ export async function writeCv(
       pickedBy,
       tailored,
       changes: cvChanges(chosen.document, tailored.operations),
+      violations: fixedFactViolations(chosen.document, tailored.document),
+      style: chosen.style,
     },
     usage: counter.usage({ reused }),
   };
