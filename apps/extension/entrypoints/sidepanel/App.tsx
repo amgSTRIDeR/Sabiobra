@@ -78,6 +78,7 @@ export function App() {
           view={accessShown}
         />
         {/* Without access there is nothing to run a skill on: only the way to give access shows. */}
+        {accessShown === 'wait' && <AccessWait />}
         {accessShown === 'skills' && (
           <JobAnalysis
             // Each tab shows its own result; a skill still running for it is joined again.
@@ -98,6 +99,24 @@ export function App() {
         </main>
       )}
     </>
+  );
+}
+
+/**
+ * While the access of a new tab or page is checked: the outline of the skills zone, shimmering, so
+ * the panel shows it is busy and nothing moves when the skills come. It shows only after a moment,
+ * so a quick check does not flash it.
+ */
+function AccessWait() {
+  return (
+    <section className="skills skills-wait" aria-busy="true" aria-label="Checking access to this tab">
+      <span className="wait-bar wait-label" />
+      <div className="wait-row">
+        <span className="wait-bar wait-skill" />
+        <span className="wait-bar wait-skill wait-skill-short" />
+      </div>
+      <span className="wait-bar wait-line" />
+    </section>
   );
 }
 

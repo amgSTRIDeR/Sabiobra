@@ -800,3 +800,53 @@
     animation: none;
   }
 }
+
+/* Access being checked: the outline of the skills zone with a soft shimmer, after a short delay. */
+.skills-wait {
+  animation: wait-in 0.2s ease-out 0.15s both;
+}
+.wait-row {
+  display: flex;
+  gap: 8px;
+}
+.wait-bar {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--surface2) 30%, var(--line) 50%, var(--surface2) 70%);
+  background-size: 300% 100%;
+  animation: wait-shimmer 1.4s ease-in-out infinite;
+}
+.wait-label {
+  width: 92px;
+  height: 11px;
+}
+.wait-skill {
+  width: 112px;
+  height: 40px;
+  border-radius: 12px;
+}
+.wait-skill-short {
+  width: 84px;
+}
+.wait-line {
+  width: 60%;
+  height: 12px;
+}
+@keyframes wait-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wait-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wait-bar {
+    animation: none;
+  }
+}
