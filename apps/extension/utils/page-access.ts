@@ -28,7 +28,7 @@ export function accessIndicator(hasAccess: boolean): { badgeText: string; title:
 export const SELECTION_MESSAGE = 'sabiobra.selection';
 
 /**
- * Like probeSelection, and the page then tells the panel at once when the selection changes, so
+ * Whether text is selected in the tab now; the page then tells the panel at once when the selection changes, so
  * "Runs on" follows it without waiting for the pointer to come back to the panel. The listener is
  * added once per page and sends only a yes or no, never the text.
  */
