@@ -26,7 +26,8 @@ export function OptionsApp() {
         <ThemeSwitch theme={theme} />
       </header>
       <ModelSettings />
-      <section aria-labelledby="profile-heading">
+      {/* A group, not a zone: its two parts are zones of their own, so the form card does not merge into the criteria. */}
+      <section className="group" aria-labelledby="profile-heading">
         <h2 id="profile-heading">Profile</h2>
         <AboutMeEditor state={userContext.state} onSave={userContext.save} />
         <FormCardEditor />

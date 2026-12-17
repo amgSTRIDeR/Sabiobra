@@ -80,25 +80,26 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         </p>
       )}
 
-      <label>
-        About me — one fact per line (skills, experience, where you live and can work, citizenship)
-        <br />
+      <label className="field">
+        <span>About me</span>
+        <small>One fact per line: skills, experience, where you live and can work, citizenship.</small>
         <textarea
           value={aboutMe}
           onChange={(event) => setAboutMe(event.target.value)}
           maxLength={MAX_ABOUT_ME}
-          rows={6}
+          rows={8}
           placeholder={'5 years of TypeScript and Node.js\nLive in Uruguay, Uruguayan citizen\nNo security clearance'}
         />
+        <small className="counter">
+          {aboutMe.length}/{MAX_ABOUT_ME}
+        </small>
       </label>
-      <small>
-        {aboutMe.length}/{MAX_ABOUT_ME}
-      </small>
 
       <fieldset>
         <legend>My criteria for a suitable job</legend>
+        {rows.length === 0 && <p>No criteria yet. Add your own, or one of the ready rules below.</p>}
         {rows.map((row) => (
-          <div key={row.key}>
+          <div key={row.key} className="row">
             <input
               type="text"
               value={row.text}
@@ -107,9 +108,9 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
               placeholder="Remote work from Uruguay is allowed"
               aria-label="Criterion"
               readOnly={row.rule !== undefined}
-              title={row.rule && 'Checked by a rule, without a model; its text cannot be changed.'}
-            />{' '}
-            {row.rule && <small>checked by rule </small>}
+              title={row.rule ? 'Checked by a rule, without a model; its text cannot be changed.' : row.text}
+            />
+            {row.rule && <small className="badge">checked by rule</small>}
             <select
               value={row.importance}
               onChange={(event) => updateRow(row.key, { importance: event.target.value as CriterionImportance })}
@@ -120,32 +121,34 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
                   {text}
                 </option>
               ))}
-            </select>{' '}
+            </select>
             <button type="button" onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}>
               Remove
             </button>
           </div>
         ))}
-        <button
-          type="button"
-          onClick={() => setRows((current) => [...current, { key: nextKey++, text: '', importance: 'important' }])}
-          disabled={rows.length >= MAX_CRITERIA}
-        >
-          Add criterion
-        </button>{' '}
-        {CRITERION_TEMPLATES.filter(({ criterion }) => !rows.some((row) => row.text.trim() === criterion.text)).map(
-          ({ button, criterion }) => (
-            <button
-              key={button}
-              type="button"
-              onClick={() => setRows((current) => [...current, { key: nextKey++, ...criterion }])}
-              disabled={rows.length >= MAX_CRITERIA}
-              title={`Adds "${criterion.text}" as a dealbreaker checked without a model`}
-            >
-              + {button}
-            </button>
-          ),
-        )}
+        <div className="actions">
+          <button
+            type="button"
+            onClick={() => setRows((current) => [...current, { key: nextKey++, text: '', importance: 'important' }])}
+            disabled={rows.length >= MAX_CRITERIA}
+          >
+            Add criterion
+          </button>
+          {CRITERION_TEMPLATES.filter(({ criterion }) => !rows.some((row) => row.text.trim() === criterion.text)).map(
+            ({ button, criterion }) => (
+              <button
+                key={button}
+                type="button"
+                onClick={() => setRows((current) => [...current, { key: nextKey++, ...criterion }])}
+                disabled={rows.length >= MAX_CRITERIA}
+                title={`Adds "${criterion.text}" as a dealbreaker checked without a model`}
+              >
+                + {button}
+              </button>
+            ),
+          )}
+        </div>
       </fieldset>
 
       <p>

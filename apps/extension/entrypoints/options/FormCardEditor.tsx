@@ -4,15 +4,30 @@ import { useFormCard } from './use-form-card';
 
 type TextKey = 'fullName' | 'email' | 'phone' | 'city' | 'country' | 'workAuthorization' | 'noticePeriod' | 'salaryExpectation';
 
-const TEXT_FIELDS: { key: TextKey; label: string; max: number; type?: string; autoComplete?: string; placeholder?: string }[] = [
+const TEXT_FIELDS: {
+  key: TextKey;
+  label: string;
+  max: number;
+  type?: string;
+  autoComplete?: string;
+  placeholder?: string;
+  /** Takes a whole row of the two-column grid, so the fields before it come in pairs: its value is a sentence. */
+  wide?: boolean;
+}[] = [
   { key: 'fullName', label: 'Full name', max: 100, autoComplete: 'name' },
   { key: 'email', label: 'Email', max: 254, type: 'email', autoComplete: 'email' },
   { key: 'phone', label: 'Phone', max: 40, type: 'tel', autoComplete: 'tel', placeholder: '+598 99 123 456' },
   { key: 'city', label: 'City', max: 100, autoComplete: 'address-level2' },
   { key: 'country', label: 'Country', max: 100, autoComplete: 'country-name' },
-  { key: 'workAuthorization', label: 'Work authorization', max: 300, placeholder: 'Uruguayan citizen; may work in Uruguay' },
-  { key: 'noticePeriod', label: 'Notice period', max: 100, placeholder: '1 month' },
   { key: 'salaryExpectation', label: 'Salary expectation', max: 100, placeholder: 'USD 5,000 per month' },
+  {
+    key: 'workAuthorization',
+    label: 'Work authorization',
+    max: 300,
+    placeholder: 'Uruguayan citizen; may work in Uruguay',
+    wide: true,
+  },
+  { key: 'noticePeriod', label: 'Notice period', max: 100, placeholder: '1 month' },
 ];
 
 const YES_NO: { key: 'needsSponsorship' | 'willingToRelocate'; label: string }[] = [
@@ -91,58 +106,66 @@ export function FormCardEditor() {
           void submit();
         }}
       >
-        {TEXT_FIELDS.map(({ key, label, max, type, autoComplete, placeholder }) => (
-          <div key={key}>
-            <label>
-              {label}{' '}
+        <div className="field-grid">
+          {TEXT_FIELDS.map(({ key, label, max, type, autoComplete, placeholder, wide }) => (
+            <div key={key} className={wide ? 'wide' : undefined}>
+              <label className="field">
+                <span>{label}</span>
+                <input
+                  type={type ?? 'text'}
+                  value={draft[key]}
+                  onChange={(event) => set({ [key]: event.target.value })}
+                  maxLength={max}
+                  autoComplete={autoComplete}
+                  placeholder={placeholder}
+                  aria-invalid={errors.has(key)}
+                  aria-describedby={errors.has(key) ? `card-error-${key}` : undefined}
+                />
+              </label>
+              {error(key)}
+            </div>
+          ))}
+
+          {YES_NO.map(({ key, label }) => (
+            <div key={key}>
+              <label className="field">
+                <span>{label}</span>
+                <select
+                  value={draft[key] ?? ''}
+                  onChange={(event) => set({ [key]: event.target.value === '' ? null : (event.target.value as 'yes' | 'no') })}
+                >
+                  <option value="">Not given</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
+              </label>
+            </div>
+          ))}
+
+          <div>
+            <label className="field">
+              <span>Available from</span>
               <input
-                type={type ?? 'text'}
-                value={draft[key]}
-                onChange={(event) => set({ [key]: event.target.value })}
-                maxLength={max}
-                autoComplete={autoComplete}
-                placeholder={placeholder}
-                aria-invalid={errors.has(key)}
-                aria-describedby={errors.has(key) ? `card-error-${key}` : undefined}
+                type="date"
+                value={draft.availableFrom ?? ''}
+                onChange={(event) => set({ availableFrom: event.target.value === '' ? null : event.target.value })}
               />
             </label>
-            {error(key)}
+            {error('availableFrom')}
           </div>
-        ))}
-
-        {YES_NO.map(({ key, label }) => (
-          <div key={key}>
-            <label>
-              {label}{' '}
-              <select
-                value={draft[key] ?? ''}
-                onChange={(event) => set({ [key]: event.target.value === '' ? null : (event.target.value as 'yes' | 'no') })}
-              >
-                <option value="">Not given</option>
-                <option value="yes">Yes</option>
-                <option value="no">No</option>
-              </select>
-            </label>
-          </div>
-        ))}
-
-        <div>
-          <label>
-            Available from{' '}
-            <input
-              type="date"
-              value={draft.availableFrom ?? ''}
-              onChange={(event) => set({ availableFrom: event.target.value === '' ? null : event.target.value })}
-            />
-          </label>
-          {error('availableFrom')}
         </div>
 
         <fieldset>
-          <legend>Links (https only)</legend>
+          <legend>Profile links</legend>
+          <p>
+            <small>
+              For forms that ask for a portfolio, GitHub or LinkedIn: a name the form may use and the page address, starting with
+              https://.
+            </small>
+          </p>
           {draft.links.map((link, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
-            <div key={index}>
+            <div key={index} className="row link-row">
               <input
                 type="text"
                 value={link.label}
@@ -151,8 +174,8 @@ export function FormCardEditor() {
                 }
                 maxLength={50}
                 placeholder="GitHub"
-                aria-label="Link label"
-              />{' '}
+                aria-label="Link name"
+              />
               <input
                 type="url"
                 value={link.url}
@@ -160,8 +183,8 @@ export function FormCardEditor() {
                   set({ links: draft.links.map((l, i) => (i === index ? { ...l, url: event.target.value } : l)) })
                 }
                 placeholder="https://github.com/you"
-                aria-label="Link URL"
-              />{' '}
+                aria-label="Link address"
+              />
               <button type="button" onClick={() => set({ links: draft.links.filter((_, i) => i !== index) })}>
                 Remove
               </button>
@@ -169,13 +192,15 @@ export function FormCardEditor() {
               {error(`links.${index}.url`)}
             </div>
           ))}
-          <button
-            type="button"
-            onClick={() => set({ links: [...draft.links, { label: '', url: '' }] })}
-            disabled={draft.links.length >= MAX_LINKS}
-          >
-            Add link
-          </button>
+          <div className="actions">
+            <button
+              type="button"
+              onClick={() => set({ links: [...draft.links, { label: '', url: '' }] })}
+              disabled={draft.links.length >= MAX_LINKS}
+            >
+              Add link
+            </button>
+          </div>
         </fieldset>
 
         <p>
