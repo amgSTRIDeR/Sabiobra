@@ -265,6 +265,13 @@
   background: var(--not-fit-mark);
   box-shadow: var(--glow-not-fit);
 }
+/* The time and cost of a run, in view while in development. */
+.run-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .details {
   width: 100%;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GenerateResult, ModelChoice } from '@sabiobra/contracts';
-import { estimateCostUsd, meter, usageTotals, type StageUsage } from './usage';
+import { estimateCostUsd, meter, runLine, usageTotals, type StageUsage } from './usage';
 
 const haiku: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5', effort: 'low' };
 
@@ -125,5 +125,25 @@ describe('usageTotals', () => {
     const totals = usageTotals([usage({ inputTokens: null }), usage({ model: { provider: 'openai-compatible', model: 'x' } })]);
 
     expect(totals).toMatchObject({ inputTokens: null, costUsd: null });
+  });
+});
+
+describe('runLine', () => {
+  it('says the time, the approximate cost and the requests of a run', () => {
+    const stages = [
+      usage({ inputTokens: 5000, outputTokens: 500, requests: 3 }),
+      usage({ inputTokens: 0, outputTokens: 0, requests: 0, reused: true }),
+    ];
+    expect(runLine(stages, 12_345)).toBe('12.3 s · ~$0.0008 · 3 requests');
+  });
+
+  it('marks a result from earlier in the session and a single request', () => {
+    expect(runLine([usage({ inputTokens: 5000, outputTokens: 500, requests: 1 })], null)).toBe(
+      'earlier run · ~$0.0008 · 1 request',
+    );
+  });
+
+  it('shows a cost it cannot know as unknown', () => {
+    expect(runLine([usage({ inputTokens: null, requests: 2 })], 900)).toBe('0.9 s · ~$? · 2 requests');
   });
 });

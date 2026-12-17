@@ -28,7 +28,7 @@ import { checkFit, fitKey, fitStepCount } from '@/utils/check-fit';
 import { runProgress, type RunPlan, type RunProgress } from '@/utils/run-progress';
 import { skillLine } from '@/utils/skill-line';
 import { skillProblems } from '@/utils/skills';
-import { meter } from '@/utils/usage';
+import { meter, runLine, type StageUsage } from '@/utils/usage';
 import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv';
 import { textRunKey, textSkipReason, writeJobText, type TextResult } from '@/utils/write-text';
 import { generateFor } from '@sabiobra/llm';
@@ -483,6 +483,8 @@ export function JobAnalysis(props: {
               />
             )}
             {state.skill !== null && <LaterParts skill={state.skill} />}
+            {/* While in development the time and cost of every run stay in view; the stages are in Details. */}
+            <p className="run-line">{runLine(runUsage(state.result), state.durationMs)}</p>
             <details className="details">
               <summary>Details</summary>
               <p>
@@ -493,14 +495,7 @@ export function JobAnalysis(props: {
                     : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
                 </small>
               </p>
-              <UsageView
-                usage={[
-                  ...(state.result.kind === 'fit' ? state.result.report.usage : state.result.usage),
-                  ...(state.result.cv?.status === 'written' ? [state.result.cv.usage] : []),
-                  ...(state.result.text?.status === 'written' ? [state.result.text.usage] : []),
-                ]}
-                earlierRun={state.durationMs === null}
-              />
+              <UsageView usage={runUsage(state.result)} earlierRun={state.durationMs === null} />
               <CapturedText scope={state.scope} capture={state.capture} />
             </details>
           </>
@@ -508,6 +503,15 @@ export function JobAnalysis(props: {
       </section>
     </>
   );
+}
+
+/** The tokens of every stage of a run: the analysis, then the CV and the text when written. */
+function runUsage(result: PanelResult): StageUsage[] {
+  return [
+    ...(result.kind === 'fit' ? result.report.usage : result.usage),
+    ...(result.cv?.status === 'written' ? [result.cv.usage] : []),
+    ...(result.text?.status === 'written' ? [result.text.usage] : []),
+  ];
 }
 
 /** What else the skill is set to do; this version runs its analysis, its CV and its text. */

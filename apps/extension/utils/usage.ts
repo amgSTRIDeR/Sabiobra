@@ -94,3 +94,21 @@ export function usageTotals(stages: StageUsage[]) {
     costUsd: stages.reduce<number | null>((total, stage) => add(total, estimateCostUsd(stage)), 0),
   };
 }
+
+/** An approximate cost in USD for the panel: four decimals below a cent. */
+export function formatUsd(value: number | null): string {
+  if (value === null) return '?';
+  if (value === 0) return '$0';
+  return `$${value.toFixed(value < 0.01 ? 4 : 2)}`;
+}
+
+/**
+ * One line on a finished run: how long it took, its approximate cost and its requests; a result
+ * reused from earlier in the session shows what its run cost then.
+ */
+export function runLine(stages: StageUsage[], durationMs: number | null): string {
+  const requests = stages.reduce((total, stage) => total + stage.requests, 0);
+  const time = durationMs === null ? 'earlier run' : `${(durationMs / 1000).toFixed(1)} s`;
+  const cost = usageTotals(stages).costUsd;
+  return `${time} · ~${cost === null ? '$?' : formatUsd(cost)} · ${requests} ${requests === 1 ? 'request' : 'requests'}`;
+}
