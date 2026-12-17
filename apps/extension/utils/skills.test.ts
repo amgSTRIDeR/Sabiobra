@@ -61,7 +61,12 @@ describe('skill edits', () => {
 
     expect(twice.skills.map((s) => s.name)).toEqual(['CV for this job', 'CV for this job (2)']);
     expect(twice.skills[0]?.id).not.toBe(twice.skills[1]?.id);
-    expect(twice.skills[1]).toMatchObject({ capabilities: ['analyze', 'cv'], fileIds: [], stopWhenNotFit: true });
+    expect(twice.skills[1]).toMatchObject({
+      capabilities: ['analyze', 'cv'],
+      fileIds: [],
+      stopWhenNotFit: true,
+      rules: { keepFacts: true, onlySupported: true, keepLength: true },
+    });
   });
 
   it('adds a blank skill', () => {
@@ -74,6 +79,7 @@ describe('skill edits', () => {
       instruction: '',
       stopWhenNotFit: true,
       templateId: null,
+      rules: { keepFacts: true, onlySupported: true, keepLength: true },
     });
   });
 

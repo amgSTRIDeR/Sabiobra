@@ -55,7 +55,9 @@ export {
   EMPTY_SKILLS,
   MAX_SKILL_INSTRUCTION_LENGTH,
   MAX_SKILLS,
+  RECOMMENDED_RULES,
+  recommendedRulesSchema,
   skillSchema,
   skillsSchema,
 } from './skill';
-export type { Capability, Skill, Skills } from './skill';
+export type { Capability, RecommendedRules, Skill, Skills } from './skill';

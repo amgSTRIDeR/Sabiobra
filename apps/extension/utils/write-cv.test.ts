@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RECOMMENDED_RULES } from '@sabiobra/contracts';
 import type {
   CvDocument,
   DocumentLibrary,
@@ -54,6 +55,7 @@ const skill: Skill = {
   instruction: 'Keep it to one page.',
   stopWhenNotFit: true,
   templateId: 'cv-for-job',
+  rules: RECOMMENDED_RULES,
 };
 
 const extraction: JobExtraction = {

@@ -2,6 +2,7 @@ import {
   CAPABILITIES,
   MAX_SKILL_INSTRUCTION_LENGTH,
   MAX_SKILLS,
+  RECOMMENDED_RULES,
   skillsSchema,
   EMPTY_SKILLS,
   type Capability,
@@ -45,6 +46,7 @@ export function addSkill(skills: Skills, template: SkillTemplate | null): Skills
     instruction: base.instruction,
     stopWhenNotFit: base.stopWhenNotFit,
     templateId: base.id,
+    rules: { ...RECOMMENDED_RULES },
   };
   return { ...skills, skills: [...skills.skills, skill] };
 }

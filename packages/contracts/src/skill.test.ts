@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_SKILLS, MAX_SKILL_INSTRUCTION_LENGTH, MAX_SKILLS, skillSchema, skillsSchema } from './skill';
+import { EMPTY_SKILLS, MAX_SKILL_INSTRUCTION_LENGTH, MAX_SKILLS, RECOMMENDED_RULES, skillSchema, skillsSchema } from './skill';
 
 const skill = {
   id: '0b3f6a52-8d1e-4c7a-9f2e-3a6d5c4b2e10',
@@ -9,6 +9,7 @@ const skill = {
   instruction: 'Lead with API work. Name the file Jordan_Rivera_CV_{role}.pdf.',
   stopWhenNotFit: true,
   templateId: 'cv-and-letter',
+  rules: { keepFacts: true, onlySupported: true, keepLength: false },
 };
 
 const second = {
@@ -27,6 +28,17 @@ describe('skillSchema', () => {
     expect(skillSchema.parse(bare).name).toBe('Check fit');
   });
 
+  // ADR 0007: skills saved before the recommended rules existed keep them all on.
+  it('reads a skill without rules as one with every recommended rule on', () => {
+    const { rules: _rules, ...saved } = skill;
+    expect(skillSchema.parse(saved).rules).toEqual({ keepFacts: true, onlySupported: true, keepLength: true });
+    expect(RECOMMENDED_RULES).toEqual({ keepFacts: true, onlySupported: true, keepLength: true });
+  });
+
+  it('keeps a recommended rule the user switched off', () => {
+    expect(skillSchema.parse(skill).rules.keepLength).toBe(false);
+  });
+
   it.each([
     ['no capabilities', { ...skill, capabilities: [] }],
     ['an unknown capability', { ...skill, capabilities: ['analyze', 'apply'] }],
@@ -38,6 +50,8 @@ describe('skillSchema', () => {
     ['a name over 60 characters', { ...skill, name: 'x'.repeat(61) }],
     ['an instruction over the limit', { ...skill, instruction: 'x'.repeat(MAX_SKILL_INSTRUCTION_LENGTH + 1) }],
     ['a file ID that is not a UUID', { ...skill, fileIds: ['../cv.pdf'] }],
+    ['an unknown rule', { ...skill, rules: { ...skill.rules, keepTone: true } }],
+    ['a rule that is not on or off', { ...skill, rules: { ...skill.rules, keepFacts: 'yes' } }],
     ['a repeated file ID', { ...skill, fileIds: [skill.fileIds[0], skill.fileIds[0]] }],
     ['more than 10 files', { ...skill, fileIds: Array.from({ length: 11 }, () => crypto.randomUUID()) }],
     ['a template ID that is not a slug', { ...skill, templateId: 'CV and letter' }],
