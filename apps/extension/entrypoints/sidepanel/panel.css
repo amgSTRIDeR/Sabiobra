@@ -367,6 +367,8 @@
 }
 /* A line of the preview opens its editor; it reads as text until the pointer is on it. */
 .cv-line-button {
+  /* The anchor of its "Was" tooltip. */
+  position: relative;
   display: block;
   width: calc(100% + 6px);
   margin: 2px -3px;
@@ -613,4 +615,52 @@
 .site-allow:focus-visible {
   outline: 2px solid var(--cue);
   outline-offset: 2px;
+}
+
+/*
+ * The base version of a changed line, shown on hover or keyboard focus under the line, in the
+ * weight it had; a short delay keeps it from flashing while the pointer crosses the CV.
+ */
+.cv-was {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #1e2024;
+  color: #edede8;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    visibility 0s linear 0.12s;
+}
+.cv-line-button:hover .cv-was,
+.cv-line-button:focus-visible .cv-was {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.12s ease 0.3s,
+    visibility 0s linear 0.3s;
+}
+.cv-was strong {
+  color: #ffffff;
+}
+.cv-was-label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a3a8ae;
 }

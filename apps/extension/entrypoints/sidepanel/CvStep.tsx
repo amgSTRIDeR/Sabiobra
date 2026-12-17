@@ -15,7 +15,7 @@ import {
   restoreOriginal,
   startDraft,
 } from '@sabiobra/cv-builder';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { tailoredFileName } from '@/utils/cv-file-name';
 import type { CvOutcome, CvResult } from '@/utils/write-cv';
 import { TimelineStep } from './Timeline';
@@ -249,10 +249,23 @@ function Runs(props: { runs: readonly TextRun[] }) {
 
 const CHANGE_TEXT: Record<BlockChange['kind'], string> = { added: 'Added', changed: 'Changed', moved: 'Moved', edited: 'Edited' };
 
-/** A base line as plain text: an entry as its title and dates. */
-function blockText(block: CvBlock): string {
-  if (block.kind !== 'entry') return plainText(block.runs);
-  return block.dates.length > 0 ? `${plainText(block.title)} | ${plainText(block.dates)}` : plainText(block.title);
+/** A block as the preview shows it, in its weight: an entry as its title and dates, a bullet with its marker. */
+function BlockContent(props: { block: CvBlock }) {
+  const { block } = props;
+  if (block.kind === 'entry') {
+    return (
+      <>
+        <strong>{plainText(block.title)}</strong>
+        {block.dates.length > 0 && ` · ${plainText(block.dates)}`}
+      </>
+    );
+  }
+  return (
+    <>
+      {block.kind === 'bullet' && '• '}
+      <Runs runs={block.runs} />
+    </>
+  );
 }
 
 /** The base version of a marked line, for "Was:" and "Use original"; null when the line is not in the base. */
@@ -311,8 +324,8 @@ interface LineEditing {
 interface RowSpec {
   text: LineText;
   change: { kind: BlockChange['kind'] } | null;
-  /** The base text, for "Was:"; null when the line is not in the base or not changed. */
-  was: string | null;
+  /** The base version, shown on hover as it looked; null when the line is not in the base. */
+  was: ReactNode | null;
   canRestore: boolean;
   content: ReactNode;
   /** Wraps the line when it is not being edited, such as in a heading. */
@@ -387,7 +400,7 @@ function CvPreview(props: { editor: LineEditing }) {
               {
                 text: runsToMarkup(runs),
                 change,
-                was: change?.original ? plainText(change.original) : null,
+                was: change?.original ? <Runs runs={change.original} /> : null,
                 canRestore: change !== null && change.original !== null,
                 content: <Runs runs={runs} />,
               },
@@ -426,20 +439,9 @@ function CvPreview(props: { editor: LineEditing }) {
                           ? { title: runsToMarkup(block.title), dates: runsToMarkup(block.dates) }
                           : runsToMarkup(block.runs),
                       change,
-                      was: original === null ? null : blockText(original),
+                      was: original === null ? null : <BlockContent block={original} />,
                       canRestore: original !== null && change !== null && change.kind !== 'moved',
-                      content:
-                        block.kind === 'entry' ? (
-                          <>
-                            <strong>{plainText(block.title)}</strong>
-                            {block.dates.length > 0 && ` · ${plainText(block.dates)}`}
-                          </>
-                        ) : (
-                          <>
-                            {block.kind === 'bullet' && '• '}
-                            <Runs runs={block.runs} />
-                          </>
-                        ),
+                      content: <BlockContent block={block} />,
                     },
                   )}
                 </div>
@@ -455,21 +457,30 @@ function CvPreview(props: { editor: LineEditing }) {
 /** A line of the preview: a button that opens its editor, highlighted when it differs from the base CV. */
 function Line(props: {
   change: { kind: BlockChange['kind'] } | null;
-  was: string | null;
+  was: ReactNode | null;
   onOpen: () => void;
   children: ReactNode;
 }) {
   const { change, was, onOpen, children } = props;
-  const title = was === null || change?.kind === 'moved' ? 'Click to edit' : `Was: ${was}. Click to edit`;
+  const id = useId();
+  // A moved line has the same text as in the base: nothing to show.
+  const showWas = was !== null && change !== null && change.kind !== 'moved';
   return (
     <button
       type="button"
       className={`cv-line-button${change ? ` cv-mark cv-${change.kind}` : ''}`}
-      title={title}
+      aria-describedby={showWas ? id : undefined}
       onClick={onOpen}
     >
       {change && <span className="visually-hidden">{CHANGE_TEXT[change.kind]}: </span>}
       {children}
+      {showWas && (
+        // Out of the button's name; screen readers get it as its description.
+        <span id={id} className="cv-was" aria-hidden="true">
+          <span className="cv-was-label">Was</span>
+          {was}
+        </span>
+      )}
     </button>
   );
 }
