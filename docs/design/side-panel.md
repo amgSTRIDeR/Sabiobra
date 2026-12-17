@@ -61,6 +61,7 @@ Statuses:
 - Seeing a live selection before a run needs access to the tab. Without an always-allowed site, the hint shows the default text, and after navigating the user clicks the icon again (ADR 0005).
 - UI texts stay in English (§2.2). Labels such as "Check before applying" come from the pack.
 - The panel asks the tab whether text is selected when the pointer enters the panel or the panel is shown; only a yes or no leaves the page.
+- The CV step has no card of its own (2026-12-17): one muted line above the document (file · changes · edits · length; why this CV was picked on hover of the file name), the white document, a legend of small colour squares with one faint hint line ("Click a line to edit it"), then "Download PDF", the one lime element. Notes come after it, only when there is something to say: a close pick of the CV, a CV much longer than its base, changed facts (ochre text when they block the download), then "Tailor another CV" as one row with its list.
 - Lines the user edited are marked "Edited" in blue-grey (#DDE6F1) on the white preview, next to the changes of the tailoring. The labels come from the pack with stage P.
 - The fonts of the mockup (Space Grotesk, Inter) are not bundled: the panel uses them only when installed and falls back to the system font, since an extension page loads no web fonts from the network.
 - The user checks the panel by hand in Chrome in both themes.

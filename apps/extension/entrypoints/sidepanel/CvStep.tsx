@@ -90,26 +90,26 @@ export function CvStep(props: {
 
   return (
     <TimelineStep mark="cue" title="CV" last={last}>
-      <section className="cv-card" aria-label="Tailored CV">
-        <div className="cv-head">
-          <span className="cv-title">Tailored CV</span>
-          <span>
-            {operations.length === 0 ? 'No changes' : `${operations.length} ${operations.length === 1 ? 'change' : 'changes'}`}
-            {edits > 0 && ` · ${edits} ${edits === 1 ? 'edit' : 'edits'}`}
-          </span>
-        </div>
+      <section className="cv-result" aria-label="Tailored CV">
+        <p className="cv-meta">
+          <span title={`Picked: ${PICKED_BY[cv.pickedBy]}`}>{cv.fileName}</span>
+          {' · '}
+          {operations.length === 0 ? 'no changes' : `${operations.length} ${operations.length === 1 ? 'change' : 'changes'}`}
+          {edits > 0 && ` · ${edits} ${edits === 1 ? 'edit' : 'edits'}`}
+          {` · length ${percent >= 0 ? '+' : ''}${percent}%`}
+        </p>
         <CvPreview editor={editor} />
         <ChangesLegend draft={current} />
-        <p className="cv-line">Click a line to edit it before the download.</p>
         <DownloadPdf cv={cv} document={current.document} company={company} />
-        <p className="cv-line">
-          Based on <strong>{cv.fileName}</strong> ({PICKED_BY[cv.pickedBy]}). Length {percent >= 0 ? '+' : ''}
-          {percent}% against it
-          {percent / 100 > LENGTH_WARNING && ': it may no longer fit on the same pages.'}
-        </p>
+        {cv.pickedBy === 'close' && (
+          <p className="cv-note">Several CVs fit this job about as well: check that {cv.fileName} is the right one.</p>
+        )}
+        {percent / 100 > LENGTH_WARNING && (
+          <p className="cv-note cv-note-check">{percent}% longer than the base CV: it may no longer fit on the same pages.</p>
+        )}
         {cv.choices.length > 1 && (
-          <label className="cv-line cv-choose">
-            {edits > 0 ? 'Tailor another CV (your edits here are dropped)' : 'Tailor another CV'}
+          <label className="cv-choose">
+            <span>{edits > 0 ? 'Tailor another CV (drops your edits)' : 'Tailor another CV'}</span>
             <select value={cv.fileId} disabled={busy} onChange={(event) => onChoose(event.target.value)}>
               {cv.choices.map((choice) => (
                 <option key={choice.id} value={choice.id}>
@@ -186,10 +186,11 @@ function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; company: stri
       {cv.factsLocked ? (
         <>
           <FactNote
+            check
             text="Download is off: the tailoring changed facts that must stay as in the base CV. Put them back to turn it on."
             facts={notes.blocking}
           />
-          <FactNote text="You changed facts of the base CV. Your own edits never block the download." facts={notes.yours} />
+          <FactNote text="You changed facts of the base CV; your own edits never block the download." facts={notes.yours} />
         </>
       ) : (
         <FactNote
@@ -198,7 +199,7 @@ function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; company: stri
         />
       )}
       {state.status === 'failed' && (
-        <p className="cv-line" role="alert">
+        <p className="cv-note cv-note-check" role="alert">
           {state.message}
         </p>
       )}
@@ -206,10 +207,10 @@ function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; company: stri
   );
 }
 
-function FactNote(props: { text: string; facts: string[] }) {
+function FactNote(props: { text: string; facts: string[]; check?: boolean }) {
   if (props.facts.length === 0) return null;
   return (
-    <div className="cv-line" role="note">
+    <div className={props.check ? 'cv-note cv-note-check' : 'cv-note'} role="note">
       {props.text}
       <ul>
         {props.facts.map((fact) => (
@@ -259,7 +260,7 @@ function originalOf(change: BlockChange | null): CvBlock | null {
   return change?.kind === 'changed' || change?.kind === 'edited' ? change.original : null;
 }
 
-/** What the highlights mean, and what the preview cannot show: the lines taken out. */
+/** What the highlights mean, what the preview cannot show (the lines taken out), and how to edit. */
 function ChangesLegend(props: { draft: CvDraft }) {
   const { draft } = props;
   const kinds = new Set<BlockChange['kind']>(
@@ -267,23 +268,30 @@ function ChangesLegend(props: { draft: CvDraft }) {
   );
   if (draft.name !== null || draft.headings.some((heading) => heading !== null)) kinds.add('edited');
   const { removed } = draft.changes;
-  if (kinds.size === 0 && removed === 0) return null;
+  const marked = kinds.has('changed') || kinds.has('edited');
   return (
-    <p className="cv-line cv-legend">
-      {(['changed', 'added', 'moved', 'edited'] as const)
-        .filter((kind) => kinds.has(kind))
-        .map((kind) => (
-          <span key={kind} className={`cv-mark cv-${kind}`}>
-            {CHANGE_TEXT[kind]}
-          </span>
-        ))}
-      {removed > 0 && (
-        <span>
-          {removed} {removed === 1 ? 'line' : 'lines'} removed
-        </span>
+    <div className="cv-legend">
+      {(kinds.size > 0 || removed > 0) && (
+        <p className="cv-keys">
+          {(['changed', 'added', 'moved', 'edited'] as const)
+            .filter((kind) => kinds.has(kind))
+            .map((kind) => (
+              <span key={kind} className="cv-key">
+                <span className={`cv-swatch cv-${kind}`} aria-hidden="true" />
+                {CHANGE_TEXT[kind]}
+              </span>
+            ))}
+          {removed > 0 && (
+            <span className="cv-key">
+              {removed} {removed === 1 ? 'line' : 'lines'} removed
+            </span>
+          )}
+        </p>
       )}
-      {(kinds.has('changed') || kinds.has('edited')) && <span>Hover a marked line to see the original.</span>}
-    </p>
+      <p className="cv-hint">
+        {marked ? 'Click a line to edit it; hover a marked one to see the original.' : 'Click a line to edit it.'}
+      </p>
+    </div>
   );
 }
 

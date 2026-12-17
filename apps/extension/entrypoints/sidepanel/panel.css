@@ -266,81 +266,83 @@
   color: var(--muted);
 }
 
-/* CV: the lime card, the same in both themes. */
-.cv-card {
+/*
+ * CV: the document on the panel, with quiet lines around it; the download is the one lime element,
+ * the action of the step (docs/design/side-panel.md).
+ */
+.cv-result {
   width: 100%;
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 18px;
-  background: var(--lime);
-  color: var(--ink);
+  gap: 10px;
 }
-.cv-card > * {
+.cv-result > * {
   margin: 0;
 }
-.cv-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+.cv-meta {
   font-size: 13px;
-}
-.cv-title {
-  font:
-    700 20px "Space Grotesk",
-    Inter,
-    system-ui,
-    sans-serif;
-}
-.cv-line {
-  font-size: 12.5px;
+  color: var(--muted);
   /* File names can be one long word. */
   overflow-wrap: anywhere;
 }
-/* The list takes the card's width, so a long file name is cut inside it instead of widening the card. */
+.cv-meta span[title] {
+  color: var(--text);
+}
+.cv-note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.cv-note-check {
+  color: var(--check-text);
+}
+.cv-note ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
 .cv-choose {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-}
-.cv-choose select {
-  width: 100%;
-  min-width: 0;
-  min-height: 38px;
-  padding: 6px 10px;
-  border: none;
-  border-radius: 12px;
-  background: #ffffff;
-  color: var(--ink);
-  font: inherit;
   font-size: 13px;
+  color: var(--muted);
+}
+.cv-choose > span {
+  flex: none;
+}
+/* The list takes the rest of the row, so a long file name is cut inside it instead of widening the step. */
+.cv-choose select {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
   text-overflow: ellipsis;
   cursor: pointer;
 }
 .cv-download {
-  min-height: 46px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: none;
   border-radius: 14px;
-  background: var(--ink);
-  color: var(--lime);
+  background: var(--lime);
+  color: var(--ink);
   font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }
 .cv-download:disabled {
   cursor: default;
-  opacity: 0.5;
-}
-.cv-line ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
+  opacity: 0.45;
 }
 .cv-preview {
   padding: 12px 14px;
@@ -456,12 +458,36 @@
 }
 .cv-legend {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
 }
-.cv-legend .cv-mark {
-  margin-left: 0;
+.cv-legend p {
+  margin: 0;
+}
+.cv-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.cv-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The colour of a mark in the document; a moved line has none, so its key is a dotted square. */
+.cv-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.cv-swatch.cv-moved {
+  box-sizing: border-box;
+  border: 1.5px dotted var(--muted);
+}
+.cv-hint {
+  color: var(--faint);
 }
 .visually-hidden {
   position: absolute;
@@ -538,7 +564,7 @@
   outline: 2px solid var(--cue);
   outline-offset: 2px;
 }
-/* On the lime card a lime outline would not show. */
-.cv-card :focus-visible {
-  outline-color: var(--ink);
+/* On the lime button a lime outline would not show. */
+.cv-download:focus-visible {
+  outline-color: var(--text);
 }
