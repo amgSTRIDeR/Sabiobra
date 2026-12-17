@@ -496,54 +496,52 @@ html:root[data-view="settings"][data-theme="day"] {
   resize: none;
 }
 
-/*
- * About me: one fact per line. A copy of the text behind the transparent field draws a zone per
- * fact: a mark in the margin and a hairline above, neither taking space, so the copy wraps exactly
- * like the field.
- */
-.settings .facts {
-  position: relative;
-}
-.settings .facts-zones {
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: 7px 10px 7px 26px;
-  border: 1px solid transparent;
+/* About me: a list of facts, one row each, in one field; a row grows as its fact wraps. */
+.settings .fact-list {
+  border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--field);
-  color: transparent;
-  font: inherit;
+}
+.settings .fact-list:focus-within {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+}
+.settings .fact-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 10px 0 12px;
+  /* The same line height as the field, so the dot sits on its first line. */
   line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  pointer-events: none;
 }
-.settings .fact-zone {
-  position: relative;
+.settings .fact-row + .fact-row {
+  border-top: 1px solid var(--line);
 }
-.settings .fact-zone + .fact-zone {
-  box-shadow: inset 0 1px 0 var(--line);
-}
-.settings .fact-zone::before {
-  content: "";
-  position: absolute;
-  left: -15px;
-  top: calc(0.75lh - 3px);
+.settings .fact-dot {
+  flex: none;
   width: 6px;
   height: 6px;
+  /* On the middle of the first line: 7px of padding plus half of a 1.5 line, less half the dot. */
+  margin-top: calc(7px + 0.75lh - 3px);
   border-radius: 50%;
   background: var(--cue);
 }
-.settings .fact-zone[data-blank]::before {
-  content: none;
+.settings .fact-dot-empty {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--faint);
 }
-.settings .facts-placeholder .fact-zone {
-  opacity: 0.45;
-}
-.settings textarea.facts-input {
-  position: relative;
-  padding-left: 26px;
+.settings textarea.fact-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 7px 0;
+  border: none;
+  border-radius: 0;
   background: transparent;
+  field-sizing: content;
+  resize: none;
+  line-height: 1.5;
+}
+.settings textarea.fact-input:focus-visible {
+  outline: none;
 }

@@ -9,7 +9,7 @@ import {
 import { IMPORTANCE_MARK, nextImportance } from '@/utils/criterion-importance';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
 import type { UserContextState } from '@/hooks/use-user-context';
-import { FactsField } from './FactsField';
+import { FactList } from './FactList';
 
 const MAX_ABOUT_ME = 4_000;
 const MAX_CRITERIA = 20;
@@ -77,20 +77,19 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         </p>
       )}
 
-      <label className="field" htmlFor="about-me">
+      <div className="field">
         <span>About me</span>
-        <small>One fact per line: skills, experience, where you live and can work, citizenship.</small>
-        <FactsField
-          id="about-me"
+        <small>Skills, experience, where you live and can work, citizenship. Enter starts the next fact.</small>
+        <FactList
           value={aboutMe}
-          onChange={(event) => setAboutMe(event.target.value)}
+          onChange={setAboutMe}
           maxLength={MAX_ABOUT_ME}
-          placeholder={'5 years of TypeScript and Node.js\nLive in Uruguay, Uruguayan citizen\nNo security clearance'}
+          placeholder="5 years of TypeScript and Node.js"
         />
         <small className="counter">
           {aboutMe.length}/{MAX_ABOUT_ME}
         </small>
-      </label>
+      </div>
 
       <fieldset>
         <legend>My criteria for a suitable job</legend>
