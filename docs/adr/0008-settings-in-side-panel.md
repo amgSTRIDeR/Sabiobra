@@ -11,7 +11,7 @@ Settings were a separate Options tab. To change the model, a criterion or a skil
 ## Decision
 
 1. **One place.** The gear in the panel header shows the settings in the panel; an arrow in its place returns to the run. Options no longer exists.
-2. **Same tabs.** Model, Profile, Skills, Library and Sites, as in variant B of the canvas page "Settings", in one column; two columns of fields only when the panel is dragged wide.
+2. **Same tabs.** Model, Profile, Skills, Library and Allowed sites, as in variant B of the canvas page "Settings", in one column; two columns of fields only when the panel is dragged wide.
 3. **Nothing is lost on a switch.** The run and the settings both stay mounted while hidden: a result in progress, its view and unsaved edits in any tab survive switching between them.
 4. **Quiet themes while settings are shown.** The panel sets `data-view="settings"` on `<html>`; settings use the quieter tokens of variant B, the run keeps the Night look.
 5. **No browser dialogs.** Deletion asks again in place instead of `window.confirm`, which a side panel cannot rely on.

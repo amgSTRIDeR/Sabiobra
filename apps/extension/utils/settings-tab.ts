@@ -4,7 +4,7 @@ export const SETTINGS_TABS = [
   { id: 'profile', label: 'Profile' },
   { id: 'skills', label: 'Skills' },
   { id: 'library', label: 'Library' },
-  { id: 'sites', label: 'Sites' },
+  { id: 'sites', label: 'Allowed sites' },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]['id'];

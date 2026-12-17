@@ -73,11 +73,13 @@ html:root[data-view="settings"][data-theme="day"] {
   font-weight: 600;
 }
 
-/* Each setting is a zone on a raised surface; its groups are set apart by a line, not by another surface. */
-.settings section {
-  margin: 0 0 16px;
-  padding: 16px;
-  border-radius: 16px;
+/*
+ * Each setting is a zone on a raised surface as wide as the panel, like the skills zone of the run,
+ * so the panel edge and the zone do not both take a padding; groups are set apart by a line.
+ */
+.settings [role="tabpanel"] > section {
+  margin: 0 -20px 12px;
+  padding: 16px 20px 20px;
   background: var(--surface);
 }
 .settings h2,
@@ -117,6 +119,10 @@ html:root[data-view="settings"][data-theme="day"] {
   padding: 0;
   font-weight: 600;
 }
+/* The legend floats to sit inside the fieldset; what follows starts below it, not beside it. */
+.settings legend + * {
+  clear: both;
+}
 .settings .group-title {
   margin: 18px 0 10px;
   padding-top: 14px;
@@ -149,6 +155,8 @@ html:root[data-view="settings"][data-theme="day"] {
 }
 .settings textarea {
   width: 100%;
+  /* Taller only: a wider field would run out of the panel. */
+  resize: vertical;
   line-height: 1.5;
 }
 .settings input[type="checkbox"],
@@ -207,6 +215,12 @@ html:root[data-view="settings"][data-theme="day"] {
 }
 .settings [role="alert"] {
   color: var(--check-text);
+}
+
+/* A control alone on its line, such as the API key, takes the zone width so its placeholder shows. */
+.settings .wide-input {
+  width: 100%;
+  margin-bottom: 8px;
 }
 
 /* A field: its name above it, an optional hint between them, the control as wide as the zone. */

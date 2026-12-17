@@ -87,6 +87,7 @@ export function ModelSettings() {
       <fieldset>
         <legend>Claude model</legend>
         <select
+          className="wide-input"
           value={suggested ? draft : OTHER}
           onChange={(event) => setDraft(event.target.value === OTHER ? '' : event.target.value)}
           aria-label="Claude model"
@@ -101,6 +102,7 @@ export function ModelSettings() {
         {/* Any model name the API accepts can be typed, for example a newer one. */}
         {!suggested && (
           <input
+            className="wide-input"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Model name, for example claude-sonnet-5-5"
@@ -141,6 +143,7 @@ function KeyForm(props: { configured: boolean; onSave: (apiKey: string) => void;
     <fieldset>
       <legend>Claude API key ({ANTHROPIC_HOST})</legend>
       <input
+        className="wide-input"
         type="password"
         value={apiKey}
         onChange={(event) => setApiKey(event.target.value)}

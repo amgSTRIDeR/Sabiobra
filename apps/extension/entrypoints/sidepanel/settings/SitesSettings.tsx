@@ -5,7 +5,7 @@ import { grantedSites } from '@/utils/site-access';
 
 type Site = ReturnType<typeof grantedSites>[number];
 
-/** Settings → Sites: job sites the side panel reads without a click on the icon (ADR 0005). */
+/** Settings → Allowed sites: job sites the side panel reads without a click on the icon (ADR 0005). */
 export function SitesSettings() {
   const [sites, setSites] = useState<Site[] | null>(null);
 
@@ -28,7 +28,7 @@ export function SitesSettings() {
 
   return (
     <section aria-labelledby="sites-heading">
-      <h2 id="sites-heading">Sites</h2>
+      <h2 id="sites-heading">Allowed sites</h2>
       <p>
         Sites you allowed from the side panel. Sabiobra reads them when the side panel is open on them, without a click on the
         icon; the text stays in this browser until you run a skill. On other sites, click the icon each time.
