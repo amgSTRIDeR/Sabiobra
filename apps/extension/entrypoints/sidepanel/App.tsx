@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSetupStatus } from '@/hooks/use-ready-models';
 import { useSavedLibrary } from '@/hooks/use-saved-library';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
@@ -19,6 +19,7 @@ export function App() {
   const setup = useSetupStatus();
   const ready = setup?.ready ? setup : null;
   const access = usePageAccess();
+  const noAccess = useNoAccess(access);
   const userContext = useUserContext();
   const skills = useSavedSkills();
   const library = useSavedLibrary();
@@ -71,18 +72,20 @@ export function App() {
         <SetupLine setup={setup} onOpen={() => openSettings('model')} />
         {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
         <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
-        <JobAnalysis
-          // Each tab shows its own result; a skill still running for it is joined again.
-          key={tabId ?? 'none'}
-          tabId={tabId}
-          selected={selected}
-          noAccess={access.status === 'denied'}
-          ready={ready}
-          userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
-          skills={skills === 'unreadable' ? null : skills}
-          library={library === 'unreadable' ? null : library}
-          onOpenSettings={openSettings}
-        />
+        {/* Without access there is nothing to run a skill on: only the way to give access shows. */}
+        {!noAccess && (
+          <JobAnalysis
+            // Each tab shows its own result; a skill still running for it is joined again.
+            key={tabId ?? 'none'}
+            tabId={tabId}
+            selected={selected}
+            ready={ready}
+            userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
+            skills={skills === 'unreadable' ? null : skills}
+            library={library === 'unreadable' ? null : library}
+            onOpenSettings={openSettings}
+          />
+        )}
       </main>
       {settingsVisited && (
         <main className="panel-body" hidden={view !== 'settings'}>
@@ -91,6 +94,17 @@ export function App() {
       )}
     </>
   );
+}
+
+/**
+ * Whether the tab cannot be read. While access is checked again (a tab switch or a navigation) the
+ * last answer stands, so the skills neither flash on a tab that cannot be read nor blink off on one
+ * that can.
+ */
+function useNoAccess(access: PageAccess): boolean {
+  const last = useRef(false);
+  if (access.status !== 'checking') last.current = access.status === 'denied';
+  return last.current;
 }
 
 /** What is still missing before a skill can run, with the way to settings; once ready, Settings sit in the header. */

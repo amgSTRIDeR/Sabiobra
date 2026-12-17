@@ -738,20 +738,6 @@
   font-size: 12px;
 }
 
-/* Without access to the tab the skills wait: dimmed as a whole, the block above says what to do. */
-.skills > * {
-  transition: opacity 0.2s ease;
-}
-.skills-locked > * {
-  opacity: 0.4;
-}
-.skills-locked .skill:disabled {
-  opacity: 1;
-}
-/* Dimmed skills wait for access: no hover, no tooltips. */
-.skills-locked {
-  pointer-events: none;
-}
 /* Taking the grant back is a quiet text button: no cross (docs/design/side-panel.md). */
 .site-remove {
   padding: 0 6px;

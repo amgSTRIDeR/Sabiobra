@@ -85,8 +85,6 @@ export function JobAnalysis(props: {
   tabId: number | null;
   /** Text is selected on the page, as far as the panel can tell. */
   selected: boolean;
-  /** The tab cannot be read until the user clicks the icon: the skills are dimmed. */
-  noAccess: boolean;
   ready: ReadyModels | null;
   userContext: UserContext | null;
   skills: Skill[] | null;
@@ -95,7 +93,7 @@ export function JobAnalysis(props: {
   /** Shows the settings in the panel, on the given tab. */
   onOpenSettings: (tab: SettingsTab) => void;
 }) {
-  const { tabId, selected, noAccess, ready, userContext, skills, library, onOpenSettings } = props;
+  const { tabId, selected, ready, userContext, skills, library, onOpenSettings } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
 
   const running = useSyncExternalStore(subscribe, getRunning);
@@ -309,7 +307,7 @@ export function JobAnalysis(props: {
 
   return (
     <>
-      <section className={noAccess ? 'skills skills-locked' : 'skills'} aria-label="Run a skill" aria-disabled={noAccess}>
+      <section className="skills" aria-label="Run a skill">
         <h2 className="zone-label">Run a skill</h2>
         {/* What a skill will read: a sentence, not a control, since the selection on the page decides it. */}
         <div className="scope" role="status">
