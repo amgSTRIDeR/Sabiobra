@@ -49,6 +49,11 @@ export const skillSchema = z
       .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
       .max(40)
       .nullable(),
+    /**
+     * A text file of the library the skill takes as its sample letter when it has no PDF letter: its
+     * voice and structure only (PROJECT.md §10.3). It is not a material. Skills saved before have none.
+     */
+    letterTextId: z.uuid().nullable().default(null),
     // Skills saved before ADR 0007 have no rules and keep them all on.
     rules: recommendedRulesSchema.default(RECOMMENDED_RULES),
   })

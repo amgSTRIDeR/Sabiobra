@@ -9,6 +9,7 @@ const skill = {
   instruction: 'Lead with API work. Name the file Jordan_Rivera_CV_{role}.pdf.',
   stopWhenNotFit: true,
   templateId: 'cv-and-letter',
+  letterTextId: null,
   rules: { keepFacts: true, onlySupported: true, keepLength: false },
 };
 
@@ -35,6 +36,13 @@ describe('skillSchema', () => {
     expect(RECOMMENDED_RULES).toEqual({ keepFacts: true, onlySupported: true, keepLength: true });
   });
 
+  it('reads a skill without a text sample letter as one without', () => {
+    const { letterTextId: _letterTextId, ...saved } = skill;
+    expect(skillSchema.parse(saved).letterTextId).toBeNull();
+    const id = '2d5f8c74-af30-4e9c-b14a-5c8f7e6d4a32';
+    expect(skillSchema.parse({ ...skill, letterTextId: id }).letterTextId).toBe(id);
+  });
+
   it('keeps a recommended rule the user switched off', () => {
     expect(skillSchema.parse(skill).rules.keepLength).toBe(false);
   });
@@ -55,6 +63,7 @@ describe('skillSchema', () => {
     ['a repeated file ID', { ...skill, fileIds: [skill.fileIds[0], skill.fileIds[0]] }],
     ['more than 10 files', { ...skill, fileIds: Array.from({ length: 11 }, () => crypto.randomUUID()) }],
     ['a template ID that is not a slug', { ...skill, templateId: 'CV and letter' }],
+    ['a text sample letter ID that is not a UUID', { ...skill, letterTextId: 'notes.txt' }],
     ['an extra field', { ...skill, model: 'claude-opus-5-5' }],
   ])('rejects %s', (_case, input) => {
     expect(skillSchema.safeParse(input).success).toBe(false);
