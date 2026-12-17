@@ -68,7 +68,7 @@ A short record of finished work; details are in the commits and ADRs.
 ## P — Domain packs (ADR 0006)
 
 - [ ] `contracts`: pack schema (identity, subject fields with closed types, subject line, condition and rule kinds, document kinds with fixed facts, text kinds, card keys, domain instructions, labels, skill templates); rejection tests.
-- [ ] Subject: every analysis returns "what · who" from the pack's subject fields, falling back to the page title; the side panel shows it only after the page is read.
+- [ ] Subject: every analysis returns "what · who" from the pack's subject fields, falling back to the page title; the side panel shows it only after the page is read. Done: `subjectLine` joins the fields found, else the page title; `jobSubject` (title · company) stands in for the Jobs pack and the side panel shows the line above the result; to do: the fields from the pack.
 - [ ] Jobs pack: move the extraction fields, condition and rule kinds, CV fixed sections, form card keys, labels and skill templates into it; the domain instruction replaces the general analysis instruction.
 - [ ] Engines read the pack: answer schemas built by code from the pack's fields; the extraction, fit, tailoring and suggestion evals keep their recorded scores.
 - [ ] `Skill` and criteria carry a pack ID; stored data migrated to the Jobs pack; Options chooses the active pack; the side panel shows its skills.

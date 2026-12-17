@@ -20,6 +20,7 @@ import {
 import { analysisFailure } from '@/utils/analysis-failure';
 import { checkFit, fitKey } from '@/utils/check-fit';
 import { skillProblems } from '@/utils/skills';
+import { jobSubject, subjectLine } from '@/utils/result-subject';
 import { meter } from '@/utils/usage';
 import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv';
 import { generateFor } from '@sabiobra/llm';
@@ -303,6 +304,14 @@ export function JobAnalysis(props: {
       {state.status === 'failed' && <p role="alert">{state.message}</p>}
       {state.status === 'done' && (
         <>
+          <p>
+            <strong>
+              {subjectLine(
+                jobSubject(state.result.kind === 'fit' ? state.result.report.extraction : state.result.extraction),
+                page.capture.title,
+              ) ?? 'Untitled page'}
+            </strong>
+          </p>
           <p>
             <small>
               {state.skill?.name ?? 'Earlier result'} ·{' '}
