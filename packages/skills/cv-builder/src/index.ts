@@ -3,12 +3,16 @@ export {
   type CvDraft,
   type DraftEdit,
   type DraftLine,
+  type HeaderLine,
+  type HeaderLineChange,
+  type HeadingLine,
   deleteLine,
   draftFactNotes,
   editLine,
   insertLine,
   type LineText,
   restoreOriginal,
+  startDraft,
 } from './cv-draft';
 export { fixedFactViolations } from './fixed-facts';
 export { applyCvPatch, cvChanges, type BlockChange, type CvChanges, type CvOperation } from './cv-patch';

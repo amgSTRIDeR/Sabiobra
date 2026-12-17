@@ -14,7 +14,7 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 2. **Result.** Whatever the skill made, read top-down as a timeline on a thin line:
    - "Read the whole page" or "Read the selection", with the subject "what · who" from the pack (ADR 0006); for jobs, job title · company, else the page title;
    - Fit: the verdict as a small ring with the score, the points to check, "Fit details";
-   - CV: the tailored CV with its changes marked, each line edited in place by a click (Done, Cancel, Use original, Add a line below, Delete; Enter applies, Escape cancels), and its download.
+   - CV: the whole tailored CV (no scroll of its own: the panel scrolls) with its changes marked, each part, name and headings included, edited in place by a click (Done, Cancel, Use original, Add a line below, Delete; Enter applies, Escape cancels), and its download.
 
    A part the skill did not make is not shown: a skill may check fit without a CV, or write a CV without checking fit. Fit and CV are not separate steps.
 

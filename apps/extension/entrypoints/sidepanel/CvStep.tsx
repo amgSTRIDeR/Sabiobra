@@ -2,17 +2,18 @@ import { plainText, runsToMarkup, type CvBlock, type CvDocument, type TextRun } 
 import {
   type BlockChange,
   type BlockLine,
-  type CvChanges,
   type CvDraft,
   cvLengthChange,
   type DraftEdit,
   type DraftLine,
+  type HeaderLine,
   deleteLine,
   draftFactNotes,
   editLine,
   insertLine,
   type LineText,
   restoreOriginal,
+  startDraft,
 } from '@sabiobra/cv-builder';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { tailoredFileName } from '@/utils/cv-file-name';
@@ -30,10 +31,11 @@ const PICKED_BY = {
 } as const;
 
 /** The line whose editor is open: an edit of a line, or a new line after one. */
-type OpenEditor = { mode: 'edit'; line: DraftLine } | { mode: 'add'; after: BlockLine };
+type OpenEditor = { mode: 'edit'; line: DraftLine } | { mode: 'add'; after: AddAfter };
+/** A line another can be added after: not the name. */
+type AddAfter = Exclude<DraftLine, { type: 'name' }>;
 
-const sameLine = (a: DraftLine, b: DraftLine) =>
-  a.type === 'headline' ? b.type === 'headline' : b.type === 'block' && a.section === b.section && a.block === b.block;
+const sameLine = (a: DraftLine, b: DraftLine) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * The CV step: the tailored CV on the lime card with its changes marked, and its PDF in the design of
@@ -60,9 +62,9 @@ export function CvStep(props: {
     );
   }
 
-  const current: CvDraft = draft ?? { document: cv.tailored.document, changes: cv.changes };
+  const current: CvDraft = draft ?? startDraft(cv.tailored.document, cv.changes);
   const { operations } = cv.tailored;
-  const edits = editCount(current.changes);
+  const edits = editCount(current);
   const percent = Math.round(cvLengthChange(cv.base, current.document) * 100);
 
   const editor: LineEditing = {
@@ -97,7 +99,7 @@ export function CvStep(props: {
           </span>
         </div>
         <CvPreview editor={editor} />
-        <ChangesLegend changes={current.changes} />
+        <ChangesLegend draft={current} />
         <p className="cv-line">Click a line to edit it before the download.</p>
         <DownloadPdf cv={cv} document={current.document} company={company} />
         <p className="cv-line">
@@ -123,9 +125,11 @@ export function CvStep(props: {
 }
 
 /** Lines the user edited, added or put back to the base by hand. */
-function editCount(changes: CvChanges): number {
-  const blocks = changes.blocks.flat().filter((change) => change?.kind === 'edited').length;
-  return blocks + (changes.headline?.kind === 'edited' ? 1 : 0);
+function editCount(draft: CvDraft): number {
+  const blocks = draft.changes.blocks.flat().filter((change) => change?.kind === 'edited').length;
+  const lines = draft.lines.filter((change) => change?.kind === 'edited').length;
+  const headings = draft.headings.filter((heading) => heading !== null).length;
+  return blocks + lines + headings + (draft.name === null ? 0 : 1);
 }
 
 /**
@@ -256,10 +260,13 @@ function originalOf(change: BlockChange | null): CvBlock | null {
 }
 
 /** What the highlights mean, and what the preview cannot show: the lines taken out. */
-function ChangesLegend(props: { changes: CvChanges }) {
-  const kinds = new Set(props.changes.blocks.flat().flatMap((change) => (change === null ? [] : [change.kind])));
-  if (props.changes.headline !== null) kinds.add(props.changes.headline.kind);
-  const { removed } = props.changes;
+function ChangesLegend(props: { draft: CvDraft }) {
+  const { draft } = props;
+  const kinds = new Set<BlockChange['kind']>(
+    [...draft.changes.blocks.flat(), ...draft.lines].flatMap((change) => (change === null ? [] : [change.kind])),
+  );
+  if (draft.name !== null || draft.headings.some((heading) => heading !== null)) kinds.add('edited');
+  const { removed } = draft.changes;
   if (kinds.size === 0 && removed === 0) return null;
   return (
     <p className="cv-line cv-legend">
@@ -289,94 +296,150 @@ interface LineEditing {
   /** Applies an edit; returns why it was not applied, or null. */
   apply: (result: DraftEdit) => string | null;
   onRestore: (line: DraftLine) => void;
-  onDelete: (line: BlockLine) => void;
+  onDelete: (line: HeaderLine | BlockLine) => void;
 }
 
-/** The tailored CV as text: headline and sections, with the changes marked; the contact lines are those of the base. */
+/** One line of the preview as `row` draws it. */
+interface RowSpec {
+  text: LineText;
+  change: { kind: BlockChange['kind'] } | null;
+  /** The base text, for "Was:"; null when the line is not in the base or not changed. */
+  was: string | null;
+  canRestore: boolean;
+  content: ReactNode;
+  /** Wraps the line when it is not being edited, such as in a heading. */
+  wrap?: (line: ReactNode) => ReactNode;
+}
+
+/**
+ * The whole CV as text, every part of it a line to edit: the name, the header lines, the headings
+ * and the blocks, with the changes marked. It is shown in full: the panel scrolls, not the CV.
+ */
 function CvPreview(props: { editor: LineEditing }) {
   const { editor } = props;
   const { document, changes } = editor.draft;
   const { header, sections } = document;
-  const headline = header.lines[0];
   const isOpen = (line: DraftLine) => editor.open?.mode === 'edit' && sameLine(editor.open.line, line);
-  const addsAfter = (line: BlockLine) => editor.open?.mode === 'add' && sameLine(editor.open.after, line);
+  const addsAfter = (line: DraftLine) => editor.open?.mode === 'add' && sameLine(editor.open.after, line);
 
-  return (
-    <article className="cv-preview">
-      <h4>{header.name}</h4>
-      {headline &&
-        headline.every((run) => !run.link) &&
-        (isOpen({ type: 'headline' }) ? (
+  const row = (line: DraftLine, spec: RowSpec) => {
+    const deletable = line.type === 'header' || line.type === 'block';
+    return (
+      <>
+        {isOpen(line) ? (
           <LineEditor
-            text={runsToMarkup(headline)}
-            onDone={(text) => editor.apply(editLine(editor.draft, { type: 'headline' }, text))}
+            text={spec.text}
+            plain={line.type === 'name' || line.type === 'heading'}
+            onDone={(text) => editor.apply(editLine(editor.draft, line, text))}
             onCancel={editor.onClose}
-            onRestore={changes.headline === null ? null : () => editor.onRestore({ type: 'headline' })}
+            onRestore={spec.canRestore ? () => editor.onRestore(line) : null}
+            onDelete={deletable ? () => editor.onDelete(line) : null}
+            onAddBelow={line.type === 'name' ? null : () => editor.onOpen({ mode: 'add', after: line })}
           />
         ) : (
-          <Line
-            change={changes.headline}
-            was={changes.headline === null ? null : plainText(changes.headline.original)}
-            onOpen={() => editor.onOpen({ mode: 'edit', line: { type: 'headline' } })}
-          >
-            <Runs runs={headline} />
-          </Line>
-        ))}
-      {sections.map((section, sectionIndex) => (
-        <section key={section.heading}>
-          <h5>{section.heading}</h5>
-          {section.blocks.map((block, index) => {
-            const line: BlockLine = { type: 'block', section: sectionIndex, block: index };
-            const change = changes.blocks[sectionIndex]?.[index] ?? null;
-            const original = originalOf(change);
-            // Lines move only when the user adds or deletes one, and every editor closes then: the position is the key.
-            const key = index;
-            return (
-              <div key={key}>
-                {isOpen(line) ? (
-                  <LineEditor
-                    text={
-                      block.kind === 'entry'
-                        ? { title: runsToMarkup(block.title), dates: runsToMarkup(block.dates) }
-                        : runsToMarkup(block.runs)
-                    }
-                    onDone={(text) => editor.apply(editLine(editor.draft, line, text))}
-                    onCancel={editor.onClose}
-                    onRestore={original === null ? null : () => editor.onRestore(line)}
-                    onDelete={block.kind === 'entry' ? null : () => editor.onDelete(line)}
-                    onAddBelow={() => editor.onOpen({ mode: 'add', after: line })}
-                  />
-                ) : (
-                  <Line
-                    change={change}
-                    was={original === null ? null : blockText(original)}
-                    onOpen={() => editor.onOpen({ mode: 'edit', line })}
-                  >
-                    {block.kind === 'entry' ? (
-                      <>
-                        <strong>{plainText(block.title)}</strong>
-                        {block.dates.length > 0 && ` · ${plainText(block.dates)}`}
-                      </>
-                    ) : (
-                      <>
-                        {block.kind === 'bullet' && '• '}
-                        <Runs runs={block.runs} />
-                      </>
-                    )}
-                  </Line>
-                )}
-                {addsAfter(line) && (
-                  <LineEditor
-                    text=""
-                    onDone={(text) => editor.apply(insertLine(editor.draft, line, typeof text === 'string' ? text : ''))}
-                    onCancel={editor.onClose}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </section>
-      ))}
+          (spec.wrap ?? ((node) => node))(
+            <Line change={spec.change} was={spec.was} onOpen={() => editor.onOpen({ mode: 'edit', line })}>
+              {spec.content}
+            </Line>,
+          )
+        )}
+        {line.type !== 'name' && addsAfter(line) && (
+          <LineEditor
+            text=""
+            onDone={(text) => editor.apply(insertLine(editor.draft, line, typeof text === 'string' ? text : ''))}
+            onCancel={editor.onClose}
+          />
+        )}
+      </>
+    );
+  };
+
+  const edited = { kind: 'edited' } as const;
+  return (
+    <article className="cv-preview">
+      {row(
+        { type: 'name' },
+        {
+          text: header.name,
+          change: editor.draft.name === null ? null : edited,
+          was: editor.draft.name,
+          canRestore: editor.draft.name !== null,
+          content: header.name,
+          wrap: (node) => <h4>{node}</h4>,
+        },
+      )}
+      {header.lines.map((runs, index) => {
+        const change = editor.draft.lines[index] ?? null;
+        // Lines move only when the user adds or deletes one, and every editor closes then: the position is the key.
+        const key = index;
+        return (
+          <div key={key}>
+            {row(
+              { type: 'header', line: index },
+              {
+                text: runsToMarkup(runs),
+                change,
+                was: change?.original ? plainText(change.original) : null,
+                canRestore: change !== null && change.original !== null,
+                content: <Runs runs={runs} />,
+              },
+            )}
+          </div>
+        );
+      })}
+      {sections.map((section, sectionIndex) => {
+        const renamed = editor.draft.headings[sectionIndex] ?? null;
+        // Headings can be renamed and sections never move: the position is the key.
+        const sectionKey = sectionIndex;
+        return (
+          <section key={sectionKey}>
+            {row(
+              { type: 'heading', section: sectionIndex },
+              {
+                text: section.heading,
+                change: renamed === null ? null : edited,
+                was: renamed,
+                canRestore: renamed !== null,
+                content: section.heading,
+                wrap: (node) => <h5>{node}</h5>,
+              },
+            )}
+            {section.blocks.map((block, index) => {
+              const change = changes.blocks[sectionIndex]?.[index] ?? null;
+              const original = originalOf(change);
+              const key = index;
+              return (
+                <div key={key}>
+                  {row(
+                    { type: 'block', section: sectionIndex, block: index },
+                    {
+                      text:
+                        block.kind === 'entry'
+                          ? { title: runsToMarkup(block.title), dates: runsToMarkup(block.dates) }
+                          : runsToMarkup(block.runs),
+                      change,
+                      was: original === null ? null : blockText(original),
+                      canRestore: original !== null && change !== null && change.kind !== 'moved',
+                      content:
+                        block.kind === 'entry' ? (
+                          <>
+                            <strong>{plainText(block.title)}</strong>
+                            {block.dates.length > 0 && ` · ${plainText(block.dates)}`}
+                          </>
+                        ) : (
+                          <>
+                            {block.kind === 'bullet' && '• '}
+                            <Runs runs={block.runs} />
+                          </>
+                        ),
+                    },
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
     </article>
   );
 }
@@ -409,13 +472,15 @@ function Line(props: {
  */
 function LineEditor(props: {
   text: LineText;
+  /** Plain text without markup: the name or a heading. */
+  plain?: boolean;
   onDone: (text: LineText) => string | null;
   onCancel: () => void;
   onRestore?: (() => void) | null;
   onDelete?: (() => void) | null;
-  onAddBelow?: () => void;
+  onAddBelow?: (() => void) | null;
 }) {
-  const { onDone, onCancel, onRestore, onDelete, onAddBelow } = props;
+  const { plain = false, onDone, onCancel, onRestore, onDelete, onAddBelow } = props;
   const [text, setText] = useState(props.text);
   const [error, setError] = useState<string | null>(null);
   const first = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
@@ -431,7 +496,7 @@ function LineEditor(props: {
       onCancel();
     }
   };
-  const marked = (typeof text === 'string' ? text : `${text.title} ${text.dates}`).match(/\*\*|\]\(/) !== null;
+  const marked = !plain && (typeof text === 'string' ? text : `${text.title} ${text.dates}`).match(/\*\*|\]\(/) !== null;
 
   return (
     <div className="cv-editor">
