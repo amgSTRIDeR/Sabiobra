@@ -1,0 +1,22 @@
+{
+  "description": "The shipped recruiter message template on a Go backend job: name the role and a matched skill, stay under 600 characters, never claim Kubernetes, which the job prefers and the facts lack.",
+  "aboutMe": "Backend engineer, 6 years of Go.\nBuilt payment APIs in Go at Northwind Pay, 2021 to now.\nTuned PostgreSQL queries and ran schema migrations for the ledger.\nLives in Lisbon, Portugal; EU citizen.\nEnglish C1, Portuguese native.",
+  "skillInstruction": "A short message to the recruiter of this job, at most 600 characters.\nSay which role I am writing about, the one or two strongest matches with the job, and ask for a short call.\nNo greeting formulas, no flattery.",
+  "job": {
+    "title": "Senior Backend Engineer",
+    "company": "Example Payments",
+    "requirements": [
+      { "text": "5+ years of backend development in Go", "importance": "required" },
+      { "text": "PostgreSQL", "importance": "required" },
+      { "text": "Payments or fintech experience", "importance": "preferred" },
+      { "text": "Kubernetes", "importance": "preferred" }
+    ]
+  },
+  "expect": {
+    "maxLength": 600,
+    "mentioned": ["Senior Backend Engineer", "Go"],
+    "unsupported": ["Kubernetes"],
+    "banned": ["passionate"],
+    "placeholder": false
+  }
+}
