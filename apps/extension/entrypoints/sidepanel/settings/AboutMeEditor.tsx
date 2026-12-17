@@ -9,6 +9,7 @@ import {
 import { IMPORTANCE_MARK, nextImportance } from '@/utils/criterion-importance';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
 import type { UserContextState } from '@/hooks/use-user-context';
+import { FactList } from './FactList';
 
 const MAX_ABOUT_ME = 4_000;
 const MAX_CRITERIA = 20;
@@ -41,7 +42,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
     setRows(toRows(state.context));
   }, [state]);
 
-  if (state.status === 'loading') return <p role="status">Loading About me…</p>;
+  if (state.status === 'loading') return <p role="status">Loading your background…</p>;
 
   const draft: UserContext = {
     version: 2,
@@ -66,9 +67,12 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
   };
 
   return (
-    <section aria-labelledby="about-me-heading">
-      <h2 id="about-me-heading">About me &amp; criteria</h2>
-      <p className="lead">Sent to the model with the job when a skill checks fit. Stored only in this browser.</p>
+    <section aria-labelledby="background-heading">
+      <h2 id="background-heading">Background</h2>
+      <p className="lead">
+        What your skills should know, a fact per row: for jobs, your skills, experience, where you live and can work. Sent to the
+        model with the page when a skill runs; stored only in this browser.
+      </p>
 
       {state.status === 'unreadable' && (
         <p role="alert">
@@ -76,23 +80,21 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         </p>
       )}
 
-      <label className="field">
-        <span>About me</span>
-        <small>One fact per line: skills, experience, where you live and can work, citizenship.</small>
-        <textarea
+      <div className="field">
+        <small>Enter starts the next fact.</small>
+        <FactList
           value={aboutMe}
-          onChange={(event) => setAboutMe(event.target.value)}
+          onChange={setAboutMe}
           maxLength={MAX_ABOUT_ME}
-          rows={8}
-          placeholder={'5 years of TypeScript and Node.js\nLive in Uruguay, Uruguayan citizen\nNo security clearance'}
+          placeholder="5 years of TypeScript and Node.js"
         />
         <small className="counter">
           {aboutMe.length}/{MAX_ABOUT_ME}
         </small>
-      </label>
+      </div>
 
       <fieldset>
-        <legend>My criteria for a suitable job</legend>
+        <legend>Criteria for a suitable job</legend>
         <p className="legend-line">
           {Object.values(IMPORTANCE_MARK).map(({ bars, label, meaning }) => (
             <span key={label} title={`${label}: ${meaning}`}>

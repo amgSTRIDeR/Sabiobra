@@ -241,7 +241,7 @@ Decided in ADR 0002 (cloud providers) and ADR 0004 (cloud only, one model).
 
 | Part | Contents | Used by |
 | --- | --- | --- |
-| About me | Free text, one fact per line, up to 4,000 characters | Analyse, CV, letter, text, suggestions |
+| About me (shown as "Background" in the UI, 2026-12-17) | Free text, one fact per line, up to 4,000 characters | Analyse, CV, letter, text, suggestions |
 | Criteria | Up to 20 criteria for a suitable job, each with importance (`dealbreaker`, `important`, `nice_to_have`) and an optional rule (§10.1) | Analyse, suggestions |
 | Form card | Name, email, phone, links, city and country, work authorization, visa sponsorship, relocation, notice period, availability date, salary expectation | Autofill only |
 
@@ -287,7 +287,7 @@ A skill is a button with a name, one or more capabilities run in a fixed order (
 - The base CV is sent as compact text with block IDs (`b7 • …`), bold as `**…**`, links as `[text](L1)`; header contact lines are not sent.
 - The model answers with operations, not a document: replace the text of a paragraph or bullet, insert one after a block, delete or move one within its entry, replace the headline. Entries (title, employer, dates) and section headings have no IDs the operations accept, so fixed facts cannot be addressed while "Keep the facts of my CV" is on; with it off, entries and fixed sections can be replaced too.
 - Code applies the operations and checks that sections, employers, titles, dates, education, certificates and language levels are unchanged against the base; with "Keep the facts of my CV" on, a violation blocks export, and with it off, differences are marked in the review.
-- Every other change is shown as a diff against the base CV to accept, edit or reject per block. Export uses the file name rule of the skill instruction.
+- Every other change is marked against the base CV in the side panel preview, with the base text on hover. The preview shows the whole CV, without a scroll of its own. Before the download the user edits any part of it in place: the name, a header line (headline or contacts), a section heading, a paragraph, a bullet or an entry's title and dates. "Use original" puts back the base version; a header line, an entry, a paragraph or a bullet can be deleted, and a line added below another (under a heading, a line of the kind that starts the section; up to six header lines). The edited line is written in markup (`**bold**`, `[text](address)` links, http, https, mailto and tel only), so its weight and links survive. The user's own edits never block the download: fixed facts they change are only noted. The download stays off only while a fact the tailoring changed still differs and "Keep the facts of my CV" is on. Export uses the file name rule of the skill instruction.
 
 ### 10.3. Cover letter (`cover-letter`)
 

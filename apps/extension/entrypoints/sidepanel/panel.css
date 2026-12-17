@@ -6,11 +6,20 @@
 /* Step 1: the skills, on a raised zone; the first skill is the one to act on. */
 .skills {
   margin: 0 -20px;
-  padding: 16px 20px 20px;
+  padding: 16px 20px 18px;
   background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+/* The label and its buttons: closer to each other than to the line below. */
+.skills-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skills-main > p {
+  margin: 0;
 }
 .zone-label {
   margin: 0;
@@ -21,24 +30,23 @@
   color: var(--faint);
 }
 /*
- * What a skill will read, said as a sentence: plain text with no surface of a control, so it does not
- * look like a switch. The value sits in a dashed frame; the selection lights the cue colour.
+ * What a skill will read, said as one quiet sentence under the buttons: plain text with no surface of
+ * a control, so it does not look like a switch. The value sits in a dashed frame; the selection
+ * lights the cue colour.
  */
-.scope {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 .scope-line {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0 6px;
+  gap: 2px 6px;
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
+  color: var(--muted);
 }
 /* The value in a dashed frame: a note the page fills in, not a control. */
 .scope-value {
+  font-weight: 600;
+  color: var(--text);
   padding: 1px 8px;
   border: 1px dashed var(--line);
   border-radius: 7px;
@@ -48,7 +56,7 @@
   color: var(--cue);
 }
 .scope-hint {
-  font-size: 12.5px;
+  color: var(--faint);
 }
 /*
  * Skills are buttons with their name only, alike and several in a row; the details live in
@@ -266,91 +274,93 @@
   color: var(--muted);
 }
 
-/* CV: the lime card, the same in both themes. */
-.cv-card {
+/*
+ * CV: the document on the panel, with quiet lines around it; the download is the one lime element,
+ * the action of the step (docs/design/side-panel.md).
+ */
+.cv-result {
   width: 100%;
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 18px;
-  background: var(--lime);
-  color: var(--ink);
+  gap: 10px;
 }
-.cv-card > * {
+.cv-result > * {
   margin: 0;
 }
-.cv-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+.cv-meta {
   font-size: 13px;
-}
-.cv-title {
-  font:
-    700 20px "Space Grotesk",
-    Inter,
-    system-ui,
-    sans-serif;
-}
-.cv-line {
-  font-size: 12.5px;
+  color: var(--muted);
   /* File names can be one long word. */
   overflow-wrap: anywhere;
 }
-/* The list takes the card's width, so a long file name is cut inside it instead of widening the card. */
+.cv-file {
+  color: var(--text);
+}
+.cv-note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.cv-note-check {
+  color: var(--check-text);
+}
+.cv-note ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
 .cv-choose {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-}
-.cv-choose select {
-  width: 100%;
-  min-width: 0;
-  min-height: 38px;
-  padding: 6px 10px;
-  border: none;
-  border-radius: 12px;
-  background: #ffffff;
-  color: var(--ink);
-  font: inherit;
   font-size: 13px;
+  color: var(--muted);
+}
+.cv-choose > span {
+  flex: none;
+}
+/* The list takes the rest of the row, so a long file name is cut inside it instead of widening the step. */
+.cv-choose select {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
   text-overflow: ellipsis;
   cursor: pointer;
 }
 .cv-download {
-  min-height: 46px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: none;
   border-radius: 14px;
-  background: var(--ink);
-  color: var(--lime);
+  background: var(--lime);
+  color: var(--ink);
   font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }
 .cv-download:disabled {
   cursor: default;
-  opacity: 0.5;
-}
-.cv-line ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
+  opacity: 0.45;
 }
 .cv-preview {
-  max-height: 280px;
-  overflow: auto;
   padding: 12px 14px;
   border-radius: 12px;
   background: #ffffff;
   color: #1e2024;
   font-size: 12px;
   line-height: 1.55;
+  /* Shown in full: the panel scrolls, not the CV. Long links break anywhere. */
+  overflow-wrap: anywhere;
 }
 .cv-preview h4 {
   margin: 0 0 4px;
@@ -363,8 +373,82 @@
 .cv-preview p {
   margin: 2px 0;
 }
+/* A line of the preview opens its editor; it reads as text until the pointer is on it. */
+.cv-line-button {
+  /* The anchor of its "Was" tooltip. */
+  position: relative;
+  display: block;
+  width: calc(100% + 6px);
+  margin: 2px -3px;
+  padding: 0 3px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: text;
+}
+.cv-line-button:hover {
+  box-shadow: inset 0 0 0 1px #c9ccd1;
+}
+.cv-line-button:focus-visible {
+  outline: 2px solid #1e2024;
+  outline-offset: 1px;
+}
+.cv-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.cv-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: #575a61;
+}
+.cv-editor textarea,
+.cv-editor input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #c9ccd1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e2024;
+  font: inherit;
+  font-size: 12.5px;
+  resize: vertical;
+}
+.cv-editor-hint {
+  font-size: 11.5px;
+  color: #575a61;
+}
+.cv-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cv-editor-actions button {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: none;
+  border-radius: 8px;
+  background: #e8e6e0;
+  color: #1e2024;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cv-editor-actions .cv-editor-done {
+  background: #1e2024;
+  color: #c8f560;
+  font-weight: 600;
+}
 
-/* Changes in the CV preview: changed in lime, added in grass, moved underlined; the text says it too. */
+/* Changes in the CV preview: changed in lime, added in grass, moved underlined, edited by the user in blue-grey; the text says it too. */
 .cv-mark {
   border-radius: 4px;
   padding: 0 3px;
@@ -376,17 +460,44 @@
 .cv-added {
   background: #cfe6b8;
 }
+.cv-edited {
+  background: #dde6f1;
+}
 .cv-moved {
   text-decoration: underline dotted;
 }
 .cv-legend {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
 }
-.cv-legend .cv-mark {
-  margin-left: 0;
+.cv-legend p {
+  margin: 0;
+}
+.cv-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.cv-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The colour of a mark in the document; a moved line has none, so its key is a dotted square. */
+.cv-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.cv-swatch.cv-moved {
+  box-sizing: border-box;
+  border: 1.5px dotted var(--muted);
+}
+.cv-hint {
+  color: var(--faint);
 }
 .visually-hidden {
   position: absolute;
@@ -463,7 +574,279 @@
   outline: 2px solid var(--cue);
   outline-offset: 2px;
 }
-/* On the lime card a lime outline would not show. */
-.cv-card :focus-visible {
-  outline-color: var(--ink);
+/* On the lime button a lime outline would not show. */
+.cv-download:focus-visible {
+  outline-color: var(--text);
+}
+
+/* Access to the tab, said in the panel instead of a badge on the icon (ADR 0005). */
+.site-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  /* As tall as its button, so the line does not move when "Always allow" turns into "Remove". */
+  min-height: 30px;
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.site-host {
+  color: var(--text);
+}
+.site-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+  box-sizing: border-box;
+}
+.site-dot-on {
+  border: none;
+  background: var(--fits);
+}
+.site-dot-off {
+  border-style: dashed;
+}
+/* Both buttons of the line share one height, so switching between them moves nothing. */
+.site-button {
+  box-sizing: border-box;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+/* Looks like a skill button, so it reads as one, but round. */
+.site-allow {
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 0 var(--line);
+  background: var(--surface2);
+  color: var(--text);
+  font-weight: 600;
+}
+.site-allow:hover {
+  border-color: var(--cue);
+}
+.site-allow:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+}
+
+/*
+ * The base version of a changed line, shown on hover or keyboard focus under the line, in the
+ * weight it had; a short delay keeps it from flashing while the pointer crosses the CV.
+ */
+.cv-was {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #1e2024;
+  color: #edede8;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-3px);
+  pointer-events: none;
+  transition:
+    opacity 0.1s ease,
+    transform 0.1s ease,
+    visibility 0s linear 0.1s;
+}
+/* It eases in a little after the pointer stops, and goes at once. */
+.cv-line-button:hover .cv-was,
+.cv-line-button:focus-visible .cv-was {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.18s ease-out 0.3s,
+    transform 0.18s ease-out 0.3s,
+    visibility 0s linear 0.3s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-was,
+  .cv-line-button:hover .cv-was,
+  .cv-line-button:focus-visible .cv-was {
+    transform: none;
+  }
+}
+.cv-was-label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a3a8ae;
+}
+.cv-was strong {
+  color: #ffffff;
+}
+
+/* No access to the tab: the one thing to do, with the icon to click, on a raised zone. */
+.access-ask {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.access-icon {
+  flex: none;
+  border-radius: 9px;
+}
+.access-ask p {
+  margin: 0;
+}
+.access-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.access-arrow {
+  margin-left: 6px;
+  color: var(--cue);
+}
+.access-ask .access-text {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.access-text kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+/* Taking the grant back is a quiet text button: no cross (docs/design/side-panel.md). */
+.site-remove {
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.site-remove:hover {
+  color: var(--text);
+}
+.site-remove:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/*
+ * The block asks for attention once, then rests: it eases in, its icon breathes twice like the
+ * toolbar icon, and the arrow nudges towards the toolbar a few times.
+ */
+.access-ask {
+  animation: access-in 0.25s ease-out both;
+}
+.access-icon {
+  animation: access-breathe 0.55s ease-in-out 0.25s 2;
+}
+.access-arrow {
+  display: inline-block;
+  animation: access-nudge 1.4s ease-in-out 0.4s 4;
+}
+@keyframes access-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes access-breathe {
+  50% {
+    transform: scale(0.86);
+  }
+}
+@keyframes access-nudge {
+  30% {
+    transform: translate(3px, -3px);
+  }
+  60% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .access-ask,
+  .access-icon,
+  .access-arrow {
+    animation: none;
+  }
+}
+
+/* Access being checked: the outline of the skills zone with a soft shimmer, after a short delay. */
+.skills-wait {
+  animation: wait-in 0.2s ease-out 0.15s both;
+}
+.wait-row {
+  display: flex;
+  gap: 8px;
+}
+.wait-bar {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--surface2) 30%, var(--line) 50%, var(--surface2) 70%);
+  background-size: 300% 100%;
+  animation: wait-shimmer 1.4s ease-in-out infinite;
+}
+.wait-label {
+  width: 92px;
+  height: 11px;
+}
+.wait-skill {
+  width: 112px;
+  height: 40px;
+  border-radius: 12px;
+}
+.wait-skill-short {
+  width: 84px;
+}
+.wait-line {
+  width: 60%;
+  height: 12px;
+}
+@keyframes wait-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wait-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wait-bar {
+    animation: none;
+  }
 }

@@ -111,7 +111,7 @@ describe('checkFit', () => {
       '2/4 checking eligibility',
       '3/4 checking your criteria (1/2)',
       '3/4 checking your criteria (2/2)',
-      '4/4 matching your About me',
+      '4/4 matching your background',
     ]);
     expect(report).toMatchObject({
       extraction,
@@ -245,7 +245,7 @@ describe('checkFit', () => {
       '2/4 checking eligibility · on claude-haiku-5-5',
       '3/4 checking your criteria (1/2) · on claude-haiku-5-5',
       '3/4 checking your criteria (2/2) · on claude-haiku-5-5',
-      '4/4 matching your About me · on claude-sonnet-5-5',
+      '4/4 matching your background · on claude-sonnet-5-5',
     ]);
   });
 

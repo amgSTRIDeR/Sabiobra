@@ -128,7 +128,7 @@ export function ModelSettings() {
           ))}
       </fieldset>
       <p role="note">
-        Every step sends the page text, About me, criteria and the instruction to {ANTHROPIC_HOST}, billed to your key.
+        Every step sends the page text, your background, criteria and the instruction to {ANTHROPIC_HOST}, billed to your key.
       </p>
       {!configured && <p role="alert">Add your Claude API key to run skills.</p>}
       {configured && saved === null && <p role="alert">Choose a model to run skills.</p>}

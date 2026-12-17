@@ -10,7 +10,7 @@ import {
 } from '@sabiobra/contracts';
 import { SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO } from '@sabiobra/skill-sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { buildTailorRequest, parseTailor, TAILOR_PROMPT_VERSION, type TailorJob, tailorCv } from './tailor';
+import { buildTailorRequest, cvLengthChange, parseTailor, TAILOR_PROMPT_VERSION, type TailorJob, tailorCv } from './tailor';
 
 /** A synthetic CV: no real person (PROJECT.md §14.4). */
 const base: CvDocument = {
@@ -208,6 +208,14 @@ describe('parseTailor', () => {
     expect(parseTailor(result(longer), base).lengthChange).toBeCloseTo(30 / 244);
     const shorter = { operations: [{ op: 'delete', id: 'b3' }] };
     expect(parseTailor(result(shorter), base).lengthChange).toBeLessThan(0);
+  });
+
+  it("measures the length of any CV against its base, for the user's edits", () => {
+    const longer = parseTailor(
+      result({ operations: [{ op: 'insert', after: 'b3', kind: 'bullet', text: 'Wrote load tests in k6 and Go.' }] }),
+      base,
+    );
+    expect(cvLengthChange(base, longer.document)).toBeCloseTo(30 / 244);
   });
 
   it('rejects an operation on an entry or a fixed section, so that the model can answer again', () => {

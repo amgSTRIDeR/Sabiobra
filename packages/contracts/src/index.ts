@@ -36,6 +36,8 @@ export {
   textRunSchema,
 } from './cv-document';
 export type { CvBlock, CvDocument, CvSection, DocumentStyle, TextRun } from './cv-document';
+export { markupToRuns, runsToMarkup } from './run-markup';
+export type { MarkupResult } from './run-markup';
 export {
   documentLibrarySchema,
   EMPTY_DOCUMENT_LIBRARY,

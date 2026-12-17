@@ -3,8 +3,9 @@ import { probePageAccess, selectionFromMessage, watchSelection, type ExecuteScri
 import { sitePattern } from '@/utils/site-access';
 
 export type PageAccess =
-  | { status: 'checking' }
-  | { status: 'denied' }
+  /** `navigating`: the tab is loading another page, so what it had before says nothing. */
+  | { status: 'checking'; tabId: number | null; navigating: boolean }
+  | { status: 'denied'; tabId: number | null }
   /**
    * `site` is the origin pattern that can be allowed for good, or null when it cannot (http, protected
    * pages); `allowed` says whether it already is, so reading needs no click on the icon (ADR 0005).
@@ -15,7 +16,7 @@ const executeScript: ExecuteScript = (injection) => browser.scripting.executeScr
 
 /** Tracks whether the active tab of this window can be read, as required by PROJECT.md §13. */
 export function usePageAccess(): PageAccess {
-  const [access, setAccess] = useState<PageAccess>({ status: 'checking' });
+  const [access, setAccess] = useState<PageAccess>({ status: 'checking', tabId: null, navigating: false });
 
   useEffect(() => {
     let disposed = false;
@@ -25,7 +26,7 @@ export function usePageAccess(): PageAccess {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       probedTabId = tab?.id;
       if (tab?.id === undefined || !(await probePageAccess(executeScript, tab.id))) {
-        if (!disposed) setAccess({ status: 'denied' });
+        if (!disposed) setAccess({ status: 'denied', tabId: tab?.id ?? null });
         return;
       }
       // With access, through activeTab or a site grant, Chrome shows the tab's URL.
@@ -36,12 +37,12 @@ export function usePageAccess(): PageAccess {
 
     // A previous answer must not outlive its page: the Side Panel reads the page as soon as
     // access is granted, so a stale `granted` would read a page it has no access to.
-    const onActivated = () => {
-      setAccess({ status: 'checking' });
+    const onActivated = ({ tabId }: { tabId: number }) => {
+      setAccess({ status: 'checking', tabId, navigating: false });
       void refresh();
     };
     const onUpdated = (tabId: number, changeInfo: { status?: string }) => {
-      if (changeInfo.status === 'loading' && tabId === probedTabId) setAccess({ status: 'checking' });
+      if (changeInfo.status === 'loading' && tabId === probedTabId) setAccess({ status: 'checking', tabId, navigating: true });
       if (changeInfo.status === 'complete') void refresh();
     };
     // Fires after Chrome grants activeTab for the clicked tab, by the icon or the shortcut.

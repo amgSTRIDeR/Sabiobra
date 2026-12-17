@@ -105,6 +105,8 @@ describe('writeCv', () => {
     expect(outcome.violations).toEqual([]);
     const frontend = library.files.find((file) => file.id === ID.frontend);
     expect(outcome.style).toEqual(frontend?.kind === 'cv' ? frontend.style : undefined);
+    // The base the user's edits are checked against before the download.
+    expect(outcome.base).toEqual(frontend?.kind === 'cv' ? frontend.document : undefined);
     expect(sent(generate)).toContain('TypeScript, React, CSS');
     expect(sent(generate)).toContain('Keep it to one page.');
     expect(sent(generate)).toContain('Built React apps.');

@@ -33,10 +33,10 @@ const ELIGIBILITY_STATUS_TEXT: Record<EligibilityStatus, string> = {
 
 // Groups in the order the user acts on them: gaps first.
 const MATCH_GROUPS: { status: MatchStatus; heading: string }[] = [
-  { status: 'not_evidenced', heading: 'Not shown in About me' },
+  { status: 'not_evidenced', heading: 'Not shown in your background' },
   { status: 'partial', heading: 'Partly shown' },
-  { status: 'matched', heading: 'Shown in About me' },
-  { status: 'unknown', heading: 'Cannot tell from About me' },
+  { status: 'matched', heading: 'Shown in your background' },
+  { status: 'unknown', heading: 'Cannot tell from your background' },
 ];
 
 const IMPORTANCE_ORDER: Record<RequirementImportance, number> = { required: 0, preferred: 1, unclear: 2 };
@@ -50,7 +50,7 @@ export function FitStep({ report, last }: { report: FitReport; last: boolean }) 
   return (
     <TimelineStep mark={view?.mark ?? 'idle'} title="Fit" last={last}>
       {view === null ? (
-        <p className="note">No verdict: add About me or criteria in settings.</p>
+        <p className="note">No verdict: add a background or criteria in settings.</p>
       ) : (
         <div className="verdict" role="status">
           {score?.score != null && <ScoreRing score={score.score} mark={view.mark} />}
@@ -125,7 +125,7 @@ function EligibilityDetails({ report }: { report: FitReport }) {
               {check.factIds.length > 0 && (
                 <>
                   <br />
-                  <small>About me: {check.factIds.map((id) => factText.get(id)).join(' · ')}</small>
+                  <small>Background: {check.factIds.map((id) => factText.get(id)).join(' · ')}</small>
                 </>
               )}
             </li>
@@ -171,7 +171,7 @@ function SkillsMatch({ report }: { report: FitReport }) {
         <p>
           {report.matchSkipped
             ? 'Not matched: an eligibility condition or a dealbreaker is not met.'
-            : 'Fill in About me above to match the requirements.'}
+            : 'Fill in your background in settings to match the requirements.'}
         </p>
       </>
     );
@@ -193,7 +193,7 @@ function SkillsMatch({ report }: { report: FitReport }) {
         )}{' '}
         · assessed {Math.round(score.coverage * 100)}% of the requirements by weight
         <br />
-        <small>An index of how much of the job your About me shows, not a hiring probability.</small>
+        <small>An index of how much of the job your background shows, not a hiring probability.</small>
       </p>
       {MATCH_GROUPS.map(({ status, heading }) => {
         const group = items.filter((item) => item.match?.status === status);
@@ -210,7 +210,7 @@ function SkillsMatch({ report }: { report: FitReport }) {
                   {match && match.factIds.length > 0 && (
                     <>
                       <br />
-                      <small>About me: {match.factIds.map((id) => factText.get(id)).join(' · ')}</small>
+                      <small>Background: {match.factIds.map((id) => factText.get(id)).join(' · ')}</small>
                     </>
                   )}
                 </li>

@@ -19,6 +19,12 @@ export class TabResults<T> {
     return this.#results.get(tabId);
   }
 
+  /** Changes the result a tab keeps, such as the user's edits of its CV; a tab without one stays without. */
+  update(tabId: number, change: (value: T) => T): void {
+    const value = this.#results.get(tabId);
+    if (value !== undefined) this.#results.set(tabId, change(value));
+  }
+
   forget(tabId: number): void {
     this.#results.delete(tabId);
     this.#visits.set(tabId, this.visit(tabId) + 1);

@@ -1,6 +1,6 @@
 import type { PageCapture, Skill } from '@sabiobra/contracts';
 import { ResultCache, SingleTaskRunner } from '@sabiobra/core';
-import type { TailoredCv } from '@sabiobra/cv-builder';
+import type { CvDraft, TailoredCv } from '@sabiobra/cv-builder';
 import type { CriterionResult, EligibilityCheck, JobExtraction, RequirementMatch } from '@sabiobra/job-analyzer';
 import type { FitReport, FitStages } from './check-fit';
 import type { RunProgress } from './run-progress';
@@ -51,6 +51,8 @@ export interface TabResult {
   result: PanelResult;
   scope: AnalysisMeta['scope'];
   capture: PageCapture;
+  /** The user's edits of the tailored CV; null until the first edit. */
+  cvDraft: CvDraft | null;
   /** Null when the result was reused from earlier in this session. */
   durationMs: number | null;
 }

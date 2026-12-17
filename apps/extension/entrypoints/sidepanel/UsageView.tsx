@@ -5,7 +5,7 @@ const STAGE_NAMES: Record<Stage, string> = {
   extract: 'Reading the job',
   eligibility: 'Eligibility',
   criteria: 'Criteria',
-  match: 'About me match',
+  match: 'Background match',
   tailor: 'Tailoring the CV',
 };
 

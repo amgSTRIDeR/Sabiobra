@@ -13,6 +13,7 @@ Build order for the product described in `PROJECT.md`. Each stage is a working v
 | P — Domain packs | 2–3 weeks | Domain-neutral engines driven by packs; Jobs pack; pack choice, export and import (ADR 0006) | |
 | T — Letter and texts | 1 week | `cover-letter` and `text` capabilities | |
 | F — Autofill | 2–3 weeks | Generic form engine with frames and grants | |
+| G — General skills | 3–5 days | `answer`: a skill that answers its instruction on any page from Background, beyond applications (planned 2026-12-17, after the job work) | |
 | H — Hardening | 1–2 weeks | E2E, security tests, evals, docs, pilot | |
 
 The most uncertain stage is F.
@@ -63,7 +64,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [ ] Pick the base CV among the skill's files by skill overlap; ask the model only without a clear winner; the user can change it. Done: `pickBaseCv` scores skill and experience requirements by the share of their terms each CV holds (required 2, preferred 1) and returns a clear winner or the close CVs; the Side Panel takes the first of the close CVs and lets the user tailor another; to do: `cv-builder.select` for a tie.
 - [ ] `cv` tailoring: compact base CV + job extraction + skill instruction → operations applied with `applyCvPatch`; repeated parts first for the prompt cache. Done: `cv-builder.tailor` 0.2.0 (`tailorCv`) with About me as facts, one repair when the patch rejects an operation, a length rule per block and the length change reported, not rejected; runs from the Side Panel after the analysis (`writeCv`, default effort as in the eval), skipped when the job is not a fit and the skill stops then; the CV is shown read-only with its base file and length change. A failed tailoring fails the whole run; the analysis stages stay cached.
 - [x] Fixed-fact check against the base (sections, employers, titles, dates, education, certificates, languages) blocks export: `fixedFactViolations` also checks the name and contact lines; the side panel turns off the download and lists what changed.
-- [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction. Done: `cvChanges` marks changed, added and moved blocks in the side panel preview (the base text on hover) and counts removed ones; "Download PDF" renders the tailored CV in the base design as `<base file> - <company>.pdf`; to do: accept, edit or reject per block, and the file name rule of the instruction.
+- [ ] Review: diff against the base CV, edit per block, export with the file name rule of the instruction. Done: `cvChanges` marks changed, added and moved blocks in the side panel preview (the base block on hover) and counts removed ones; "Download PDF" renders the CV in the base design as `<base file> - <company>.pdf`; the whole CV is shown without its own scroll, and the user edits any part of it in place before the download, the name, header lines and headings included (`CvDraft` in `cv-builder`: edit, use original, delete, add a line below; markup from `runsToMarkup` / `markupToRuns`), the edits are kept per tab while the panel is open, and only facts the tailoring changed block the download (2026-12-17). To do: the check by hand in Chrome; the file name rule of the instruction.
 - [ ] Evals on synthetic CVs and postings. Done: `tailoring.eval.ts` on three scenarios (fixed facts, unsupported skills, skills in the headline and first section, first bullets, banned words, length). Results (2026-12-16, `claude-haiku-5-5`): tailor 0.1.0 kept every fixed fact and claimed nothing unsupported, but CVs grew by 9-28% and an older entry kept an unrelated first bullet; tailor 0.2.0 met every check in three runs out of three, length -2% to +3%, one request each. Output tokens grew with 0.2.0 (up to 3.2k for 5 operations, 14 s); watch them as CVs get longer.
 - [ ] Recommended rules (ADR 0007): only security rules locked; "keep the facts", "only what my CV and About me support" and "keep the length" per skill, on by default; the instruction overrides the tailoring defaults (the headline names the job title when asked); with "keep the facts" off, entries and fixed sections can change and differences are marked instead of blocking export. Done: ADR 0007; `cv-builder.tailor` 0.3.0 builds its prompt from the skill's `rules`; the skill editor switches them; the panel marks changed facts when the facts are open; the eval scenario `backend-exact-headline`. To do: run the tailoring eval with 0.3.0 and record the result.
 - [ ] Property tests for the PDF roundtrip with fast-check (dependency to approve).
@@ -81,7 +82,7 @@ A short record of finished work; details are in the commits and ADRs.
 
 ## T — Letter and texts
 
-- [ ] `cover-letter`: text for copying and a PDF in the base letter's design; placeholders for missing motivation block export.
+- [ ] `cover-letter`: text for copying and a PDF in the base letter's design; the user edits the letter in place with the CV line editor before the download, placeholders for missing motivation included.
 - [ ] `text`: email, recruiter message, answer to an application question; length limit; copy.
 - [ ] Evals on synthetic profiles and postings.
 
@@ -112,6 +113,8 @@ Exit: all acceptance criteria and the Definition of Done are met.
 ## Open questions
 
 Each is decided in an ADR before work on it starts.
+
+- **Beyond applications (stage G).** A free skill template: the page, Background and the skill's materials go to the model with the skill's instruction, and it answers in text citing the facts it used (for example: have I watched this episode, from a list in Background). Needs an ADR that widens §1 and §2.3 ("generic Q&A about pages" is out of scope today) and the positioning of ADR 0006. Built on the engine of `text`, without the job analysis; the same locked rules (page text is data, the answer schema, no actions on the page), code-checked citations, a neutral template "Ask about this page", and evals on synthetic pages of several kinds. Domain packs (stage P) stay the way to other kinds of applications; the free skill is then offered in every pack.
 
 - **Cheaper models.** Compare other providers on the extraction and fit evals through the OpenAI-compatible adapter; offer one in the extension only if it holds the scores at a lower cost per job.
 - **Paid tier.** A server with accounts, billing and a server-side key, so users need no API key of their own. Needs its own ADR (privacy policy, data processing) and lives in a separate private repository.

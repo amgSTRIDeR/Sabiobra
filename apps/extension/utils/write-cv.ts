@@ -37,6 +37,8 @@ export type CvOutcome = {
   violations: string[];
   /** Whether a changed fact blocks the download: the skill keeps "Keep the facts of my CV" on (ADR 0007). */
   factsLocked: boolean;
+  /** The base CV, which the user's edits are checked against. */
+  base: CvFile['document'];
   /** The design of the base CV, to render the tailored one in. */
   style: CvFile['style'];
 };
@@ -155,6 +157,7 @@ export async function writeCv(
       changes: cvChanges(chosen.document, tailored.operations, { fixedFacts: input.skill.rules.keepFacts }),
       violations: fixedFactViolations(chosen.document, tailored.document),
       factsLocked: input.skill.rules.keepFacts,
+      base: chosen.document,
       style: chosen.style,
     },
     usage: counter.usage({ reused }),

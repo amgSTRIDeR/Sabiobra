@@ -14,24 +14,24 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 2. **Result.** Whatever the skill made, read top-down as a timeline on a thin line:
    - "Read the whole page" or "Read the selection", with the subject "what · who" from the pack (ADR 0006); for jobs, job title · company, else the page title;
    - Fit: the verdict as a small ring with the score, the points to check, "Fit details";
-   - CV: the file and its download.
+   - CV: the whole tailored CV (no scroll of its own: the panel scrolls) with its changes marked, each part, name and headings included, edited in place by a click (Done, Cancel, Use original, Add a line below, Delete; Enter applies, Escape cancels), and its download.
 
    A part the skill did not make is not shown: a skill may check fit without a CV, or write a CV without checking fit. Fit and CV are not separate steps.
 
 ## Reading the page
 
-The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch. Above the skills, a sentence says what a skill will read; it has no surface of a control, so it does not look like a switch. Its value sits in a dashed frame, in the cue colour for the selected text. There is no icon.
+The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch. Under the skill buttons, one quiet line says what a skill will read, with the hint after a dot; the zone label sits close to the buttons, so the action comes first; it has no surface of a control, so it does not look like a switch. Its value sits in a dashed frame, in the cue colour for the selected text. There is no icon.
 
 | State | Sentence | Hint |
 | --- | --- | --- |
-| No selection | Runs on [the whole page] | Select text on the page to run on it instead. |
-| Text selected | Runs on [the selected text] | Clear the selection to run on the whole page. |
+| No selection | Runs on [the whole page] | · select text to narrow it |
+| Text selected | Runs on [the selected text] | · clear it to use the whole page |
 
 The "Captured text" preview moves under "Details".
 
 ## Header
 
-Settings (a gear on a raised background, Back while settings are shown) on the left, then the theme switch (sun or moon); the title "Settings" on the right while they are shown. Chrome already shows the name and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
+Settings (a gear on a raised background, Back while settings are shown) on the left, then the theme switch (sun or moon); the title "Settings" on the right while they are shown. Chrome already shows the name, "Sabiobra – Application Assistant", and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
 
 ## Themes
 
@@ -61,6 +61,10 @@ Statuses:
 - Seeing a live selection before a run needs access to the tab. Without an always-allowed site, the hint shows the default text, and after navigating the user clicks the icon again (ADR 0005).
 - UI texts stay in English (§2.2). Labels such as "Check before applying" come from the pack.
 - The panel asks the tab whether text is selected when the pointer enters the panel or the panel is shown; only a yes or no leaves the page.
-- Not built yet: the CV download and its review ("Download PDF", "Review" on the card) wait for the CV export (§10.2); the labels come from the pack with stage P.
+- The CV step has no card of its own (2026-12-17): one muted line above the document (file · changes · edits · length; why this CV was picked on hover of the file name), the white document, a legend of small colour squares with one faint hint line ("Click a line to edit it"), then "Download PDF", the one lime element. Notes come after it, only when there is something to say: a close pick of the CV, a CV much longer than its base, changed facts (ochre text when they block the download), then "Tailor another CV" as one row with its list.
+- Tooltips are the panel's own, not the browser's title: soft, in the raised colour of the theme (surface2 with a line border), easing in after 0.35 s and going at once, kept inside the panel. A disabled skill still shows why it is off.
+- Lines the user edited are marked "Edited" in blue-grey (#DDE6F1) on the white preview, next to the changes of the tailoring. Hovering or focusing a marked line shows its base version under it, in a dark tooltip headed "Was" that keeps its bold text and the layout of an entry; it eases in after 0.3 s, moving 3 px, and goes at once; there is no browser title. The labels come from the pack with stage P.
+- Access to the tab is a quiet line above the skills, not a badge on the icon: "<host> · always allowed" with a grass dot and a quiet "Remove" (text, no cross), "<host> · this visit only" with an "Always allow" button that looks like a skill button but round; both buttons are 30 px high, so the line does not move when one replaces the other. Without access the skills zone and the result are hidden; the panel shows only a raised block (a tab switched back to shows what it had at once; a new tab or page shows the outline of the skills zone, shimmering softly after 0.15 s, until its access is known), which eases in once while its icon breathes twice and its arrow nudges towards the toolbar four times: the extension icon, "Click the Sabiobra icon to read this page ↗" (arrow in the cue colour) and the shortcut. While the panel is open on such a tab, the toolbar icon breathes twice (scale 1 → 0.84 → 1, about a second) and then keeps a small ink dot on a white ring in its top-right corner, until the tab can be read or the panel closes.
 - The fonts of the mockup (Space Grotesk, Inter) are not bundled: the panel uses them only when installed and falls back to the system font, since an extension page loads no web fonts from the network.
 - The user checks the panel by hand in Chrome in both themes.
+- In settings, a skill's instruction grows with its text (`field-sizing: content`), with no scroll of its own. About me is a list of facts in one field: each fact a row with a cue-coloured dot in its vertical centre (hollow while empty) and a hairline between rows, growing as it wraps. Enter starts the next fact, Shift+Enter stays in the fact, Backspace at the start joins the fact before, arrows move between facts, and a pasted text with several lines becomes several facts. It is stored as before, a fact per line, which is what the model cites.

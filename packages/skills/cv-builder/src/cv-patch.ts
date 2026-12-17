@@ -1,4 +1,4 @@
-import { plainText, SchemaInvalidError, type CvBlock, type CvDocument } from '@sabiobra/contracts';
+import { SchemaInvalidError, type CvBlock, type CvDocument, type TextRun } from '@sabiobra/contracts';
 import { cvView, type CvViewOptions, HEADLINE_ID, isFixedSection, parseBlockText } from './cv-view';
 
 /** What `cv-builder.tailor` answers with instead of a whole CV (ADR 0003, token budget). */
@@ -8,13 +8,18 @@ export type CvOperation =
   | { op: 'delete'; id: string }
   | { op: 'move'; id: string; after: string };
 
-/** How a block of the tailored CV differs from the base CV, for the user to see what changed. */
-export type BlockChange = { kind: 'added' } | { kind: 'changed'; before: string } | { kind: 'moved' };
+/**
+ * How a block of the tailored CV differs from the base CV, for the user to see what changed and to
+ * go back to it: `original` is the base block, null for a line that is not in the base. `edited`
+ * marks the user's own edits in the side panel.
+ */
+export type BlockChange =
+  { kind: 'added' } | { kind: 'changed'; original: CvBlock } | { kind: 'moved' } | { kind: 'edited'; original: CvBlock | null };
 
 /** The changes of a patch, laid out like the patched CV: one entry per section and block. */
 export interface CvChanges {
-  /** The base headline when the headline was replaced. */
-  headline: { before: string } | null;
+  /** The base headline when the tailoring or the user replaced it. */
+  headline: { kind: 'changed' | 'edited'; original: TextRun[] } | null;
   blocks: (BlockChange | null)[][];
   /** Base blocks that were deleted. */
   removed: number;
@@ -109,17 +114,17 @@ function patch(
       if (!view.headline) throw reject('This CV has no headline to replace');
       // The headline keeps the weight of the base one.
       const bold = header.lines[0]!.every((run) => run.bold);
-      headline ??= { before: plainText(base.header.lines[0]!) };
+      headline ??= { kind: 'changed', original: structuredClone(base.header.lines[0]!) };
       header.lines[0] = parseBlockText(operation.text, view.links).map((run) => (bold ? { ...run, bold: true } : run));
     } else if (operation.op === 'replace' && !fixedFacts && find(operation.id).item?.block.kind === 'entry') {
       const item = find(operation.id).item!;
       const entry = item.block as Extract<CvBlock, { kind: 'entry' }>;
-      if (item.change?.kind !== 'changed') item.change = { kind: 'changed', before: entryText(entry) };
+      if (item.change?.kind !== 'changed') item.change = { kind: 'changed', original: entry };
       item.block = parseEntryText(operation.text, entry.dates.length > 0, view.links);
     } else if (operation.op === 'replace') {
       const { item } = editable(operation.id);
       if (item.block.kind !== 'entry') {
-        if (item.change?.kind !== 'changed') item.change = { kind: 'changed', before: plainText(item.block.runs) };
+        if (item.change?.kind !== 'changed') item.change = { kind: 'changed', original: item.block };
         item.block = { kind: item.block.kind, runs: parseBlockText(operation.text, view.links) };
       }
     } else if (operation.op === 'delete') {
@@ -146,10 +151,6 @@ function patch(
     },
     changes: { headline, blocks: sections.map((section) => section.items.map((item) => item.change)), removed },
   };
-}
-
-function entryText(entry: Extract<CvBlock, { kind: 'entry' }>): string {
-  return entry.dates.length > 0 ? `${plainText(entry.title)} | ${plainText(entry.dates)}` : plainText(entry.title);
 }
 
 /** An entry line as the view writes it: the dates, when the base entry has them, follow the last " | ". */

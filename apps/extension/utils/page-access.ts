@@ -18,10 +18,9 @@ export async function probePageAccess(executeScript: ExecuteScript, tabId: numbe
   }
 }
 
-export function accessIndicator(hasAccess: boolean): { badgeText: string; title: string } {
-  return hasAccess
-    ? { badgeText: '✓', title: 'Sabiobra can read this tab' }
-    : { badgeText: '', title: 'Click to allow Sabiobra to read this tab' };
+/** The tooltip of the toolbar icon; there is no badge, which would cover the icon: the panel says it. */
+export function accessTitle(hasAccess: boolean): string {
+  return hasAccess ? 'Sabiobra can read this tab' : 'Click to allow Sabiobra to read this tab';
 }
 
 /** The message the page sends when its selection changes; it carries only a yes or no. */

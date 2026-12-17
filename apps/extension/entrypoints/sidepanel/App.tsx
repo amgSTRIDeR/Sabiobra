@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSetupStatus } from '@/hooks/use-ready-models';
 import { useSavedLibrary } from '@/hooks/use-saved-library';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
+import { accessView } from '@/utils/access-view';
+import { PANEL_PORT } from '@/utils/action-icon';
 import { tabResults } from '@/utils/analysis-cache';
 import type { SettingsTab } from '@/utils/settings-tab';
 import type { SetupStatus } from '@/utils/setup-status';
 import { useTheme } from '@/components/brand';
+import { Tooltip } from '@/components/Tooltip';
 import { Header } from './Header';
 import { JobAnalysis } from './JobAnalysis';
 import './panel.css';
@@ -17,6 +20,7 @@ export function App() {
   const setup = useSetupStatus();
   const ready = setup?.ready ? setup : null;
   const access = usePageAccess();
+  const accessShown = useAccessView(access);
   const userContext = useUserContext();
   const skills = useSavedSkills();
   const library = useSavedLibrary();
@@ -37,6 +41,12 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.view = view;
   }, [view]);
+
+  // While this port is open the toolbar icon asks for a click on tabs the panel cannot read.
+  useEffect(() => {
+    const port = browser.runtime.connect({ name: PANEL_PORT });
+    return () => port.disconnect();
+  }, []);
 
   // A result belongs to the page it was made from: a tab forgets it when it navigates or closes.
   useEffect(() => {
@@ -62,18 +72,26 @@ export function App() {
       <main className="panel-body" hidden={view !== 'run'}>
         <SetupLine setup={setup} onOpen={() => openSettings('model')} />
         {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
-        <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
-        <JobAnalysis
-          // Each tab shows its own result; a skill still running for it is joined again.
-          key={tabId ?? 'none'}
-          tabId={tabId}
-          selected={selected}
-          ready={ready}
-          userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
-          skills={skills === 'unreadable' ? null : skills}
-          library={library === 'unreadable' ? null : library}
-          onOpenSettings={openSettings}
+        <AccessStatus
+          key={access.status === 'granted' ? (access.site ?? 'none') : access.status}
+          access={access}
+          view={accessShown}
         />
+        {/* Without access there is nothing to run a skill on: only the way to give access shows. */}
+        {accessShown === 'wait' && <AccessWait />}
+        {accessShown === 'skills' && (
+          <JobAnalysis
+            // Each tab shows its own result; a skill still running for it is joined again.
+            key={tabId ?? 'none'}
+            tabId={tabId}
+            selected={selected}
+            ready={ready}
+            userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
+            skills={skills === 'unreadable' ? null : skills}
+            library={library === 'unreadable' ? null : library}
+            onOpenSettings={openSettings}
+          />
+        )}
       </main>
       {settingsVisited && (
         <main className="panel-body" hidden={view !== 'settings'}>
@@ -82,6 +100,31 @@ export function App() {
       )}
     </>
   );
+}
+
+/**
+ * While the access of a new tab or page is checked: the outline of the skills zone, shimmering, so
+ * the panel shows it is busy and nothing moves when the skills come. It shows only after a moment,
+ * so a quick check does not flash it.
+ */
+function AccessWait() {
+  return (
+    <section className="skills skills-wait" aria-busy="true" aria-label="Checking access to this tab">
+      <span className="wait-bar wait-label" />
+      <div className="wait-row">
+        <span className="wait-bar wait-skill" />
+        <span className="wait-bar wait-skill wait-skill-short" />
+      </div>
+      <span className="wait-bar wait-line" />
+    </section>
+  );
+}
+
+/** What the panel shows for the tab's access, remembering whether each tab seen could be read. */
+function useAccessView(access: PageAccess): ReturnType<typeof accessView> {
+  const known = useRef(new Map<number, boolean>());
+  if (access.status !== 'checking' && access.tabId !== null) known.current.set(access.tabId, access.status === 'granted');
+  return accessView(access, known.current);
 }
 
 /** What is still missing before a skill can run, with the way to settings; once ready, Settings sit in the header. */
@@ -99,45 +142,87 @@ function SetupLine(props: { setup: SetupStatus | undefined; onOpen: () => void }
 }
 
 /**
- * Whether the tab can be read, and how to make it so: the icon or its shortcut once (activeTab),
- * then "Always allow" for the site, so later visits need no click (ADR 0005).
+ * Whether the tab can be read, said in the panel instead of a badge on the icon: the site and its
+ * access, with "Always allow" when it is read for this visit only; without access, the icon or its
+ * shortcut once (activeTab), so later visits need no click (ADR 0005).
  */
-function AccessStatus(props: { access: PageAccess }) {
-  const { access } = props;
+function AccessStatus(props: { access: PageAccess; view: ReturnType<typeof accessView> }) {
+  const { access, view } = props;
   const shortcut = useActionShortcut();
   const [refused, setRefused] = useState(false);
 
-  if (access.status === 'checking') return <p role="status">Checking access to this tab…</p>;
-  if (access.status === 'denied') {
+  if (view === 'wait') return null;
+  if (view === 'ask') {
     return (
-      <p role="alert">
-        Sabiobra cannot read this tab yet. Click the Sabiobra icon in the toolbar
-        {shortcut !== null && (
-          <>
-            {' '}
-            or press <kbd>{shortcut}</kbd>
-          </>
-        )}
-        . Chrome pages and the Web Store cannot be read.
+      <section className="access-ask" role="status" aria-label="Access to this tab">
+        <img className="access-icon" src="/icon/48.png" alt="" width={36} height={36} />
+        <div>
+          <p className="access-title">
+            Click the Sabiobra icon to read this page
+            <span className="access-arrow" aria-hidden="true">
+              ↗
+            </span>
+          </p>
+          <p className="access-text">
+            It is in the toolbar, above this panel
+            {shortcut !== null && (
+              <>
+                {', or press '}
+                <kbd>{shortcut}</kbd>
+              </>
+            )}
+            . Chrome pages and the Web Store cannot be read.
+          </p>
+        </div>
+      </section>
+    );
+  }
+  // A tab known to be readable while it is checked again: the line comes back with the answer.
+  if (access.status !== 'granted') return null;
+  if (access.site === null) {
+    return (
+      <p className="site-line">
+        <span className="site-dot" aria-hidden="true" />
+        <span>Can read this tab for this visit.</span>
       </p>
     );
   }
-  if (access.site === null || access.allowed) return null;
 
   const site = access.site;
   const host = new URL(site.slice(0, -1)).host;
+  if (access.allowed) {
+    // The panel follows the removal through permissions.onRemoved; this visit keeps its one-time access.
+    const remove = () => void browser.permissions.remove({ origins: [site] });
+    return (
+      <p className="site-line">
+        <span className="site-dot site-dot-on" aria-hidden="true" />
+        <span>
+          <span className="site-host">{host}</span> · always allowed
+        </span>
+        <Tooltip text="Later visits will need a click on the icon again.">
+          <button type="button" className="site-button site-remove" onClick={remove}>
+            Remove
+          </button>
+        </Tooltip>
+      </p>
+    );
+  }
   const allow = () => {
     // Called straight from the click: Chrome asks only during a user gesture.
     void browser.permissions.request({ origins: [site] }).then((granted) => setRefused(!granted));
   };
   return (
-    <p>
-      Read with a one-time permission.{' '}
-      <button type="button" onClick={allow}>
-        Always allow on {host}
-      </button>{' '}
-      <small>so later visits need no click; revoke it in settings.</small>
-      {refused && <small role="status"> Not allowed; the icon still works each time.</small>}
+    <p className="site-line">
+      <span className="site-dot" aria-hidden="true" />
+      <span>
+        <span className="site-host">{host}</span> · this visit only
+      </span>
+      <Tooltip text="Later visits to this site need no click on the icon.">
+        <button type="button" className="site-button site-allow" onClick={allow}>
+          Always allow
+        </button>
+      </Tooltip>
+      {refused && <span role="status">Not allowed: the icon still works each time.</span>}
     </p>
   );
 }

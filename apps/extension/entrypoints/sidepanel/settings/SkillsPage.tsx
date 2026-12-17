@@ -52,7 +52,7 @@ const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off:
   },
   {
     rule: 'onlySupported',
-    label: 'Only what my CV and About me support',
+    label: 'Only what my CV and background support',
     on: 'No skill, tool, project or result that you have not listed.',
     off: 'The CV may claim what you have not listed. Check it before you send it.',
   },
@@ -334,7 +334,7 @@ function SkillCard(props: {
               value={draft.instruction}
               onChange={(event) => change({ ...draft, instruction: event.target.value })}
               maxLength={MAX_SKILL_INSTRUCTION_LENGTH}
-              rows={6}
+              className="auto-grow"
             />
           </label>
           <small>

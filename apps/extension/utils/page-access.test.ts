@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  accessIndicator,
+  accessTitle,
   probePageAccess,
   SELECTION_MESSAGE,
   selectionFromMessage,
@@ -29,16 +29,11 @@ describe('probePageAccess', () => {
   });
 });
 
-describe('accessIndicator', () => {
-  it('marks a readable tab on the toolbar icon', () => {
-    expect(accessIndicator(true)).toEqual({ badgeText: '✓', title: 'Sabiobra can read this tab' });
-  });
-
-  it('shows no badge and explains how to grant access otherwise', () => {
-    expect(accessIndicator(false)).toEqual({
-      badgeText: '',
-      title: 'Click to allow Sabiobra to read this tab',
-    });
+// No badge: it covers the icon; the panel says whether it can read the tab.
+describe('accessTitle', () => {
+  it('says on the toolbar icon whether the tab can be read', () => {
+    expect(accessTitle(true)).toBe('Sabiobra can read this tab');
+    expect(accessTitle(false)).toBe('Click to allow Sabiobra to read this tab');
   });
 });
 
