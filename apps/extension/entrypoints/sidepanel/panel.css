@@ -343,14 +343,14 @@
   padding-left: 18px;
 }
 .cv-preview {
-  max-height: 280px;
-  overflow: auto;
   padding: 12px 14px;
   border-radius: 12px;
   background: #ffffff;
   color: #1e2024;
   font-size: 12px;
   line-height: 1.55;
+  /* Shown in full: the panel scrolls, not the CV. Long links break anywhere. */
+  overflow-wrap: anywhere;
 }
 .cv-preview h4 {
   margin: 0 0 4px;
