@@ -28,7 +28,7 @@ The user works with four things:
 
 ### 1.2. Status
 
-Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates (the analysis part runs), settings in the side panel (ADR 0008), allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches. Planned: CV and letter generation, texts, Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
+Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates (the analysis part runs), settings in the side panel (ADR 0008), allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches, the tailored CV with its line editor, and texts (§10.4). Planned: letter generation, Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
 
 ## 2. Scope
 
@@ -148,6 +148,7 @@ sabiobra/
     skills/
       job-analyzer/            # extraction, eligibility, criteria, matching, verdict
       cv-builder/              # compact CV view, CV patches
+      text-writer/             # texts: emails, messages, answers
     browser-tools/             # page capture
     documents/                 # PDF reading and rendering
   tests/fixtures/              # synthetic job pages and fit scenarios
@@ -297,6 +298,11 @@ A skill is a button with a name, one or more capabilities run in a fixed order (
 
 **Goal:** plain text for the analysed job: an email, a message to a recruiter or an answer to an application question, under the skill instruction and a length limit. The text is shown for review and copied by the user; nothing is sent. An answer can be handed to Autofill as a proposed value with the normal approval cycle.
 
+- One request (`text-writer.write`) after the analysis, skipped when the job is not a fit and the skill stops then. It gets the job's title, company and requirements, About me with the skill's materials as facts with IDs (`f1`, …) before the job for the prompt cache, and the skill instruction, which overrides the defaults (English, plain text, first person, short and specific).
+- The answer is `{ text, factIds }`. Code rejects an empty text, a text over 2,000 characters and a fact ID that does not exist, with one repair. The 2,000 characters are a safety bound; the length the user wants is in the skill instruction, which the model follows and the panel's character count shows.
+- Locked: the data is untrusted, no links, email addresses or phone numbers the facts do not hold, and what the data lacks (a name, a link) becomes a placeholder such as `[[recruiter's name]]`, never an invention. "Only what my CV and About me support" is a recommended rule the skill may switch off (ADR 0007).
+- The panel shows the text in a field that grows with it, for the user to edit (kept per tab while the panel is open, "Use original" puts it back), with the character count, a lime "Copy", the facts the text is based on, and a note listing the placeholders still in the text. Placeholders never block the copy.
+
 ### 10.5. Suggest a skill
 
 One request with About me, the criteria, the job (the extraction when one exists, otherwise the captured page) and the user's skills (ID, name, capabilities). The answer is a list of skill IDs from that set, each with a short reason; an unknown ID is `SCHEMA_INVALID`. The model starts nothing; the user clicks the skill. After an analysis, code lists the skills that apply without a model call.
@@ -381,7 +387,7 @@ On any ambiguity the action is refused and the user fills manually.
 - `Dockerfile.dev`, `docker-compose.dev.yml` and `.devcontainer/` provide Node.js LTS, pnpm (pinned by `packageManager` in `package.json` through Corepack), git and agent tooling.
 - The WXT dev server listens on port 3000 in the container, published on host loopback only (`127.0.0.1:3000`). Chrome runs on the host and loads the unpacked build from `apps/extension/.output/chrome-mv3/`.
 - A development manifest `key` (public key only) gives a stable extension ID; the private key is never committed.
-- Unit and integration tests mock every provider. LLM evals (`pnpm eval`) run in the one-off `eval` service, started from the host with `docker compose -f docker-compose.dev.yml run --rm eval`, with the key from the host environment of that run. Two evals: extraction on `tests/fixtures/job-postings`, and fit (matching, eligibility and criteria) on `tests/fixtures/fit`; `run --rm eval pnpm eval fit` runs one. `SABIOBRA_EVAL_PROVIDER`, `SABIOBRA_EVAL_MODEL` and `SABIOBRA_EVAL_EFFORT` choose the model; runs send the synthetic fixtures only and report counts.
+- Unit and integration tests mock every provider. LLM evals (`pnpm eval`) run in the one-off `eval` service, started from the host with `docker compose -f docker-compose.dev.yml run --rm eval`, with the key from the host environment of that run. Evals: extraction on `tests/fixtures/job-postings`, fit (matching, eligibility and criteria) on `tests/fixtures/fit`, location on `tests/fixtures/location`, CV tailoring on `tests/fixtures/cv-tailoring` and texts on `tests/fixtures/texts`; `run --rm eval pnpm eval fit` runs one. `SABIOBRA_EVAL_PROVIDER`, `SABIOBRA_EVAL_MODEL` and `SABIOBRA_EVAL_EFFORT` choose the model; runs send the synthetic fixtures only and report counts.
 
 ### 14.2. Commands
 

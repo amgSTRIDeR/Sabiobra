@@ -11,7 +11,7 @@ Build order for the product described in `PROJECT.md`. Each stage is a working v
 | K — Profile, library, skills | 2 weeks | Form card, shared library, configurable skills, templates, suggestions (ADR 0004) | next |
 | CV — Tailored CV | 1–2 weeks | `cv` capability with fixed-fact check, review and export | started |
 | P — Domain packs | 2–3 weeks | Domain-neutral engines driven by packs; Jobs pack; pack choice, export and import (ADR 0006) | |
-| T — Letter and texts | 1 week | `cover-letter` and `text` capabilities | |
+| T — Letter and texts | 1 week | `cover-letter` and `text` capabilities | started |
 | F — Autofill | 2–3 weeks | Generic form engine with frames and grants | |
 | G — General skills | 3–5 days | `answer`: a skill that answers its instruction on any page from Background, beyond applications (planned 2026-12-17, after the job work) | |
 | H — Hardening | 1–2 weeks | E2E, security tests, evals, docs, pilot | |
@@ -83,8 +83,8 @@ A short record of finished work; details are in the commits and ADRs.
 ## T — Letter and texts
 
 - [ ] `cover-letter`: text for copying and a PDF in the base letter's design; the user edits the letter in place with the CV line editor before the download, placeholders for missing motivation included.
-- [ ] `text`: email, recruiter message, answer to an application question; length limit; copy.
-- [ ] Evals on synthetic profiles and postings.
+- [ ] `text`: email, recruiter message, answer to an application question; length limit; copy. Done (2026-12-17, branch `feat/recruiter-text`): package `text-writer` with `writeText` (prompt `text-writer.write` 0.1.0, `{ text, factIds }`, cited facts checked, a 2,000-character bound, `[[…]]` placeholders instead of invented data, one repair); the side panel runs it after the analysis with cache, usage and "stop when not a fit", and shows an editable field that grows with the text, the character count, a lime Copy, "Based on" facts and a non-blocking placeholder note. To do: the check by hand in Chrome; the eval run on the host; hand-off of an answer to Autofill (stage F).
+- [ ] Evals on synthetic profiles and postings. Done: `text.eval.ts` on three scenarios in `tests/fixtures/texts` (recruiter message, an email with a missing name and link, a short application answer): length within the instruction, mentioned and unsupported terms, banned words, placeholders, contacts not in the facts, cited facts. To do: run it and record the result.
 
 ## F — Autofill
 
