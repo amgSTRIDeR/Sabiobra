@@ -70,8 +70,8 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
     <section aria-labelledby="background-heading">
       <h2 id="background-heading">Background</h2>
       <p className="lead">
-        Skills, experience, where you live and can work, citizenship: what skills should know. Sent to the model with the job;
-        stored only in this browser.
+        What your skills should know, a fact per row: for jobs, your skills, experience, where you live and can work. Sent to the
+        model with the page when a skill runs; stored only in this browser.
       </p>
 
       {state.status === 'unreadable' && (
