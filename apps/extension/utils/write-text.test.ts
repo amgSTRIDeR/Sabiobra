@@ -16,6 +16,7 @@ const skill: Skill = {
   instruction: 'At most 600 characters.',
   stopWhenNotFit: true,
   templateId: 'recruiter-message',
+  letterTextId: null,
   rules: RECOMMENDED_RULES,
 };
 

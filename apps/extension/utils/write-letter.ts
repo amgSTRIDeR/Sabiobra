@@ -1,7 +1,16 @@
-import { modelChoiceKey, type DocumentLibrary, type LibraryFile, type ModelChoice, type Skill } from '@sabiobra/contracts';
+import {
+  type DocumentLibrary,
+  type FormCard,
+  type LibraryFile,
+  type LetterStyle,
+  modelChoiceKey,
+  type ModelChoice,
+  type Skill,
+} from '@sabiobra/contracts';
 import type { ResultCache } from '@sabiobra/core';
 import type { Generate, JobExtraction, Verdict } from '@sabiobra/job-analyzer';
-import { LETTER_PROMPT_VERSION, type TextJob, type WrittenLetter, writeLetter } from '@sabiobra/text-writer';
+import { LETTER_PROMPT_VERSION, type LetterBase, type TextJob, type WrittenLetter, writeLetter } from '@sabiobra/text-writer';
+import { cardHeader } from './letter-header';
 import { meter, type StageUsage } from './usage';
 
 export interface LetterRunInput {
@@ -13,17 +22,18 @@ export interface LetterRunInput {
   model: ModelChoice;
   /** The date of the run as YYYY-MM-DD, for a dated letter. */
   today: string;
+  /** The form card, for the header of a letter without a PDF sample; null when it cannot be read. Never sent. */
+  card: FormCard | null;
 }
 
-type LetterFile = Extract<LibraryFile, { kind: 'letter' }>;
+/** What the letter was written from, as the panel names it; the style of a PDF sample renders it. */
+export type LetterSource =
+  { kind: 'letter'; fileName: string; style: LetterStyle } | { kind: 'text'; fileName: string } | { kind: 'none' };
 
 export type LetterOutcome = {
   status: 'written';
-  fileId: string;
-  fileName: string;
+  source: LetterSource;
   written: WrittenLetter;
-  /** The design of the sample letter, to render the written one in. */
-  style: LetterFile['style'];
   /** The skill lets the letter say what the facts do not show ("Only what my CV and background support" off). */
   factsOpen: boolean;
 };
@@ -31,13 +41,27 @@ export type LetterOutcome = {
 /** The cover letter part of a skill run, as the side panel shows it. */
 export type LetterResult = (LetterOutcome & { usage: StageUsage }) | { status: 'skipped'; reason: string };
 
-/** The skill's first letter, the sample the cover letter is written from; undefined when it has none. */
-function sampleLetter(skill: Skill, library: DocumentLibrary): LetterFile | undefined {
-  for (const id of skill.fileIds) {
-    const file = library.files.find((candidate) => candidate.id === id);
-    if (file?.kind === 'letter') return file;
+type LetterFile = Extract<LibraryFile, { kind: 'letter' }>;
+
+/**
+ * What the skill writes its letter from (PROJECT.md §10.3): its first PDF letter; else its text
+ * sample; else nothing. Without a PDF the header comes from the form card.
+ */
+function letterBase(skill: Skill, library: DocumentLibrary, card: FormCard | null): { base: LetterBase; source: LetterSource } {
+  const files = skill.fileIds.map((id) => library.files.find((file) => file.id === id));
+  const pdf = files.find((file): file is LetterFile => file?.kind === 'letter');
+  if (pdf !== undefined) {
+    return {
+      base: { kind: 'letter', document: pdf.document },
+      source: { kind: 'letter', fileName: pdf.fileName, style: pdf.style },
+    };
   }
-  return undefined;
+  const header = cardHeader(card);
+  const text = library.files.find((file) => file.id === skill.letterTextId);
+  if (text?.kind === 'text') {
+    return { base: { kind: 'text', text: text.text, header }, source: { kind: 'text', fileName: text.fileName } };
+  }
+  return { base: { kind: 'none', header }, source: { kind: 'none' } };
 }
 
 function letterJob(extraction: JobExtraction): TextJob {
@@ -47,19 +71,13 @@ function letterJob(extraction: JobExtraction): TextJob {
     requirements: extraction.requirements.map(({ text, importance }) => ({ text, importance })),
   };
 }
-
-function sampleKey(skill: Skill, library: DocumentLibrary) {
-  const sample = sampleLetter(skill, library);
-  return sample === undefined ? null : [sample.id, sample.document];
-}
-
 /** Fingerprint of everything the letter depends on. */
 export function letterKey(input: LetterRunInput): string {
   return JSON.stringify([
     'text-writer.letter',
     LETTER_PROMPT_VERSION,
     modelChoiceKey(input.model),
-    sampleKey(input.skill, input.library),
+    letterBase(input.skill, input.library, input.card).base,
     letterJob(input.extraction),
     input.aboutMe.trim(),
     input.today,
@@ -78,7 +96,7 @@ export function letterRunKey(previousKey: string, run: Omit<LetterRunInput, 'ext
     previousKey,
     LETTER_PROMPT_VERSION,
     modelChoiceKey(run.model),
-    sampleKey(run.skill, run.library),
+    letterBase(run.skill, run.library, run.card).base,
     run.aboutMe.trim(),
     run.today,
     run.skill.instruction.trim(),
@@ -96,8 +114,8 @@ export function letterSkipReason(skill: Skill, verdict: Verdict | null): string 
 }
 
 /**
- * Writes the skill's cover letter for the analysed job from its first sample letter (PROJECT.md
- * §10.3): the sample's header and design, the body written anew. It is only shown, never sent.
+ * Writes the skill's cover letter for the analysed job from its PDF letter, its text sample or nothing (PROJECT.md
+ * §10.3); the body is written anew. It is only shown, never sent.
  */
 export async function writeJobLetter(
   generate: Generate,
@@ -105,8 +123,7 @@ export async function writeJobLetter(
   input: LetterRunInput,
   signal: AbortSignal,
 ): Promise<{ outcome: LetterOutcome; usage: StageUsage }> {
-  const sample = sampleLetter(input.skill, input.library);
-  if (sample === undefined) throw new Error('The skill has no sample letter');
+  const { base, source } = letterBase(input.skill, input.library, input.card);
   const counter = meter('letter', input.model, generate);
   const { value: written, reused } = await cache.getOrCompute(letterKey(input), () =>
     writeLetter(
@@ -114,7 +131,7 @@ export async function writeJobLetter(
       {
         job: letterJob(input.extraction),
         aboutMe: input.aboutMe,
-        sample: sample.document,
+        base,
         today: input.today,
         skillInstruction: input.skill.instruction,
         rules: input.skill.rules,
@@ -126,10 +143,8 @@ export async function writeJobLetter(
   return {
     outcome: {
       status: 'written',
-      fileId: sample.id,
-      fileName: sample.fileName,
+      source,
       written,
-      style: sample.style,
       factsOpen: !input.skill.rules.onlySupported,
     },
     usage: counter.usage({ reused }),

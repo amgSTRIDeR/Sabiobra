@@ -88,7 +88,7 @@ describe(`Cover letters with ${MODEL_TEXT}`, () => {
     const input = {
       job: fixture.job,
       aboutMe: fixture.aboutMe,
-      sample: sampleLetter(fixture.sample),
+      base: { kind: 'letter' as const, document: sampleLetter(fixture.sample) },
       today: '2026-12-17',
       ...(fixture.skillInstruction === undefined ? {} : { skillInstruction: fixture.skillInstruction }),
     };

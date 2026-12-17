@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RECOMMENDED_RULES } from '@sabiobra/contracts';
+import { EMPTY_FORM_CARD, RECOMMENDED_RULES } from '@sabiobra/contracts';
 import type { DocumentLibrary, GenerateRequest, GenerateResult, LibraryFile, ModelChoice, Skill } from '@sabiobra/contracts';
 import { ResultCache } from '@sabiobra/core';
 import type { JobExtraction } from '@sabiobra/job-analyzer';
@@ -38,6 +38,7 @@ const skill: Skill = {
   instruction: 'Mention that I can start in March.',
   stopWhenNotFit: true,
   templateId: null,
+  letterTextId: null,
   rules: RECOMMENDED_RULES,
 };
 
@@ -60,6 +61,7 @@ const input: LetterRunInput = {
   aboutMe: 'Built React apps.\nLives in Lisbon.',
   model: haiku,
   today: '2026-12-17',
+  card: { ...EMPTY_FORM_CARD, fullName: 'Jordan Rivera', city: 'Lisbon' },
 };
 
 function answering(content: unknown) {
@@ -81,7 +83,11 @@ describe('writeJobLetter', () => {
     const generate = answering({ paragraphs: [['Dear team,'], ['I build React apps.']], factIds: ['f1'] });
     const { outcome, usage } = await writeJobLetter(generate, new ResultCache<WrittenLetter>(5), input, signal);
 
-    expect(outcome).toMatchObject({ status: 'written', fileId: first.id, fileName: 'Letter A.pdf', style, factsOpen: false });
+    expect(outcome).toMatchObject({
+      status: 'written',
+      source: { kind: 'letter', fileName: 'Letter A.pdf', style },
+      factsOpen: false,
+    });
     expect(outcome.written.document.header).toEqual({ name: 'Jordan Rivera', lines: [[{ text: 'Lisbon' }]] });
     expect(outcome.written.facts).toEqual([{ id: 'f1', text: 'Built React apps.' }]);
     expect(sent(generate)).toContain('Mention that I can start in March.');
@@ -90,11 +96,36 @@ describe('writeJobLetter', () => {
     expect(usage).toMatchObject({ stage: 'letter', model: haiku, requests: 1, reused: false });
   });
 
-  it('fails when the skill has no sample letter left', async () => {
+  it("writes from the skill's text sample when it has no PDF letter, under the header of the form card", async () => {
+    const generate = answering({ paragraphs: [['Dear team,'], ['Best,']], factIds: [] });
+    const fromText = { ...input, skill: { ...skill, fileIds: [material.id], letterTextId: material.id } };
+    const { outcome } = await writeJobLetter(generate, new ResultCache<WrittenLetter>(5), fromText, signal);
+
+    expect(outcome.source).toEqual({ kind: 'text', fileName: 'notes.txt' });
+    expect(outcome.written.document.header).toEqual({ name: 'Jordan Rivera', lines: [[{ text: 'Lisbon' }]] });
+    expect(outcome.written.document.paragraphs.at(-1)).toEqual([[{ text: 'Best,' }], [{ text: 'Jordan Rivera' }]]);
+    expect(sent(generate)).toContain('"sampleLetter":"x"');
+    // The form card never goes to the model.
+    expect(sent(generate)).not.toContain('Jordan Rivera');
+  });
+
+  it('prefers a PDF letter to a text sample, and writes with no sample when the skill has neither', async () => {
+    const both = { ...input, skill: { ...skill, letterTextId: material.id } };
+    const pdf = await writeJobLetter(answering({ paragraphs: [['Hi.']], factIds: [] }), new ResultCache(5), both, signal);
+    expect(pdf.outcome.source.kind).toBe('letter');
+
+    const generate = answering({ paragraphs: [['Hi.'], ['Best,']], factIds: [] });
+    const none = { ...input, skill: { ...skill, fileIds: [material.id] } };
+    const { outcome } = await writeJobLetter(generate, new ResultCache<WrittenLetter>(5), none, signal);
+    expect(outcome.source).toEqual({ kind: 'none' });
+    expect(sent(generate)).not.toContain('sampleLetter');
+  });
+
+  it('writes with no sample when the text sample was deleted from the library', async () => {
     const generate = answering({ paragraphs: [['Hi.']], factIds: [] });
-    const without = { ...input, skill: { ...skill, fileIds: [material.id] } };
-    await expect(writeJobLetter(generate, new ResultCache<WrittenLetter>(5), without, signal)).rejects.toThrow(/sample letter/);
-    expect(generate).not.toHaveBeenCalled();
+    const gone = { ...input, skill: { ...skill, fileIds: [], letterTextId: '00000000-0000-4000-8000-0000000000ff' } };
+    const { outcome } = await writeJobLetter(generate, new ResultCache<WrittenLetter>(5), gone, signal);
+    expect(outcome.source).toEqual({ kind: 'none' });
   });
 
   it('reuses a letter from earlier in the session', async () => {
@@ -155,5 +186,14 @@ describe('writeJobLetter with the facts open', () => {
     const open = { ...input, skill: { ...skill, rules: { ...RECOMMENDED_RULES, onlySupported: false } } };
     const { outcome } = await writeJobLetter(generate, new ResultCache<WrittenLetter>(5), open, signal);
     expect(outcome.factsOpen).toBe(true);
+  });
+});
+
+describe('letterKey with the base', () => {
+  it('changes with the text sample and the header of the form card', () => {
+    const fromText = { ...input, skill: { ...skill, fileIds: [], letterTextId: material.id } };
+    const key = letterKey(fromText);
+    expect(letterKey({ ...fromText, card: { ...EMPTY_FORM_CARD, fullName: 'Sam Okafor' } })).not.toBe(key);
+    expect(letterKey({ ...fromText, skill: { ...fromText.skill, letterTextId: null } })).not.toBe(key);
   });
 });

@@ -47,6 +47,7 @@ export function addSkill(skills: Skills, template: SkillTemplate | null): Skills
     instruction: base.instruction,
     stopWhenNotFit: base.stopWhenNotFit,
     templateId: base.id,
+    letterTextId: null,
     rules: { ...RECOMMENDED_RULES },
   };
   return { ...skills, skills: [...skills.skills, skill] };
@@ -108,8 +109,8 @@ const SLOTS: SkillSlot[] = [
     capability: 'cover-letter',
     kind: 'letter',
     label: 'Sample letter',
-    hint: 'A letter of yours as a PDF: its design and voice are kept.',
-    missing: 'Choose a sample letter: the skill writes a cover letter.',
+    hint: 'Optional. A PDF letter of yours keeps its design and voice; a text keeps the voice. Without one the letter follows a plain structure in a neutral design.',
+    missing: null,
   },
   {
     capability: null,
@@ -131,6 +132,9 @@ export function skillProblems(skill: Skill, library: DocumentLibrary): string[] 
   const kinds = new Set(files.flatMap((file) => (file ? [file.kind] : [])));
   const problems: string[] = [];
   if (files.includes(undefined)) problems.push('A file of this skill was deleted from the library.');
+  const letterText = skill.capabilities.includes('cover-letter') ? skill.letterTextId : null;
+  if (letterText !== null && !library.files.some((file) => file.id === letterText))
+    problems.push('The sample letter of this skill was deleted from the library.');
   for (const slot of skillSlots(skill.capabilities))
     if (slot.missing !== null && !kinds.has(slot.kind)) problems.push(slot.missing);
   return problems;

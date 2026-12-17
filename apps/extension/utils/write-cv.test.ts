@@ -55,6 +55,7 @@ const skill: Skill = {
   instruction: 'Keep it to one page.',
   stopWhenNotFit: true,
   templateId: 'cv-for-job',
+  letterTextId: null,
   rules: RECOMMENDED_RULES,
 };
 

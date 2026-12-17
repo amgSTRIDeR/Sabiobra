@@ -1,4 +1,4 @@
-import type { LetterDocument, LetterStyle, TextRun } from '@sabiobra/contracts';
+import { type LetterDocument, type LetterStyle, plainText, type TextRun } from '@sabiobra/contracts';
 import {
   deleteLetterLine,
   editLetterLine,
@@ -16,7 +16,7 @@ import {
 } from '@sabiobra/text-writer';
 import { Fragment, useState, type ReactNode } from 'react';
 import { tailoredFileName } from '@/utils/cv-file-name';
-import type { LetterResult } from '@/utils/write-letter';
+import type { LetterResult, LetterSource } from '@/utils/write-letter';
 import { DownloadIcon, Line, LineEditor, Runs, savePdf } from './DocumentLines';
 import { TimelineStep } from './Timeline';
 import { BasedOn, CopyButton, FactsOpenNote, PlaceholderNote } from './WrittenParts';
@@ -52,7 +52,9 @@ export function LetterStep(props: {
 
   const current = draft ?? startLetterDraft(letter.written.document);
   const text = letterText(current.document);
-  const placeholders = textPlaceholders(text);
+  const { header } = current.document;
+  // The header counts too: without a PDF sample and a name in the form card it asks for the name.
+  const placeholders = textPlaceholders([header.name, ...header.lines.map(plainText), text].join('\n'));
   const edits = letterEditCount(current);
   const words = text.split(/\s+/).filter((word) => word !== '').length;
 
@@ -67,14 +69,18 @@ export function LetterStep(props: {
     <TimelineStep mark="cue" title="Cover letter" last={last}>
       <section className="cv-result" aria-label="Cover letter">
         <p className="cv-meta">
-          From <span className="cv-file">{letter.fileName}</span> · {words} {words === 1 ? 'word' : 'words'}
+          <SourceLine source={letter.source} /> · {words} {words === 1 ? 'word' : 'words'}
           {edits > 0 && ` · ${edits} ${edits === 1 ? 'edit' : 'edits'}`}
         </p>
         <LetterPreview draft={current} open={open} onOpen={setOpen} onClose={() => setOpen(null)} apply={apply} />
         <p className="cv-legend cv-hint">
           Click a line to edit it{edits > 0 ? '; hover an edited one to see the written one' : ''}.
         </p>
-        <DownloadPdf document={current.document} style={letter.style} fileName={tailoredFileName(letter.fileName, company)} />
+        <DownloadPdf
+          document={current.document}
+          style={letter.source.kind === 'letter' ? letter.source.style : null}
+          fileName={tailoredFileName(letter.source.kind === 'none' ? 'Cover letter' : letter.source.fileName, company)}
+        />
         <CopyButton text={text} label="Copy the text" />
         <PlaceholderNote
           placeholders={placeholders}
@@ -182,19 +188,22 @@ function LetterPreview(props: {
   );
 }
 
-/** Renders the letter as the user left it in the sample's design and saves it; the renderer loads on the first click. */
-function DownloadPdf(props: { document: LetterDocument; style: LetterStyle; fileName: string }) {
+/**
+ * Renders the letter as the user left it in the design of its PDF sample, or in the neutral design
+ * without one (`style` null), and saves it; the renderer loads on the first click.
+ */
+function DownloadPdf(props: { document: LetterDocument; style: LetterStyle | null; fileName: string }) {
   const { document: letterDocument, style, fileName } = props;
   const [state, setState] = useState<'idle' | 'rendering' | 'failed'>('idle');
 
   const download = async () => {
     setState('rendering');
     try {
-      const [{ renderLetter }, { loadFonts }] = await Promise.all([
+      const [{ NEUTRAL_LETTER_STYLE, renderLetter }, { loadFonts }] = await Promise.all([
         import('@sabiobra/documents'),
         import('@sabiobra/documents/browser'),
       ]);
-      savePdf(await renderLetter(letterDocument, style, await loadFonts()), fileName);
+      savePdf(await renderLetter(letterDocument, style ?? NEUTRAL_LETTER_STYLE, await loadFonts()), fileName);
       setState('idle');
     } catch (error) {
       // DevTools of this panel only; the letter stays in the panel.
@@ -216,4 +225,24 @@ function DownloadPdf(props: { document: LetterDocument; style: LetterStyle; file
       )}
     </>
   );
+}
+
+/** What the letter was written from, as the meta line names it. */
+function SourceLine(props: { source: LetterSource }) {
+  const { source } = props;
+  if (source.kind === 'letter') {
+    return (
+      <>
+        From <span className="cv-file">{source.fileName}</span>
+      </>
+    );
+  }
+  if (source.kind === 'text') {
+    return (
+      <>
+        Voice of <span className="cv-file">{source.fileName}</span> · neutral design
+      </>
+    );
+  }
+  return <>No sample letter · neutral design</>;
 }

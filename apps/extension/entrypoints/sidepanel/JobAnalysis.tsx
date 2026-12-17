@@ -4,6 +4,7 @@ import type { SettingsTab } from '@/utils/settings-tab';
 import {
   modelChoiceKey,
   type DocumentLibrary,
+  type FormCard,
   type ModelChoice,
   type PageCapture,
   type Skill,
@@ -24,6 +25,7 @@ import {
   type TabResult,
 } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
+import { loadFormCard } from '@/utils/form-card';
 import { checkFit, fitKey, fitStepCount } from '@/utils/check-fit';
 import { runProgress, type RunPlan, type RunProgress } from '@/utils/run-progress';
 import { skillLine } from '@/utils/skill-line';
@@ -174,6 +176,7 @@ export function JobAnalysis(props: {
     skill: Skill,
     fileId: string | null,
     today: string,
+    card: FormCard | null,
   ): string => {
     const context = contextFor(skill);
     const aboutMe = context?.aboutMe ?? '';
@@ -187,7 +190,7 @@ export function JobAnalysis(props: {
         : analysis;
     const withLetter =
       writesLetter(skill) && library !== null
-        ? letterRunKey(withCv, { skill, library, aboutMe, model: models['text-writer.letter'], today })
+        ? letterRunKey(withCv, { skill, library, aboutMe, model: models['text-writer.letter'], today, card })
         : withCv;
     return writesText(skill) ? textRunKey(withLetter, { skill, aboutMe, model: models['text-writer.write'] }) : withLetter;
   };
@@ -212,6 +215,9 @@ export function JobAnalysis(props: {
     again: SkillInput | null,
   ) => {
     const visit = tabResults.visit(tab);
+    // For the header of a letter without a PDF sample; it is never sent to the model.
+    const loadedCard = writesLetter(skill) ? await loadFormCard(browser.storage.local) : null;
+    const card = loadedCard?.status === 'loaded' ? loadedCard.card : null;
     const kind = kindOf(skill);
     const context = contextFor(skill);
     const plan: RunPlan = {
@@ -317,7 +323,7 @@ export function JobAnalysis(props: {
       const { outcome, usage } = await writeJobLetter(
         generator(letterModel),
         writtenLetters,
-        { skill, library, extraction, aboutMe: context?.aboutMe ?? '', model: letterModel, today },
+        { skill, library, extraction, aboutMe: context?.aboutMe ?? '', model: letterModel, today, card },
         signal,
       );
       return { ...outcome, usage };
@@ -345,7 +351,7 @@ export function JobAnalysis(props: {
 
     await follow(
       analysisRunner.run(
-        runKey(capture, models, skill, fileId, today),
+        runKey(capture, models, skill, fileId, today, card),
         async (signal, setProgress) => {
           const analysis = await analyse(signal, setProgress);
           const cv = await writeTheCv(analysis, signal, setProgress);
