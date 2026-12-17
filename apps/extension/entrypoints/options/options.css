@@ -1,28 +1,137 @@
-body {
-  font-family: system-ui, sans-serif;
+/* Options in the panel's themes; tokens and the header come from assets/theme.css. */
+main {
   max-width: 60rem;
   margin: 0 auto;
-  padding: 1rem;
-  color: #202124;
+  padding: 0 24px 48px;
+}
+.header {
+  padding: 20px 0;
+}
+.brand-page {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Each setting is a zone on a raised surface, set apart by background and spacing, not borders. */
+main > section {
+  margin: 0 0 20px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+main > section > section {
+  margin-top: 20px;
+}
+h2,
+h3,
+h4 {
+  font-family: "Space Grotesk", Inter, system-ui, sans-serif;
+  line-height: 1.2;
+}
+h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+h3 {
+  margin: 16px 0 8px;
+  font-size: 16px;
+}
+p {
+  margin: 8px 0;
+}
+fieldset {
+  margin: 12px 0;
+  padding: 12px 16px 16px;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface2);
+}
+legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+label {
+  display: inline-block;
+  margin: 4px 0;
+}
+
+input:not([type="checkbox"], [type="radio"], [type="file"]),
+select,
+textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
 }
 textarea {
   width: 100%;
-  box-sizing: border-box;
-  font: inherit;
+  line-height: 1.5;
 }
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--cue);
+}
+input[type="file"] {
+  font: inherit;
+  color: var(--muted);
+}
+input[type="file"]::file-selector-button,
+button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+input[type="file"]::file-selector-button {
+  margin-right: 10px;
+}
+fieldset button,
+fieldset input[type="file"]::file-selector-button {
+  background: var(--bg);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+details > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+[role="alert"] {
+  color: var(--check-text);
+}
+
 .library-file,
 .skill {
-  margin: 1rem 0;
-  padding: 0.5rem 1rem;
-  border: 1px solid #dadce0;
-  border-radius: 8px;
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--surface2);
 }
-/* A plain reading of the parsed document, so the user can check it before relying on it. */
+.library-file button,
+.skill button {
+  background: var(--bg);
+}
+
+/* A plain reading of the parsed document, on paper as in the side panel, so the user can check it. */
 .cv-preview {
-  margin: 0.5rem 0;
-  padding: 0.5rem 1rem;
-  background: #f8f9fa;
-  border-radius: 6px;
+  margin: 8px 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1e2024;
   font-size: 0.9rem;
 }
 .cv-preview h4 {
@@ -36,4 +145,14 @@ textarea {
 .cv-preview .dates {
   float: right;
   color: #5f6368;
+}
+
+/* Last, so that it wins over every control above. */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
 }

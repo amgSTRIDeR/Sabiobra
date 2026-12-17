@@ -1,3 +1,4 @@
+import { Logo, ThemeSwitch, useTheme } from '@/components/brand';
 import { useUserContext } from '@/hooks/use-user-context';
 import { AboutMeEditor } from './AboutMeEditor';
 import { FormCardEditor } from './FormCardEditor';
@@ -14,9 +15,16 @@ export function OptionsApp() {
   const library = useDocumentLibrary();
   const skills = useSkills();
   const userContext = useUserContext();
+  const theme = useTheme();
   return (
     <main>
-      <h1>Sabiobra settings</h1>
+      <header className="header">
+        <h1 className="brand">
+          <Logo />
+          sabiobra <span className="brand-page">settings</span>
+        </h1>
+        <ThemeSwitch theme={theme} />
+      </header>
       <ModelSettings />
       <section aria-labelledby="profile-heading">
         <h2 id="profile-heading">Profile</h2>
