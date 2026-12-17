@@ -506,12 +506,12 @@ html:root[data-view="settings"][data-theme="day"] {
   outline: 2px solid var(--cue);
   outline-offset: 2px;
 }
+/* The dot sits in the vertical centre of its row, whatever the font or the number of lines. */
 .settings .fact-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   padding: 0 10px 0 12px;
-  /* The same line height as the field, so the dot sits on its first line. */
   line-height: 1.5;
 }
 .settings .fact-row + .fact-row {
@@ -521,8 +521,6 @@ html:root[data-view="settings"][data-theme="day"] {
   flex: none;
   width: 6px;
   height: 6px;
-  /* On the middle of the first line: 7px of padding plus half of a 1.5 line, less half the dot. */
-  margin-top: calc(7px + 0.75lh - 3px);
   border-radius: 50%;
   background: var(--cue);
 }
