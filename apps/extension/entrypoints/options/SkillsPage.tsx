@@ -277,7 +277,7 @@ function SkillCard(props: {
         )}
 
         <p>
-          <button type="submit" disabled={!dirty}>
+          <button type="submit" className="primary" disabled={!dirty}>
             Save skill
           </button>{' '}
           <button type="button" onClick={() => change(skill)} disabled={!dirty}>

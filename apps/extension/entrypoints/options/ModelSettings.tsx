@@ -107,7 +107,12 @@ export function ModelSettings() {
             aria-label="Claude model name"
           />
         )}{' '}
-        <button type="button" onClick={() => void saveChosenModel()} disabled={draft.trim() === (saved?.model ?? '')}>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void saveChosenModel()}
+          disabled={draft.trim() === (saved?.model ?? '')}
+        >
           Save model
         </button>
         {draftChoice !== null &&
@@ -143,7 +148,7 @@ function KeyForm(props: { configured: boolean; onSave: (apiKey: string) => void;
         aria-label="Claude API key"
         autoComplete="off"
       />{' '}
-      <button type="button" onClick={() => props.onSave(apiKey.trim())} disabled={apiKey.trim() === ''}>
+      <button type="button" className="primary" onClick={() => props.onSave(apiKey.trim())} disabled={apiKey.trim() === ''}>
         Save and allow access
       </button>{' '}
       {props.configured && (

@@ -6,18 +6,13 @@ import {
   type CriterionRule,
   type UserContext,
 } from '@sabiobra/contracts';
+import { IMPORTANCE_MARK, nextImportance } from '@/utils/criterion-importance';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
 import type { UserContextState } from '@/hooks/use-user-context';
 
 const MAX_ABOUT_ME = 4_000;
 const MAX_CRITERIA = 20;
 const MAX_CRITERION = 300;
-
-const IMPORTANCE_TEXT: Record<CriterionImportance, string> = {
-  dealbreaker: 'Dealbreaker',
-  important: 'Important',
-  nice_to_have: 'Nice to have',
-};
 
 interface CriterionRow {
   key: number;
@@ -72,7 +67,8 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
 
   return (
     <section aria-labelledby="about-me-heading">
-      <h3 id="about-me-heading">About me &amp; criteria</h3>
+      <h2 id="about-me-heading">About me &amp; criteria</h2>
+      <p className="lead">Sent to the model with the job when a skill checks fit. Stored only in this browser.</p>
 
       {state.status === 'unreadable' && (
         <p role="alert">
@@ -97,9 +93,29 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
 
       <fieldset>
         <legend>My criteria for a suitable job</legend>
+        <p className="legend-line">
+          {Object.values(IMPORTANCE_MARK).map(({ bars, label, meaning }) => (
+            <span key={label}>
+              <span className={`mark mark-${bars} key`} aria-hidden="true">
+                <Bars count={bars} />
+              </span>
+              {label}: {meaning}
+            </span>
+          ))}
+          <span>Click a mark to change it.</span>
+        </p>
         {rows.length === 0 && <p>No criteria yet. Add your own, or one of the ready rules below.</p>}
         {rows.map((row) => (
-          <div key={row.key} className="row">
+          <div key={row.key} className={row.rule ? 'critbox rule-row' : 'critbox'}>
+            <button
+              type="button"
+              className={`mark mark-${IMPORTANCE_MARK[row.importance].bars}`}
+              onClick={() => updateRow(row.key, { importance: nextImportance(row.importance) })}
+              aria-label={`Importance: ${IMPORTANCE_MARK[row.importance].label}. Change`}
+              title={`${IMPORTANCE_MARK[row.importance].label}: click to change`}
+            >
+              <Bars count={IMPORTANCE_MARK[row.importance].bars} />
+            </button>
             <input
               type="text"
               value={row.text}
@@ -110,20 +126,15 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
               readOnly={row.rule !== undefined}
               title={row.rule ? 'Checked by a rule, without a model; its text cannot be changed.' : row.text}
             />
-            {row.rule && <small className="badge">checked by rule</small>}
-            <select
-              value={row.importance}
-              onChange={(event) => updateRow(row.key, { importance: event.target.value as CriterionImportance })}
-              aria-label="Importance"
+            {row.rule && <small className="badge">Rule</small>}
+            <button
+              type="button"
+              className="quiet icon"
+              aria-label="Remove criterion"
+              title="Remove"
+              onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}
             >
-              {Object.entries(IMPORTANCE_TEXT).map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </select>
-            <button type="button" onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}>
-              Remove
+              ×
             </button>
           </div>
         ))}
@@ -133,7 +144,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
             onClick={() => setRows((current) => [...current, { key: nextKey++, text: '', importance: 'important' }])}
             disabled={rows.length >= MAX_CRITERIA}
           >
-            Add criterion
+            + Add criterion
           </button>
           {CRITERION_TEMPLATES.filter(({ criterion }) => !rows.some((row) => row.text.trim() === criterion.text)).map(
             ({ button, criterion }) => (
@@ -152,14 +163,31 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
       </fieldset>
 
       <p>
-        <button type="button" onClick={() => void save()} disabled={!dirty}>
+        <button type="button" className="primary" onClick={() => void save()} disabled={!dirty}>
           Save
         </button>{' '}
         {message && <span role="status">{message}</span>}
       </p>
-      <p>
-        <small>Stored only in this browser. Sent to the model with the job when a skill checks fit.</small>
-      </p>
     </section>
+  );
+}
+
+/** The importance mark: as many filled bars as the level is strong, out of three. */
+function Bars(props: { count: number }) {
+  return (
+    <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true">
+      {[1, 2, 3].map((bar) => (
+        <rect
+          key={bar}
+          x={(bar - 1) * 5}
+          y={12 - bar * 4}
+          width="3"
+          height={bar * 4}
+          rx="1"
+          fill="currentColor"
+          opacity={bar <= props.count ? 1 : 0.28}
+        />
+      ))}
+    </svg>
   );
 }

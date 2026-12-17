@@ -4,31 +4,16 @@ import { useFormCard } from './use-form-card';
 
 type TextKey = 'fullName' | 'email' | 'phone' | 'city' | 'country' | 'workAuthorization' | 'noticePeriod' | 'salaryExpectation';
 
-const TEXT_FIELDS: {
-  key: TextKey;
-  label: string;
-  max: number;
-  type?: string;
-  autoComplete?: string;
-  placeholder?: string;
-  /** Takes a whole row of the two-column grid, so the fields before it come in pairs: its value is a sentence. */
-  wide?: boolean;
-}[] = [
-  { key: 'fullName', label: 'Full name', max: 100, autoComplete: 'name' },
-  { key: 'email', label: 'Email', max: 254, type: 'email', autoComplete: 'email' },
-  { key: 'phone', label: 'Phone', max: 40, type: 'tel', autoComplete: 'tel', placeholder: '+598 99 123 456' },
-  { key: 'city', label: 'City', max: 100, autoComplete: 'address-level2' },
-  { key: 'country', label: 'Country', max: 100, autoComplete: 'country-name' },
-  { key: 'salaryExpectation', label: 'Salary expectation', max: 100, placeholder: 'USD 5,000 per month' },
-  {
-    key: 'workAuthorization',
-    label: 'Work authorization',
-    max: 300,
-    placeholder: 'Uruguayan citizen; may work in Uruguay',
-    wide: true,
-  },
-  { key: 'noticePeriod', label: 'Notice period', max: 100, placeholder: '1 month' },
-];
+const TEXT_FIELDS: Record<TextKey, { label: string; max: number; type?: string; autoComplete?: string; placeholder?: string }> = {
+  fullName: { label: 'Full name', max: 100, autoComplete: 'name' },
+  email: { label: 'Email', max: 254, type: 'email', autoComplete: 'email' },
+  phone: { label: 'Phone', max: 40, type: 'tel', autoComplete: 'tel', placeholder: '+598 99 123 456' },
+  city: { label: 'City', max: 100, autoComplete: 'address-level2' },
+  country: { label: 'Country', max: 100, autoComplete: 'country-name' },
+  workAuthorization: { label: 'Work authorization', max: 300, placeholder: 'Uruguayan citizen; may work in Uruguay' },
+  noticePeriod: { label: 'Notice period', max: 100, placeholder: '1 month' },
+  salaryExpectation: { label: 'Salary expectation', max: 100, placeholder: 'USD 5,000 per month' },
+};
 
 const YES_NO: { key: 'needsSponsorship' | 'willingToRelocate'; label: string }[] = [
   { key: 'needsSponsorship', label: 'Needs visa sponsorship' },
@@ -88,12 +73,34 @@ export function FormCardEditor() {
       </small>
     ) : null;
 
+  const textField = (key: TextKey, wide = false) => {
+    const { label, max, type, autoComplete, placeholder } = TEXT_FIELDS[key];
+    return (
+      <div className={wide ? 'wide' : undefined}>
+        <label className="field">
+          <span>{label}</span>
+          <input
+            type={type ?? 'text'}
+            value={draft[key]}
+            onChange={(event) => set({ [key]: event.target.value })}
+            maxLength={max}
+            autoComplete={autoComplete}
+            placeholder={placeholder}
+            aria-invalid={errors.has(key)}
+            aria-describedby={errors.has(key) ? `card-error-${key}` : undefined}
+          />
+        </label>
+        {error(key)}
+      </div>
+    );
+  };
+
   return (
     <section aria-labelledby="form-card-heading">
-      <h3 id="form-card-heading">Form card</h3>
-      <p>
-        What Autofill puts into application forms. The app inserts these values itself; they are never sent to the model. Leave
-        empty what you prefer to type on each site.
+      <h2 id="form-card-heading">Autofill data</h2>
+      <p className="lead">
+        The app types these into application forms itself; they are never sent to the model. Leave empty what you prefer to type
+        on each site.
       </p>
       {state.status === 'unreadable' && (
         <p role="alert">
@@ -106,26 +113,19 @@ export function FormCardEditor() {
           void submit();
         }}
       >
+        <h3 className="group-title">Contact</h3>
         <div className="field-grid">
-          {TEXT_FIELDS.map(({ key, label, max, type, autoComplete, placeholder, wide }) => (
-            <div key={key} className={wide ? 'wide' : undefined}>
-              <label className="field">
-                <span>{label}</span>
-                <input
-                  type={type ?? 'text'}
-                  value={draft[key]}
-                  onChange={(event) => set({ [key]: event.target.value })}
-                  maxLength={max}
-                  autoComplete={autoComplete}
-                  placeholder={placeholder}
-                  aria-invalid={errors.has(key)}
-                  aria-describedby={errors.has(key) ? `card-error-${key}` : undefined}
-                />
-              </label>
-              {error(key)}
-            </div>
-          ))}
+          {textField('fullName')}
+          {textField('email')}
+          {textField('phone')}
+          {textField('city')}
+          {textField('country')}
+        </div>
 
+        <h3 className="group-title">Work</h3>
+        <div className="field-grid">
+          {/* A sentence, so it takes a whole row; the fields after it come in pairs. */}
+          {textField('workAuthorization', true)}
           {YES_NO.map(({ key, label }) => (
             <div key={key}>
               <label className="field">
@@ -141,7 +141,6 @@ export function FormCardEditor() {
               </label>
             </div>
           ))}
-
           <div>
             <label className="field">
               <span>Available from</span>
@@ -153,6 +152,8 @@ export function FormCardEditor() {
             </label>
             {error('availableFrom')}
           </div>
+          {textField('noticePeriod')}
+          {textField('salaryExpectation', true)}
         </div>
 
         <fieldset>
@@ -185,8 +186,14 @@ export function FormCardEditor() {
                 placeholder="https://github.com/you"
                 aria-label="Link address"
               />
-              <button type="button" onClick={() => set({ links: draft.links.filter((_, i) => i !== index) })}>
-                Remove
+              <button
+                type="button"
+                className="quiet icon"
+                aria-label="Remove link"
+                title="Remove"
+                onClick={() => set({ links: draft.links.filter((_, i) => i !== index) })}
+              >
+                ×
               </button>
               {error(`links.${index}.label`)}
               {error(`links.${index}.url`)}
@@ -198,14 +205,14 @@ export function FormCardEditor() {
               onClick={() => set({ links: [...draft.links, { label: '', url: '' }] })}
               disabled={draft.links.length >= MAX_LINKS}
             >
-              Add link
+              + Add link
             </button>
           </div>
         </fieldset>
 
         <p>
-          <button type="submit" disabled={!dirty}>
-            Save form card
+          <button type="submit" className="primary" disabled={!dirty}>
+            Save
           </button>{' '}
           {message && <span role="status">{message}</span>}
         </p>
