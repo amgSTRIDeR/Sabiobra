@@ -334,7 +334,7 @@ function SkillCard(props: {
               value={draft.instruction}
               onChange={(event) => change({ ...draft, instruction: event.target.value })}
               maxLength={MAX_SKILL_INSTRUCTION_LENGTH}
-              rows={6}
+              className="auto-grow"
             />
           </label>
           <small>

@@ -9,6 +9,7 @@ import {
 import { IMPORTANCE_MARK, nextImportance } from '@/utils/criterion-importance';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
 import type { UserContextState } from '@/hooks/use-user-context';
+import { FactsField } from './FactsField';
 
 const MAX_ABOUT_ME = 4_000;
 const MAX_CRITERIA = 20;
@@ -76,14 +77,14 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         </p>
       )}
 
-      <label className="field">
+      <label className="field" htmlFor="about-me">
         <span>About me</span>
         <small>One fact per line: skills, experience, where you live and can work, citizenship.</small>
-        <textarea
+        <FactsField
+          id="about-me"
           value={aboutMe}
           onChange={(event) => setAboutMe(event.target.value)}
           maxLength={MAX_ABOUT_ME}
-          rows={8}
           placeholder={'5 years of TypeScript and Node.js\nLive in Uruguay, Uruguayan citizen\nNo security clearance'}
         />
         <small className="counter">
