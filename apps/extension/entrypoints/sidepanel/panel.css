@@ -35,50 +35,29 @@
 .hint-selected svg {
   color: var(--cue);
 }
-/* Skills are buttons, alike and several in a row; none stands out, the user picks. */
+/* Skills are buttons with their name only, alike and several in a row; the details live in settings. */
 .skill-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .skill {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 8px 10px;
+  min-height: 40px;
+  padding: 0 16px;
   border: none;
-  border-radius: 14px;
-  text-align: left;
+  border-radius: 12px;
   font-weight: 600;
   font-size: 14px;
-  line-height: 1.25;
   cursor: pointer;
   background: var(--surface2);
   color: var(--text);
 }
-.skill:hover {
-  background: color-mix(in srgb, var(--surface2) 80%, var(--text));
-}
-.skill small {
-  display: block;
-  margin-top: 2px;
-  font-weight: 400;
-  font-size: 12px;
-}
-.skill-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  background: var(--bg);
-}
 .skill:disabled {
   cursor: default;
   opacity: 0.55;
+}
+.skill:hover {
+  background: color-mix(in srgb, var(--surface2) 80%, var(--text));
 }
 .note {
   margin: 0;

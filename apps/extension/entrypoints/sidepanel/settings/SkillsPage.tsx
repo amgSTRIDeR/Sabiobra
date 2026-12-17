@@ -26,6 +26,7 @@ import {
 import type { DocumentLibraryState } from './use-document-library';
 import type { SkillsState } from './use-skills';
 import { ConfirmButton } from './ConfirmButton';
+import { skillLine } from '@/utils/skill-line';
 
 const loadChosenModel = () => loadModel(browser.storage.local);
 
@@ -173,6 +174,8 @@ function SkillCard(props: {
       <summary>
         {skill.name}
         {skillProblems(skill, library).length > 0 && ' · needs attention'}
+        {/* The run shows only the name, so what the skill does is told here. */}
+        <small className="skill-line">{skillLine(skill.capabilities)}</small>
       </summary>
       <form
         onSubmit={(event) => {

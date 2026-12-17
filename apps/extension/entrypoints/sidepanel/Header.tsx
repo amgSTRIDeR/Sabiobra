@@ -2,20 +2,21 @@ import type { Theme } from '@/utils/theme-setting';
 import { GearIcon, ThemeSwitch } from '@/components/brand';
 
 /**
- * The theme switch and Settings, which turns into Back while settings are shown. Chrome shows the
- * name and the logo above the panel, so the header does not repeat them (docs/design/side-panel.md).
+ * Settings on the left, which turns into Back while settings are shown, then the theme switch; the
+ * title of the settings on the right. Chrome shows the name and the logo above the panel, so the
+ * header does not repeat them (docs/design/side-panel.md).
  */
 export function Header(props: { theme: Theme; settingsOpen: boolean; onSettings: () => void }) {
   const label = props.settingsOpen ? 'Back to skills' : 'Settings';
   return (
     <header className="header">
-      {props.settingsOpen ? <h1 className="header-title">Settings</h1> : <span />}
       <div className="header-actions">
-        <ThemeSwitch theme={props.theme} />
         <button type="button" className="icon-button" aria-label={label} title={label} onClick={props.onSettings}>
           {props.settingsOpen ? <BackIcon /> : <GearIcon />}
         </button>
+        <ThemeSwitch theme={props.theme} />
       </div>
+      {props.settingsOpen && <h1 className="header-title">Settings</h1>}
     </header>
   );
 }

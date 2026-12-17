@@ -10,7 +10,7 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 
 ## Layout: two steps
 
-1. **Skills.** One button per skill of the active pack, several in a row, all alike, with a hint line under them. They stay above the result, so another skill runs with one click. The panel never names the subject before the page is read.
+1. **Skills.** One button per skill of the active pack, with its name only, several in a row, all alike (what it does is in settings), with a hint line under them. They stay above the result, so another skill runs with one click. The panel never names the subject before the page is read.
 2. **Result.** Whatever the skill made, read top-down as a timeline on a thin line:
    - "Read the whole page" or "Read the selection", with the subject "what · who" from the pack (ADR 0006); for jobs, job title · company, else the page title;
    - Fit: the verdict as a small ring with the score, the points to check, "Fit details";
@@ -31,7 +31,7 @@ The "Captured text" preview moves under "Details".
 
 ## Header
 
-A theme switch (sun or moon) and Settings (a gear on a raised background); while settings are shown, their title and Back. Chrome already shows the name and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
+Settings (a gear on a raised background, Back while settings are shown) on the left, then the theme switch (sun or moon); the title "Settings" on the right while they are shown. Chrome already shows the name and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
 
 ## Themes
 

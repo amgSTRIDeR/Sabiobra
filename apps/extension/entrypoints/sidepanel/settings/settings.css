@@ -405,6 +405,13 @@ html:root[data-view="settings"][data-theme="day"] {
   border-radius: 12px;
 }
 
+/* What a skill does, under its name. */
+.settings .skill-line {
+  display: block;
+  margin-left: 14px;
+  font-size: 12px;
+}
+
 /* A plain reading of the parsed document, on paper as in the run, so the user can check it. */
 .settings .doc-preview {
   margin: 8px 0;

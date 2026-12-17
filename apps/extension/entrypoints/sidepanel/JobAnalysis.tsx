@@ -311,15 +311,9 @@ export function JobAnalysis(props: {
               className="skill"
               onClick={() => start(skill)}
               disabled={cannotStart || blocked(skill) !== null}
-              title={blocked(skill) ?? undefined}
+              title={blocked(skill) ?? skillLine(skill.capabilities)}
             >
-              <span className="skill-icon">
-                <SkillIcon capabilities={skill.capabilities} />
-              </span>
-              <span>
-                {skill.name}
-                <small>{skillLine(skill.capabilities)}</small>
-              </span>
+              {skill.name}
             </button>
           ))}
         </div>
@@ -480,32 +474,6 @@ function LinesIcon() {
   return (
     <svg {...iconProps} width={18} height={18} aria-hidden="true">
       <path d="M4 7h10M4 12h16M4 17h12" />
-    </svg>
-  );
-}
-
-/** A document for a CV, a check mark for a fit check alone, an envelope for letters and texts. */
-function SkillIcon(props: { capabilities: readonly Capability[] }) {
-  const { capabilities } = props;
-  if (capabilities.includes('cv')) {
-    return (
-      <svg {...iconProps} aria-hidden="true">
-        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-        <path d="M14 3v5h5M9 13h6M9 17h4" />
-      </svg>
-    );
-  }
-  if (capabilities.every((capability) => capability === 'analyze')) {
-    return (
-      <svg {...iconProps} strokeWidth={2.2} aria-hidden="true">
-        <path d="M5 12.5l4 4L19 7" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...iconProps} aria-hidden="true">
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 7l9 6 9-6" />
     </svg>
   );
 }
