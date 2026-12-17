@@ -17,6 +17,7 @@
     "@sabiobra/documents": "workspace:*",
     "@sabiobra/job-analyzer": "workspace:*",
     "@sabiobra/llm": "workspace:*",
+    "@sabiobra/text-writer": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
