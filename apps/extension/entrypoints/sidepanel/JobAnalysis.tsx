@@ -113,6 +113,7 @@ export function JobAnalysis(props: {
         durationMs: reused ? null : performance.now() - meta.startedAt,
         scope: meta.scope,
         capture: meta.capture,
+        cvDraft: null,
       };
       // Kept even when the user left the tab meanwhile; a joined run was kept by the one that started it.
       if (visit !== null) tabResults.set(meta.tabId, visit, done);
@@ -420,6 +421,12 @@ export function JobAnalysis(props: {
                   (state.result.kind === 'fit' ? state.result.report.extraction : state.result.extraction).company?.text ?? null
                 }
                 busy={cannotStart || state.skill === null}
+                draft={state.cvDraft}
+                onDraft={(cvDraft) => {
+                  setState((shown) => (shown.status === 'done' ? { ...shown, cvDraft } : shown));
+                  // Kept for this tab, so the edits are still there when the user comes back to it.
+                  if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, cvDraft }));
+                }}
                 onChoose={(fileId) => {
                   if (state.skill !== null) start(state.skill, fileId, { scope: state.scope, capture: state.capture });
                 }}

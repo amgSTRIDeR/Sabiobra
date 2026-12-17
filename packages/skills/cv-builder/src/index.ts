@@ -16,6 +16,7 @@ export { cvView, HEADLINE_ID, isFixedSection, parseBlockText, type CvView, type 
 export { type BaseCvCandidate, type BaseCvPick, type BaseCvScore, type JobRequirement, pickBaseCv } from './pick-base-cv';
 export {
   buildTailorRequest,
+  cvLengthChange,
   parseTailor,
   TAILOR_PROMPT_VERSION,
   type TailoredCv,

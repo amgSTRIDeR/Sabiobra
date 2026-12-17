@@ -31,4 +31,15 @@ describe('TabResults', () => {
 
     expect(results.get(1)).toBeUndefined();
   });
+
+  it('updates the result a tab keeps, and nothing for a tab without one', () => {
+    const results = new TabResults<string>();
+    results.set(1, results.visit(1), 'result');
+
+    results.update(1, (value) => `${value}, edited`);
+    results.update(2, (value) => `${value}, edited`);
+
+    expect(results.get(1)).toBe('result, edited');
+    expect(results.get(2)).toBeUndefined();
+  });
 });

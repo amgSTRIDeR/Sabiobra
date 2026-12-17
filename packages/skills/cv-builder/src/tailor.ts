@@ -155,7 +155,12 @@ export function buildTailorRequest(input: TailorInput, model: string): GenerateR
 export function parseTailor(result: GenerateResult, base: CvDocument, rules: RecommendedRules = RECOMMENDED_RULES): TailoredCv {
   const { operations } = parseJson(result, tailorAnswerSchema);
   const document = applyCvPatch(base, operations, { fixedFacts: rules.keepFacts });
-  return { document, operations, lengthChange: textLength(document) / textLength(base) - 1 };
+  return { document, operations, lengthChange: cvLengthChange(base, document) };
+}
+
+/** How much longer the text of a CV is than its base, as a share: 0.1 is 10% longer. */
+export function cvLengthChange(base: CvDocument, document: CvDocument): number {
+  return textLength(document) / textLength(base) - 1;
 }
 
 /** The characters a reader sees below the contact lines: the headline, headings, entries and blocks. */
