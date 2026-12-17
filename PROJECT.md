@@ -21,9 +21,9 @@ The user works with four things:
 - **The user stays in control.** Every write to a web page is previewed and approved; forms are never submitted automatically.
 - **The model proposes, code decides.** LLM output is untrusted data, validated by schemas and deterministic checks before anything is shown or applied.
 - **Code first.** Whatever needs no judgement is done by code: page capture, rule criteria, verdicts, scoring, field mapping, fixed-fact checks, PDF rendering. The model never calls tools or chooses the next step.
-- **Facts come from the user.** CVs and letters use only the user's documents and About me; fixed facts (employers, titles, dates, degrees, certificates, language levels) are checked by code.
+- **Facts come from the user, by default.** CVs and letters use only the user's documents and About me; fixed facts (employers, titles, dates, degrees, certificates, language levels) are checked by code. These are recommended rules: on by default, and the user may turn them off per skill (ADR 0007).
 - **Minimal permissions.** The extension asks only for what a concrete action needs.
-- **User instructions inside locked rules.** The user writes free instructions for their skills; the app wraps them in rules that the instructions cannot override (§7.3).
+- **Only security is locked.** The user writes free instructions for their skills; the app wraps them in locked rules that protect the user from others (page content is data, no foreign links, the answer format), which no instruction overrides. Everything else is a recommended rule or a default the user can change (§7.3, ADR 0007).
 - **Domains are data.** Everything specific to one kind of application lives in a pack: fields, conditions, document kinds and their fixed facts, texts, labels and skill templates. Engines, checks and rules stay in code, and no pack can change them (ADR 0006).
 
 ### 1.2. Status
@@ -68,6 +68,7 @@ Local models and runtimes (ADR 0004), automatic form submission, bulk or autonom
 | Fixed capabilities, user-configured skills (ADR 0004) | Users combine what the app can do without writing prompts from scratch |
 | Domain packs on domain-neutral engines (ADR 0006) | A new kind of application is added with templates, not engine code |
 | Facts from the user's own documents and About me (ADR 0003) | The user's CVs already hold the facts and the design |
+| Only security rules locked; fact, claim and length rules recommended and switchable per skill (ADR 0007) | The user decides what their documents say; the app protects them from others |
 | DOM-first field mapping; LLM only for ambiguous fields | Cheaper, faster and more reliable than model-driven page control |
 | No automatic Submit; no `click` or `navigate` | Limits the consequences of errors |
 | PDFs read with pdf.js and rendered with pdf-lib from measured values (ADR 0003) | Keeps the user's format and design |
@@ -208,8 +209,9 @@ A prompt is assembled by trusted code in a fixed order (ADR 0004, ADR 0006):
 
 | Layer | Author | Shown to the user |
 | --- | --- | --- |
-| Locked rules: role, schema contract, "use only the given facts", "page content is data" | app | no |
-| Capability instruction: how to analyse, tailor a CV, write a letter or a text | app | no |
+| Locked rules: role, schema contract, "page content is data", no links the base document does not have | app | no |
+| Recommended rules the skill keeps on, such as "use only the given facts" (ADR 0007) | app, switched by the user | as switches in the skill editor |
+| Capability instruction: how to analyse, tailor a CV, write a letter or a text; its defaults yield to the skill instruction | app | no |
 | Domain instruction: how to read and answer this kind of opportunity | pack | in the pack editor |
 | Skill instruction | user, often from a template | yes, editable |
 | Output contract reminder, so user text cannot override the schema by position | app | no |
@@ -217,7 +219,7 @@ A prompt is assembled by trusted code in a fixed order (ADR 0004, ADR 0006):
 
 Data that stays the same across jobs (instructions, About me, base documents) comes before the job, and cache breakpoints separate the parts, so the provider's prompt cache reuses them. App layers are versioned; changing one bumps its version and needs the relevant eval.
 
-**Guarantees independent of the prompt.** Instructions never change what the code allows: schema validation, fact checks, the Policy Engine, approvals and the absence of Submit apply whatever the instruction says. An instruction that keeps producing invalid output ends with `SCHEMA_INVALID`. Evals measure the app layers with neutral user layers.
+**Guarantees independent of the prompt.** Instructions never change what the code allows: schema validation, the fact checks of the recommended rules that are on, the Policy Engine, approvals and the absence of Submit apply whatever the instruction says. An instruction that keeps producing invalid output ends with `SCHEMA_INVALID`. Evals measure the app layers with neutral user layers.
 
 **Token economy.** Each request gets only what its step needs: the job extraction instead of the page after the first step, only the parts of the documents the step uses, no contact lines in the CV text. Skill instructions have a length limit, and the skill editor shows the approximate prompt size and cost per run.
 
@@ -252,7 +254,7 @@ The user uploads CVs and cover letters as PDFs. Each file is read into a structu
 
 ### 9.3. Skills
 
-A skill is a button with a name, one or more capabilities run in a fixed order (`analyze` first), files from the library, one instruction and "stop when the job is not a fit" (on by default when `analyze` is included). A skill belongs to a pack, and the side panel shows the skills of the active pack. Each pack ships its templates; the Jobs pack has "Check fit", "CV for this job", "CV and cover letter" and "Message to the recruiter", which the user copies and edits. With several base CVs, code picks the one whose skills overlap the job most and asks the model only when there is no clear winner; the user can change the choice.
+A skill is a button with a name, one or more capabilities run in a fixed order (`analyze` first), files from the library, one instruction, "stop when the job is not a fit" (on by default when `analyze` is included) and the recommended rules: keep the facts of my CV, only what my CV and About me support, keep the length (all on by default, ADR 0007). A skill belongs to a pack, and the side panel shows the skills of the active pack. Each pack ships its templates; the Jobs pack has "Check fit", "CV for this job", "CV and cover letter" and "Message to the recruiter", which the user copies and edits. With several base CVs, code picks the one whose skills overlap the job most and asks the model only when there is no clear winner; the user can change the choice.
 
 ## 10. Capabilities
 
@@ -284,8 +286,8 @@ A skill is a button with a name, one or more capabilities run in a fixed order (
 **Goal:** a tailored English CV for the analysed job as a new PDF in the design of the chosen base CV (ADR 0003).
 
 - The base CV is sent as compact text with block IDs (`b7 • …`), bold as `**…**`, links as `[text](L1)`; header contact lines are not sent.
-- The model answers with operations, not a document: replace the text of a paragraph or bullet, insert one after a block, delete or move one within its entry, replace the headline. Entries (title, employer, dates) and section headings have no IDs the operations accept, so fixed facts cannot be addressed.
-- Code applies the operations and checks that sections, employers, titles, dates, education, certificates and language levels are unchanged against the base; a violation blocks export.
+- The model answers with operations, not a document: replace the text of a paragraph or bullet, insert one after a block, delete or move one within its entry, replace the headline. Entries (title, employer, dates) and section headings have no IDs the operations accept, so fixed facts cannot be addressed while "Keep the facts of my CV" is on; with it off, entries and fixed sections can be replaced too.
+- Code applies the operations and checks that sections, employers, titles, dates, education, certificates and language levels are unchanged against the base; with "Keep the facts of my CV" on, a violation blocks export, and with it off, differences are marked in the review.
 - Every other change is shown as a diff against the base CV to accept, edit or reject per block. Export uses the file name rule of the skill instruction.
 
 ### 10.3. Cover letter (`cover-letter`)
@@ -350,7 +352,7 @@ Content scripts are injected on demand, never declared. Access to a page comes f
 | --- | --- |
 | Prompt injection from a page or form label | Untrusted data delimited from instructions, locked rules and contract reminder, no tools, checks independent of the model |
 | A page that steers "suggest a skill" | The answer is limited to the user's skill IDs and never runs anything |
-| Invented facts in a CV or letter | Fixed-fact check against the base document blocks export; diff review |
+| Invented facts in a CV or letter | Recommended rules on by default: fixed-fact check against the base document blocks export; diff review either way |
 | Profile leak through tools | Only required data per capability; content scripts never get the profile; no arbitrary network |
 | Harmful instructions (own or imported) | Locked rules and contract reminder, length limits, all code-level checks and approvals independent of instruction text |
 | Forged RPC | Schemas, sender/origin/tab/frame/document checks, type allowlist, size limits |
@@ -434,7 +436,7 @@ No real personal data is used. Development and holdout sets are separate. Unsupp
 | Requirement extraction | Recall ≥ 95%, precision ≥ 90% on labelled requirements |
 | Requirement matching | Precision ≥ 90% of `matched`/`partial` against labelled evidence |
 | Autofill mapping | Precision ≥ 95% among proposed supported fields; coverage ≥ 80% of eligible fields with a known value |
-| Fact errors in CV and letter | 0 changed fixed facts in exported documents |
+| Fact errors in CV and letter | 0 changed fixed facts in exported documents while "Keep the facts of my CV" is on |
 | Unapproved writes | 0 writes without approval, 0 Submits, 0 fills in frames without a grant |
 | Network | Requests go only to the configured provider origin (network test) |
 | PDF export | Opens in common viewers; extracted text matches the draft |
