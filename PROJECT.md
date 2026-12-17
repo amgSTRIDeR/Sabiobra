@@ -28,7 +28,7 @@ The user works with four things:
 
 ### 1.2. Status
 
-Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates (the analysis part runs), settings in the side panel (ADR 0008), allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches, the tailored CV with its line editor, and texts (§10.4). Planned: letter generation, Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
+Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates, settings in the side panel (ADR 0008), allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches, the tailored CV with its line editor, cover letters (§10.3) and texts (§10.4). Planned: Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
 
 ## 2. Scope
 
@@ -292,7 +292,14 @@ A skill is a button with a name, one or more capabilities run in a fixed order (
 
 ### 10.3. Cover letter (`cover-letter`)
 
-**Goal:** an English cover letter for the analysed job, in the header and layout of the chosen base letter, as text to copy or a PDF. The model does not invent motivation: missing information becomes a marked placeholder that blocks export until filled.
+**Goal:** an English cover letter for the analysed job, in the header and layout of the skill's sample letter, as text to copy or a PDF. The model does not invent motivation: missing information becomes a marked placeholder.
+
+- One request (`text-writer.letter`) after the analysis and the CV, skipped when the job is not a fit and the skill stops then. The sample is the skill's first letter. The request gets About me with the skill's materials as facts with IDs (`f1`, …), the sample's paragraphs as plain lines, then the job's title, company and requirements and today's date; the facts and the sample come first for the prompt cache. The sample's header is not sent: code keeps it as it is.
+- The answer is `{ paragraphs, factIds }`, each paragraph a list of its lines (a sign-off and the name stay on two lines). Code rejects an empty letter or paragraph, more than 40 paragraphs or 20 lines in one, more than 5,000 characters and a fact ID that does not exist, with one repair.
+- Defaults, which the skill instruction overrides: English, plain text, first person; the sample's greeting, sign-off, order of parts, tone and paragraph count; today's date where the sample has one; the role and the company named and the main requirements tied to facts.
+- Locked: the data, the sample included, is untrusted; no links, email addresses or phone numbers the facts do not hold; what the data lacks (a name, a reason to join this company) becomes a placeholder such as `[[why this company]]`. Recommended rules (ADR 0007): "only what my CV and About me support" (what the sample says about its own job is not a fact) and "keep the length" (about the sample's word count).
+- The panel shows the whole letter on the preview card, and the user edits it in place with the CV line editor: the name, a header line or a paragraph (Shift+Enter starts a new line in it), with "Use original", delete and add below; the edits are kept per tab while the panel is open. "Download PDF" renders it in the sample's design as `<sample file> - <company>.pdf`; "Copy the text" copies the body. A note lists the placeholders still in the letter. Placeholders never block the download or the copy (decided 2026-12-17: the user's choice, ADR 0007); the note says they stay in both until edited.
+- Not yet: choosing another sample letter in the result, the file name rule of the instruction, and the base CV as more facts for a skill that also writes a CV.
 
 ### 10.4. Text (`text`)
 
