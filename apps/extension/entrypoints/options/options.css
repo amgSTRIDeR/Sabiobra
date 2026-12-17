@@ -1,30 +1,30 @@
 /* Options in the panel's themes; tokens and the header come from assets/theme.css. */
 
 /*
- * Options is read longer than the panel: the same themes, softer. Lower contrast between the page,
- * its zones and the text, and fields lighter than their zone instead of dark holes in it.
+ * Options is read longer than the panel: softer surfaces, but the same clear steps between the page,
+ * its zones and its fields, and text as strong as in the panel. Fields have a visible edge.
  * `html:root` outweighs the selectors of theme.css whichever file loads first.
  */
 html:root,
 html:root[data-theme="graphite"] {
-  --bg: #1e2125;
+  --bg: #1a1c20;
   --surface: #262a2f;
-  --surface2: #2e3238;
-  --field: #33383e;
-  --line: #3b4047;
-  --text: #e3e3dd;
-  --muted: #a9adb3;
-  --faint: #8f949a;
+  --surface2: #31363c;
+  --field: #3a3f46;
+  --line: #50565e;
+  --text: #edede8;
+  --muted: #b3b7bc;
+  --faint: #9a9fa5;
 }
 html:root[data-theme="day"] {
-  --bg: #f5f4f0;
-  --surface: #fcfbf8;
-  --surface2: #f0eee9;
+  --bg: #e9e7e1;
+  --surface: #fbfaf7;
+  --surface2: #efede7;
   --field: #ffffff;
-  --line: #e1dfd8;
-  --text: #2a2b2e;
-  --muted: #5e6168;
-  --faint: #73767c;
+  --line: #c4c1b8;
+  --text: #1c1d1f;
+  --muted: #4f525a;
+  --faint: #63666d;
 }
 body {
   line-height: 1.55;
@@ -111,13 +111,13 @@ input[type="radio"] {
 }
 input[type="file"] {
   font: inherit;
-  color: var(--muted);
+  color: var(--text);
 }
 input[type="file"]::file-selector-button,
 button {
   min-height: 36px;
   padding: 6px 14px;
-  border: none;
+  border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface2);
   color: var(--text);
