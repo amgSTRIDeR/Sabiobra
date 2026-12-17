@@ -11,7 +11,7 @@ const RECOMMENDED = CLAUDE_MODEL_SUGGESTIONS[0].model;
 /** The select value that shows a field for any other model name. */
 const OTHER = '';
 
-/** Options → Model: the Claude API key and the one model every step runs on (ADR 0004). */
+/** Settings → Model: the Claude API key and the one model every step runs on (ADR 0004). */
 export function ModelSettings() {
   const [saved, setSaved] = useState<ModelChoice | null>(null);
   const [draft, setDraft] = useState('');

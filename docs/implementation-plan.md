@@ -52,6 +52,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [x] Side Panel: a button per skill; a skill with `analyze` checks fit under its instruction (or reads the requirements without About me and criteria) and says which of its parts come later. Default skills from the templates are saved on install.
 - [ ] Side Panel: results per capability once `cv`, `cover-letter` and `text` run; "stop when not a fit"; after an analysis, the skills that apply (code, no model call).
 - [ ] Side Panel redesign (`docs/design/side-panel.md`): two steps (skills, then a result timeline), Graphite and Day themes switched in the header, the page read when a skill runs with the selection used automatically. First the result subject "what · who" (stage P), then the panel. Built on `feat/side-panel-redesign`; to do: the check by hand in Chrome in both themes.
+- [x] Settings in the side panel (ADR 0008): the gear shows the tabs of variant B (canvas page "Settings") in the panel, Options is removed; deletion asks again in place. To do: the check by hand in Chrome, the shared save bar.
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.
 - [ ] Full export and deletion of the profile, library, skills and settings (never the key).
 
@@ -72,7 +73,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [ ] Subject: every analysis returns "what · who" from the pack's subject fields, falling back to the page title; the side panel shows it only after the page is read. Done: `subjectLine` joins the fields found, else the page title; `jobSubject` (title · company) stands in for the Jobs pack and the side panel shows the line above the result; to do: the fields from the pack.
 - [ ] Jobs pack: move the extraction fields, condition and rule kinds, CV fixed sections, form card keys, labels and skill templates into it; the domain instruction replaces the general analysis instruction.
 - [ ] Engines read the pack: answer schemas built by code from the pack's fields; the extraction, fit, tailoring and suggestion evals keep their recorded scores.
-- [ ] `Skill` and criteria carry a pack ID; stored data migrated to the Jobs pack; Options chooses the active pack; the side panel shows its skills.
+- [ ] `Skill` and criteria carry a pack ID; stored data migrated to the Jobs pack; the settings choose the active pack; the side panel shows its skills.
 - [ ] Pack export and import: validated like shipped packs, marked "not evaluated" without evals.
 - [ ] A second pack (open calls for artists) with fixtures and evals, to prove a domain needs no new engine code.
 
@@ -85,7 +86,7 @@ A short record of finished work; details are in the commits and ADRs.
 ## F — Autofill
 
 - [ ] `form.inspect` across the top document, same-origin frames and open Shadow DOM; opaque IDs; sensitive values never read.
-- [ ] Frame discovery and per-origin `chrome.permissions.request`; granted origins with revoke in Options.
+- [ ] Frame discovery and per-origin `chrome.permissions.request`; granted origins with revoke in the settings.
 - [ ] Dictionary + HTML attribute mapping to form card keys; the model only for ambiguous fields.
 - [ ] Sensitive keys (work authorization, sponsorship, relocation, notice, availability, salary) always need explicit approval; denylisted field categories.
 - [ ] Policy Engine: one-time approval ID bound to origin, frame, document and revision.

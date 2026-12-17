@@ -45,7 +45,7 @@ function Block(props: { block: CvBlock }) {
 export function DocumentPreview(props: { document: CvDocument }) {
   const { header, sections } = props.document;
   return (
-    <div className="cv-preview">
+    <div className="doc-preview">
       <Header header={header} />
       {sections.map((section, index) => (
         <section key={index}>
@@ -77,7 +77,7 @@ function Header(props: { header: CvDocument['header'] }) {
 /** A cover letter as it was read: header, then paragraphs with their hard line breaks. */
 export function LetterPreview(props: { document: LetterDocument }) {
   return (
-    <div className="cv-preview">
+    <div className="doc-preview">
       <Header header={props.document.header} />
       <hr />
       {props.document.paragraphs.map((lines, index) => (

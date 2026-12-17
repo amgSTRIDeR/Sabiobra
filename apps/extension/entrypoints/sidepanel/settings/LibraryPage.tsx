@@ -5,6 +5,7 @@ import { browserPdfJs, loadFonts } from '@sabiobra/documents/browser';
 import { addFile, LibraryEditError, removeFile } from '@/utils/library-edit';
 import { DocumentPreview, LetterPreview } from './DocumentPreview';
 import type { DocumentLibraryState } from './use-document-library';
+import { ConfirmButton } from './ConfirmButton';
 
 type Kind = LibraryFile['kind'];
 type NewFile = Parameters<typeof addFile>[1];
@@ -14,7 +15,7 @@ const KINDS: { kind: Kind; title: string; noun: string; empty: string }[] = [
   { kind: 'letter', title: 'Cover letters', noun: 'cover letter', empty: 'No cover letters yet.' },
 ];
 
-/** Options → Library: the user's CV and cover letter PDFs, shared by all skills (ADR 0004, decision 5). */
+/** Settings → Library: the user's CV and cover letter PDFs, shared by all skills (ADR 0004, decision 5). */
 export function LibraryPage(props: { state: DocumentLibraryState; save: (library: DocumentLibrary) => Promise<void> }) {
   const { state, save } = props;
 
@@ -60,10 +61,6 @@ export function LibraryPage(props: { state: DocumentLibraryState; save: (library
 
 function FileCard(props: { file: LibraryFile; onRemove: () => Promise<void> }) {
   const { file, onRemove } = props;
-  const remove = () => {
-    // Skills that use the file stay; they report the missing file before a run.
-    if (window.confirm(`Delete "${file.fileName}" from the library? Skills that use it will need another file.`)) void onRemove();
-  };
   return (
     <details className="library-file">
       <summary>{file.fileName}</summary>
@@ -71,9 +68,12 @@ function FileCard(props: { file: LibraryFile; onRemove: () => Promise<void> }) {
       <button type="button" onClick={() => void openRendered(render(file))}>
         Open as the app will render it
       </button>{' '}
-      <button type="button" onClick={remove}>
-        Delete
-      </button>
+      {/* Skills that use the file stay; they report the missing file before a run. */}
+      <ConfirmButton
+        label="Delete"
+        question={`Delete "${file.fileName}"? Skills that use it will need another file.`}
+        onConfirm={() => void onRemove()}
+      />
     </details>
   );
 }

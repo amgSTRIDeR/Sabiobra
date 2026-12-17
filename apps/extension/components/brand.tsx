@@ -5,7 +5,7 @@ import '@/assets/theme.css';
 
 const loadSavedTheme = () => loadTheme(browser.storage.local);
 
-/** The saved theme, applied to the whole page; Graphite while it is read. Shared by the panel and Options. */
+/** The saved theme, applied to the whole page; Graphite while it is read. Shared by the run and the settings in the panel. */
 export function useTheme(): Theme {
   const theme = useStored([THEME_KEY], loadSavedTheme) ?? 'graphite';
   useEffect(() => {

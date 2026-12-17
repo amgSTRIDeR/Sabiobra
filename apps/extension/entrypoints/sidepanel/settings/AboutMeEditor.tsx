@@ -25,7 +25,7 @@ interface CriterionRow {
 let nextKey = 0;
 const toRows = (context: UserContext): CriterionRow[] => context.criteria.map((criterion) => ({ key: nextKey++, ...criterion }));
 
-/** Options → Profile → About me and criteria: what analysis sends to the model with the job. */
+/** Settings → Profile → About me and criteria: what analysis sends to the model with the job. */
 export function AboutMeEditor(props: { state: UserContextState; onSave: (context: UserContext) => Promise<void> }) {
   const { state, onSave } = props;
   const saved = state.status === 'loaded' ? state.context : EMPTY_USER_CONTEXT;

@@ -10,7 +10,7 @@ Inference runs on the Claude API with the user's own API key (ADR 0004). There i
 
 The user works with four things:
 
-1. **Pack** — the active domain, such as Jobs, chosen in Options (ADR 0006).
+1. **Pack** — the active domain, such as Jobs, chosen in the settings (ADR 0006).
 2. **Profile** — About me (free-text facts), criteria for a suitable opportunity, and a form card with structured data for application forms (§9.1).
 3. **Library** — the user's own CVs and cover letters as PDFs (§9.2).
 4. **Skills** — buttons the user configures: one or more capabilities of the app (analyse, CV, cover letter, text), files from the library and an instruction (§9.3).
@@ -28,7 +28,7 @@ The user works with four things:
 
 ### 1.2. Status
 
-Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates (the analysis part runs), settings in Options, allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches. Planned: CV and letter generation, texts, Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
+Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates (the analysis part runs), settings in the side panel (ADR 0008), allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches. Planned: CV and letter generation, texts, Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
 
 ## 2. Scope
 
@@ -39,7 +39,7 @@ Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage
 | Runtime | Side Panel, one Claude model, connection and key status, cancellation, cost per run |
 | Profile | About me, criteria with importance and rules, form card |
 | Library | The user's CV and cover letter PDFs, read into structure and style, previewed |
-| Packs | Domain packs (ADR 0006): Jobs first; an active pack chosen in Options; export and import of pack files |
+| Packs | Domain packs (ADR 0006): Jobs first; an active pack chosen in the settings; export and import of pack files |
 | Skills | User-configured buttons with capabilities, files and an instruction; shipped templates; "suggest a skill" |
 | Analyse | Requirement extraction with sources, eligibility and criteria checks, evidence matching, explainable verdict and score |
 | CV | A tailored CV in the base CV's design, fixed-fact check, review with a diff, PDF export |
@@ -81,7 +81,7 @@ Changes to these decisions are recorded in `docs/adr/` and reflected in this doc
 
 ```mermaid
 flowchart TD
-    U[User] --> UI[Side Panel / Options]
+    U[User] --> UI[Side Panel: run and settings]
     UI --> CORE[Core / capability pipelines]
     CORE --> SEC[Policy Engine]
     CORE --> LLM[Provider router]
@@ -96,7 +96,7 @@ flowchart TD
 | Component | Responsibility |
 | --- | --- |
 | Side Panel | UI, task lifecycle, approvals, runs Core |
-| Options | Library, skills, profile, settings, granted origins, export and deletion |
+| Side Panel settings | Library, skills, profile, settings, granted origins, export and deletion (ADR 0008) |
 | Core | Capability pipelines, task state, result cache, validation; no Chrome API imports |
 | Policy Engine | Checks capability permissions, page and frame binding, allowed operations and data, approvals |
 | Service Worker | Browser events, message validation, routing, content script injection, permission requests; no inference |
@@ -135,8 +135,7 @@ sabiobra/
     extension/
       entrypoints/
         background.ts
-        sidepanel/             # analysis, model and profile panels
-        options/               # library and instructions
+        sidepanel/             # the run; settings/ holds every setting (ADR 0008)
         page-content.ts        # injected on demand
         selection-content.ts   # the selected text only
       utils/                   # settings, storage, check-fit, usage, providers
@@ -318,7 +317,7 @@ A separate button outside skills. **Goal:** propose and safely fill an applicati
 
 Sites are listed as supported only after a terms-of-use check; sites whose terms forbid automated tools are not listed and the UI makes no promise for them.
 
-**Frames and permissions.** The top document is accessed through `activeTab`. For a cross-origin frame the Side Panel shows its origin and requests that exact origin with `chrome.permissions.request` (user gesture required); only then is the frame inspected. Granted origins are listed in Options and can be revoked.
+**Frames and permissions.** The top document is accessed through `activeTab`. For a cross-origin frame the Side Panel shows its origin and requests that exact origin with `chrome.permissions.request` (user gesture required); only then is the frame inspected. Granted origins are listed in the settings and can be revoked.
 
 **Fill sequence:** `inspect → match → review → confirm → revalidate → fill → verify`. Before writing, recheck origin, frame, document, field type, visibility, existence, revision and previous value; on any change, stop and rebuild the plan. Only user-selected fields are filled; non-empty values are not overwritten without a separate choice. Controlled inputs are set through native setters and the correct event sequence, and the result is verified. Best-effort Undo works while the page and value are unchanged. There is no Submit; filling a field can trigger the site's own handlers, and the UI warns about this before approval.
 
@@ -334,7 +333,7 @@ Sites are listed as supported only after a terms-of-use check; sites whose terms
 | Provider key | Claude API key — never exported | `chrome.storage.local` |
 | Job, drafts, task | saved jobs, CV and letter drafts, task state | Dexie / IndexedDB, when built |
 
-Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and full deletion are available in Options.
+Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and full deletion are available in the settings.
 
 Browser storage is protected by the browser profile boundary, not by application-level encryption. The product does not claim protection against malware or other processes of the same OS user.
 
@@ -344,7 +343,7 @@ Browser storage is protected by the browser profile boundary, not by application
 
 Required: `activeTab`, `scripting`, `storage`, `sidePanel`. `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — the Claude API, a job site the user allows (ADR 0005) or a form frame; code never requests a wildcard. A command `_execute_action` (suggested Alt+Shift+J) does what a click on the icon does. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access.
 
-Content scripts are injected on demand, never declared. Access to a page comes from `activeTab` (a click on the icon or its shortcut) or from a site the user allowed for good from the side panel, which offers it once `activeTab` has shown the site (ADR 0005). Allowed sites are listed in Options → Sites and can be removed. An open Side Panel does not grant access to a new tab of another site; there the UI asks for the icon or the shortcut. Restrictions on Chrome internal and protected pages are never bypassed.
+Content scripts are injected on demand, never declared. Access to a page comes from `activeTab` (a click on the icon or its shortcut) or from a site the user allowed for good from the side panel, which offers it once `activeTab` has shown the site (ADR 0005). Allowed sites are listed in Settings → Sites and can be removed. An open Side Panel does not grant access to a new tab of another site; there the UI asks for the icon or the shortcut. Restrictions on Chrome internal and protected pages are never bypassed.
 
 ### 12.2. Threat model
 
@@ -369,7 +368,7 @@ On any ambiguity the action is refused and the user fills manually.
 
 ## 13. UX and errors
 
-**Side Panel:** only work with the open page: what is missing in settings with a link to them, access to the tab with "Always allow on this site", what was read (the whole page or the selection) and how to change it, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Options:** every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, allowed sites, data export and deletion. The side panel follows changes saved in Options at once.
+**Side Panel, run:** work with the open page: what is missing in settings with a link to them, access to the tab with "Always allow on this site", what was read (the whole page or the selection) and how to change it, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Side Panel, settings** (the gear in the header, ADR 0008): every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, allowed sites, data export and deletion. The run follows changes saved in the settings at once.
 
 **First run:** enter the Claude API key → choose a model → write About me and criteria → upload a CV → pick a skill template.
 

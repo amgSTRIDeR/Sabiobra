@@ -7,7 +7,7 @@ const load = async () => {
   return loaded.status === 'loaded' ? loaded.skills.skills : 'unreadable';
 };
 
-/** The user's skills for the side panel, kept in step with Options; null while reading. */
+/** The user's skills for the side panel, kept in step with its settings; null while reading. */
 export function useSavedSkills(): Skill[] | 'unreadable' | null {
   return useStored([SKILLS_KEY], load) ?? null;
 }

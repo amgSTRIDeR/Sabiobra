@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { SettingsTab } from '@/utils/settings-tab';
 import {
   modelChoiceKey,
   type Capability,
@@ -87,8 +88,10 @@ export function JobAnalysis(props: {
   skills: Skill[] | null;
   /** Null while it is read or when it cannot be read: skills that write a CV wait for it. */
   library: DocumentLibrary | null;
+  /** Shows the settings in the panel, on the given tab. */
+  onOpenSettings: (tab: SettingsTab) => void;
 }) {
-  const { tabId, selected, ready, userContext, skills, library } = props;
+  const { tabId, selected, ready, userContext, skills, library, onOpenSettings } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   const [choosing, setChoosing] = useState(false);
 
@@ -300,7 +303,7 @@ export function JobAnalysis(props: {
           {skills?.length === 0 && (
             <p>
               No skills yet.{' '}
-              <button type="button" className="link" onClick={() => void browser.runtime.openOptionsPage()}>
+              <button type="button" className="link" onClick={() => onOpenSettings('skills')}>
                 Add one in settings
               </button>
             </p>

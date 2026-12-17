@@ -4,11 +4,13 @@ import { useSavedLibrary } from '@/hooks/use-saved-library';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
 import { tabResults } from '@/utils/analysis-cache';
+import type { SettingsTab } from '@/utils/settings-tab';
 import type { SetupStatus } from '@/utils/setup-status';
 import { useTheme } from '@/components/brand';
 import { Header } from './Header';
 import { JobAnalysis } from './JobAnalysis';
 import './panel.css';
+import { Settings } from './settings/Settings';
 import { useActionShortcut, usePageAccess, useSelectionHint, type PageAccess } from './use-page-access';
 
 export function App() {
@@ -21,6 +23,20 @@ export function App() {
   const theme = useTheme();
   const tabId = access.status === 'granted' ? access.tabId : null;
   const selected = useSelectionHint(tabId);
+  const [view, setView] = useState<'run' | 'settings'>('run');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('model');
+  // Settings load on the first visit and then stay mounted, like the run, so neither loses its state.
+  const [settingsVisited, setSettingsVisited] = useState(false);
+  const openSettings = (tab?: SettingsTab) => {
+    if (tab !== undefined) setSettingsTab(tab);
+    setSettingsVisited(true);
+    setView('settings');
+  };
+
+  // Settings use the quieter tokens of settings.css while they are shown.
+  useEffect(() => {
+    document.documentElement.dataset.view = view;
+  }, [view]);
 
   // A result belongs to the page it was made from: a tab forgets it when it navigates or closes.
   useEffect(() => {
@@ -38,9 +54,13 @@ export function App() {
 
   return (
     <>
-      <Header theme={theme} />
-      <main className="panel-body">
-        <SetupLine setup={setup} />
+      <Header
+        theme={theme}
+        settingsOpen={view === 'settings'}
+        onSettings={() => (view === 'settings' ? setView('run') : openSettings())}
+      />
+      <main className="panel-body" hidden={view !== 'run'}>
+        <SetupLine setup={setup} onOpen={() => openSettings('model')} />
         {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
         <AccessStatus key={access.status === 'granted' ? (access.site ?? 'none') : access.status} access={access} />
         <JobAnalysis
@@ -52,20 +72,26 @@ export function App() {
           userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
           skills={skills === 'unreadable' ? null : skills}
           library={library === 'unreadable' ? null : library}
+          onOpenSettings={openSettings}
         />
       </main>
+      {settingsVisited && (
+        <main className="panel-body" hidden={view !== 'settings'}>
+          <Settings tab={settingsTab} onTab={setSettingsTab} />
+        </main>
+      )}
     </>
   );
 }
 
-/** What is still missing before a skill can run, with the way to Options; once ready, Settings sit in the header. */
-function SetupLine(props: { setup: SetupStatus | undefined }) {
-  const { setup } = props;
+/** What is still missing before a skill can run, with the way to settings; once ready, Settings sit in the header. */
+function SetupLine(props: { setup: SetupStatus | undefined; onOpen: () => void }) {
+  const { setup, onOpen } = props;
   if (setup === undefined || setup.ready) return null;
   return (
     <p role="alert">
       {setup.message}{' '}
-      <button type="button" onClick={() => void browser.runtime.openOptionsPage()}>
+      <button type="button" onClick={onOpen}>
         Open settings
       </button>
     </p>

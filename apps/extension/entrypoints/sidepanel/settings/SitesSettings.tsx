@@ -5,7 +5,7 @@ import { grantedSites } from '@/utils/site-access';
 
 type Site = ReturnType<typeof grantedSites>[number];
 
-/** Options → Sites: job sites the side panel reads without a click on the icon (ADR 0005). */
+/** Settings → Sites: job sites the side panel reads without a click on the icon (ADR 0005). */
 export function SitesSettings() {
   const [sites, setSites] = useState<Site[] | null>(null);
 

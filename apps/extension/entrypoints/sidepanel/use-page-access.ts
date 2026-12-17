@@ -46,7 +46,7 @@ export function usePageAccess(): PageAccess {
     };
     // Fires after Chrome grants activeTab for the clicked tab, by the icon or the shortcut.
     const onActionClicked = () => void refresh();
-    // A site allowed from this panel or revoked in Options.
+    // A site allowed from this panel or revoked in the settings.
     const onPermissions = () => void refresh();
 
     browser.tabs.onActivated.addListener(onActivated);

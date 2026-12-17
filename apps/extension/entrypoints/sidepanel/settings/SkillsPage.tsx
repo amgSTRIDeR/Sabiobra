@@ -25,6 +25,7 @@ import {
 } from '@/utils/skills';
 import type { DocumentLibraryState } from './use-document-library';
 import type { SkillsState } from './use-skills';
+import { ConfirmButton } from './ConfirmButton';
 
 const loadChosenModel = () => loadModel(browser.storage.local);
 
@@ -58,7 +59,7 @@ const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off:
 ];
 
 /**
- * Options → Skills: buttons the user configures from capabilities, library files and an
+ * Settings → Skills: buttons the user configures from capabilities, library files and an
  * instruction (ADR 0004, decision 7). The app wraps the instruction in its own rules.
  */
 export function SkillsPage(props: {
@@ -160,15 +161,11 @@ function SkillCard(props: {
     }
   };
 
-  const remove = () => {
-    if (window.confirm(`Delete the skill "${skill.name}"? The library files stay.`)) void save(removeSkill(skills, skill.id));
-  };
-
   const toggleFile = (id: string) =>
     change({ ...draft, fileIds: draft.fileIds.includes(id) ? draft.fileIds.filter((f) => f !== id) : [...draft.fileIds, id] });
 
   return (
-    <details className="skill">
+    <details className="skill-card">
       <summary>
         {skill.name}
         {skillProblems(skill, library).length > 0 && ' · needs attention'}
@@ -283,9 +280,11 @@ function SkillCard(props: {
           <button type="button" onClick={() => change(skill)} disabled={!dirty}>
             Undo changes
           </button>{' '}
-          <button type="button" onClick={remove}>
-            Delete skill
-          </button>{' '}
+          <ConfirmButton
+            label="Delete skill"
+            question={`Delete "${skill.name}"? The library files stay.`}
+            onConfirm={() => void save(removeSkill(skills, skill.id))}
+          />{' '}
           {message && <span role={message.alert ? 'alert' : 'status'}>{message.text}</span>}
         </p>
       </form>

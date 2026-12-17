@@ -23,7 +23,7 @@ const YES_NO: { key: 'needsSponsorship' | 'willingToRelocate'; label: string }[]
 const MAX_LINKS = 10;
 
 /**
- * Options → Profile → Form card: the values Autofill inserts into application forms. Code inserts
+ * Settings → Profile → Form card: the values Autofill inserts into application forms. Code inserts
  * them; they are never sent to the model (PROJECT.md §9.1).
  */
 export function FormCardEditor() {
@@ -179,6 +179,7 @@ export function FormCardEditor() {
               />
               <input
                 type="url"
+                className="link-address"
                 value={link.url}
                 onChange={(event) =>
                   set({ links: draft.links.map((l, i) => (i === index ? { ...l, url: event.target.value } : l)) })
