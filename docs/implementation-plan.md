@@ -13,6 +13,7 @@ Build order for the product described in `PROJECT.md`. Each stage is a working v
 | P — Domain packs | 2–3 weeks | Domain-neutral engines driven by packs; Jobs pack; pack choice, export and import (ADR 0006) | |
 | T — Letter and texts | 1 week | `cover-letter` and `text` capabilities | |
 | F — Autofill | 2–3 weeks | Generic form engine with frames and grants | |
+| G — General skills | 3–5 days | `answer`: a skill that answers its instruction on any page from Background, beyond applications (planned 2026-12-17, after the job work) | |
 | H — Hardening | 1–2 weeks | E2E, security tests, evals, docs, pilot | |
 
 The most uncertain stage is F.
@@ -112,6 +113,8 @@ Exit: all acceptance criteria and the Definition of Done are met.
 ## Open questions
 
 Each is decided in an ADR before work on it starts.
+
+- **Beyond applications (stage G).** A free skill template: the page, Background and the skill's materials go to the model with the skill's instruction, and it answers in text citing the facts it used (for example: have I watched this episode, from a list in Background). Needs an ADR that widens §1 and §2.3 ("generic Q&A about pages" is out of scope today) and the positioning of ADR 0006. Built on the engine of `text`, without the job analysis; the same locked rules (page text is data, the answer schema, no actions on the page), code-checked citations, a neutral template "Ask about this page", and evals on synthetic pages of several kinds. Domain packs (stage P) stay the way to other kinds of applications; the free skill is then offered in every pack.
 
 - **Cheaper models.** Compare other providers on the extraction and fit evals through the OpenAI-compatible adapter; offer one in the extension only if it holds the scores at a lower cost per job.
 - **Paid tier.** A server with accounts, billing and a server-side key, so users need no API key of their own. Needs its own ADR (privacy policy, data processing) and lives in a separate private repository.
