@@ -54,6 +54,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [ ] Side Panel redesign (`docs/design/side-panel.md`): two steps (skills, then a result timeline), Graphite and Day themes switched in the header, the page read when a skill runs with the selection used automatically. First the result subject "what · who" (stage P), then the panel. Built on `feat/side-panel-redesign`; to do: the check by hand in Chrome in both themes.
 - [x] Settings in the side panel (ADR 0008): the gear shows the tabs of variant B (canvas page "Settings") in the panel, Options is removed; deletion asks again in place. To do: the check by hand in Chrome, the shared save bar.
 - [x] One document library (ADR 0009): one list of PDFs read as a document or a letter; a skill has a place per document it writes, with its files and an upload. To do: the check by hand in Chrome.
+- [x] Library kinds found by the app and text material (ADR 0009): a PDF is read as a document or a letter by itself; text from paste, .txt, .md or any PDF is a skill's material, sent with About me. Later: DOCX.
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.
 - [ ] Full export and deletion of the profile, library, skills and settings (never the key).
 

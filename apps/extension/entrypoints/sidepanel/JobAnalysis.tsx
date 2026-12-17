@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import type { SettingsTab } from '@/utils/settings-tab';
 import {
   modelChoiceKey,
@@ -134,8 +135,21 @@ export function JobAnalysis(props: {
 
   const hasProfile = userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
 
-  // Without About me or criteria, or without `analyze`, there is nothing to check: read the requirements.
-  const kindOf = (skill: Skill): Kind => (hasProfile && skill.capabilities.includes('analyze') ? 'fit' : 'extraction');
+  /** The user's context for a skill: About me with the lines of the skill's materials after it (ADR 0009). */
+  const contextFor = (skill: Skill): UserContext | null =>
+    userContext === null
+      ? null
+      : {
+          ...userContext,
+          aboutMe: factsWithMaterials(userContext.aboutMe, library === null ? [] : skillMaterials(skill, library)),
+        };
+
+  // Without facts or criteria, or without `analyze`, there is nothing to check: read the requirements.
+  const kindOf = (skill: Skill): Kind => {
+    const context = contextFor(skill);
+    const profile = context !== null && (aboutMeFacts(context.aboutMe).length > 0 || context.criteria.length > 0);
+    return profile && skill.capabilities.includes('analyze') ? 'fit' : 'extraction';
+  };
 
   const fitInput = (capture: PageCapture, models: ReadyModels['models'], skill: Skill, context: UserContext) => ({
     capture,
@@ -147,15 +161,16 @@ export function JobAnalysis(props: {
 
   /** The key of a skill's run on this text; the CV part adds to the key of the analysis. */
   const runKey = (capture: PageCapture, models: ReadyModels['models'], skill: Skill, fileId: string | null): string => {
+    const context = contextFor(skill);
     const analysis =
-      kindOf(skill) === 'fit' && userContext !== null
-        ? fitKey(fitInput(capture, models, skill, userContext))
+      kindOf(skill) === 'fit' && context !== null
+        ? fitKey(fitInput(capture, models, skill, context))
         : extractionKey(capture, modelChoiceKey(models['job-analyzer.extract']));
     if (!writesCv(skill) || library === null) return analysis;
     return cvRunKey(analysis, {
       skill,
       library,
-      aboutMe: userContext?.aboutMe ?? '',
+      aboutMe: context?.aboutMe ?? '',
       model: models['cv-builder.tailor'],
       fileId,
     });
@@ -182,8 +197,9 @@ export function JobAnalysis(props: {
   ) => {
     const visit = tabResults.visit(tab);
     const kind = kindOf(skill);
+    const context = contextFor(skill);
     const plan: RunPlan = {
-      analysisSteps: kind === 'fit' && userContext !== null ? fitStepCount(userContext) : 1,
+      analysisSteps: kind === 'fit' && context !== null ? fitStepCount(context) : 1,
       cv: writesCv(skill) && library !== null,
     };
     let input = again;
@@ -218,11 +234,11 @@ export function JobAnalysis(props: {
     const tailor = models['cv-builder.tailor'];
 
     const analyse = async (signal: AbortSignal, setProgress: (progress: RunProgress) => void): Promise<AnalysisResult> => {
-      if (kind === 'fit' && userContext !== null) {
+      if (kind === 'fit' && context !== null) {
         await checkProviderAccess(Object.values(models), providers, hasPermission);
         return {
           kind: 'fit',
-          report: await checkFit(generator, fitStages, fitInput(capture, models, skill, userContext), signal, (step) =>
+          report: await checkFit(generator, fitStages, fitInput(capture, models, skill, context), signal, (step) =>
             setProgress(runProgress(plan, { phase: 'analysis', step: step.step, text: step.text })),
           ),
         };
@@ -251,7 +267,7 @@ export function JobAnalysis(props: {
       const { outcome, usage } = await writeCv(
         generator(tailor),
         tailoredCvs,
-        { skill, library, extraction, aboutMe: userContext?.aboutMe ?? '', model: tailor, fileId },
+        { skill, library, extraction, aboutMe: context?.aboutMe ?? '', model: tailor, fileId },
         signal,
       );
       return { ...outcome, usage };

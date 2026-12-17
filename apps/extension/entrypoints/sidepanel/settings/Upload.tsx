@@ -1,50 +1,63 @@
 import { useState, type ReactNode } from 'react';
 import type { LibraryFile } from '@sabiobra/contracts';
-import { importDocument, importLetter, renderDocument, renderLetter } from '@sabiobra/documents';
+import { importDocument, importLetter, importPdf, readPdfText, renderDocument, renderLetter } from '@sabiobra/documents';
 import { browserPdfJs, loadFonts } from '@sabiobra/documents/browser';
-import { type addFile, LibraryEditError } from '@/utils/library-edit';
+import { LibraryEditError, type NewFile, textFile } from '@/utils/library-edit';
 import { DocumentPreview, LetterPreview } from './DocumentPreview';
 
 export type Kind = LibraryFile['kind'];
-export type NewFile = Parameters<typeof addFile>[1];
+export type { NewFile };
 
-/** How a PDF is read, named for any use, not only for job applications (ADR 0009). */
+/** How a file is read, named for any use, not only for job applications (ADR 0009). */
 export const KIND_TEXT: Record<Kind, { label: string; hint: string }> = {
   cv: { label: 'Document', hint: 'sections and entries, such as a CV' },
   letter: { label: 'Letter', hint: 'a letter, such as a cover letter' },
+  text: { label: 'Text', hint: 'material sent to the model as is' },
 };
+
+/** The picked file, kept in memory so it can be read again as another kind before it is added. */
+type Source = { kind: 'pdf'; name: string; data: Uint8Array } | { kind: 'text'; name: string; text: string };
 
 type UploadState =
   | { status: 'idle' }
+  | { status: 'pasting'; name: string; text: string; reason: string | null }
   | { status: 'reading' }
-  | { status: 'read'; file: NewFile; pages: number }
+  | { status: 'read'; source: Source; file: NewFile; pages: number | null }
   | { status: 'failed'; reason: string };
 
+const TEXT_FILE = /\.(txt|md|markdown)$/i;
+
 /**
- * Reads a PDF and shows what was read; it joins the library only when the user keeps it. A fixed
- * kind reads it as a skill needs it; without one, the user says how to read it.
+ * Reads a PDF, a text file or pasted text and shows what was read; it joins the library only when
+ * the user keeps it. A fixed kind reads it as a skill needs it; without one, a PDF is read as what
+ * it looks like, and the user can read it as another kind before adding it.
  */
 export function Upload(props: { kind: Kind | null; onAdd: (file: NewFile) => Promise<void> }) {
-  const { onAdd } = props;
+  const { kind, onAdd } = props;
   const [upload, setUpload] = useState<UploadState>({ status: 'idle' });
-  const [chosen, setChosen] = useState<Kind>('cv');
-  const kind = props.kind ?? chosen;
+  const pdfKinds = kind === null;
+  const takesText = kind === null || kind === 'text';
 
-  const readFile = async (picked: File) => {
+  const read = async (source: Source, as: Kind | null) => {
     setUpload({ status: 'reading' });
-    const data = new Uint8Array(await picked.arrayBuffer());
-    const fonts = await loadFonts();
-    const result =
-      kind === 'cv'
-        ? await importDocument(data, picked.name, browserPdfJs, fonts).then((read) =>
-            read.ok ? { ...read, file: { kind, ...read.document } satisfies NewFile } : read,
-          )
-        : await importLetter(data, picked.name, browserPdfJs, fonts).then((read) =>
-            read.ok ? { ...read, file: { kind, ...read.document } satisfies NewFile } : read,
-          );
+    const result = await readSource(source, as);
     setUpload(
-      result.ok ? { status: 'read', file: result.file, pages: result.pages } : { status: 'failed', reason: result.reason },
+      result.ok
+        ? { status: 'read', source, file: result.file, pages: result.pages }
+        : { status: 'failed', reason: result.reason },
     );
+  };
+
+  const pick = async (picked: File) => {
+    if (TEXT_FILE.test(picked.name)) {
+      if (!takesText) {
+        setUpload({ status: 'failed', reason: 'This place needs a PDF.' });
+        return;
+      }
+      await read({ kind: 'text', name: picked.name, text: await picked.text() }, 'text');
+      return;
+    }
+    await read({ kind: 'pdf', name: picked.name, data: new Uint8Array(await picked.arrayBuffer()) }, kind);
   };
 
   const keep = async (file: NewFile) => {
@@ -58,61 +71,141 @@ export function Upload(props: { kind: Kind | null; onAdd: (file: NewFile) => Pro
     }
   };
 
-  return (
-    <div>
-      {props.kind === null && (
+  const renderable = upload.status === 'read' && upload.file.kind !== 'text' ? upload.file : null;
+
+  if (upload.status === 'pasting') {
+    const add = () => {
+      const made = textFile(upload.name, upload.text);
+      if (made.ok) void keep(made.file);
+      else setUpload({ ...upload, reason: made.reason });
+    };
+    return (
+      <div className="upload">
         <label className="field">
-          <span>Read as</span>
-          <select value={chosen} onChange={(event) => setChosen(event.target.value as Kind)}>
-            {Object.entries(KIND_TEXT).map(([value, { label, hint }]) => (
-              <option key={value} value={value}>
-                {label}: {hint}
-              </option>
-            ))}
-          </select>
+          <span>Name</span>
+          <input value={upload.name} onChange={(event) => setUpload({ ...upload, name: event.target.value, reason: null })} />
         </label>
-      )}
-      <label className="field">
-        <span>Upload a PDF (one column)</span>
-        <input
-          type="file"
-          accept="application/pdf,.pdf"
-          onChange={(event) => {
-            const picked = event.target.files?.[0];
-            event.target.value = '';
-            if (picked) void readFile(picked);
-          }}
-        />
-      </label>
-      {upload.status === 'reading' && <p role="status">Reading the PDF…</p>}
-      {upload.status === 'failed' && <p role="alert">This PDF cannot be added: {upload.reason}</p>}
+        <label className="field">
+          <span>Text</span>
+          <textarea
+            rows={8}
+            value={upload.text}
+            onChange={(event) => setUpload({ ...upload, text: event.target.value, reason: null })}
+            placeholder="Projects, results, notes: anything a skill may use as facts about you"
+          />
+        </label>
+        {upload.reason !== null && <p role="alert">{upload.reason}</p>}
+        <div className="actions">
+          <button type="button" className="primary" onClick={add}>
+            Add to the library
+          </button>
+          <button type="button" className="quiet" onClick={() => setUpload({ status: 'idle' })}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="upload">
+      <div className="actions">
+        <label className="file-pick">
+          <span>{takesText ? 'Upload PDF, .txt or .md' : 'Upload a PDF'}</span>
+          <input
+            type="file"
+            accept={takesText ? 'application/pdf,.pdf,text/plain,.txt,text/markdown,.md,.markdown' : 'application/pdf,.pdf'}
+            onChange={(event) => {
+              const picked = event.target.files?.[0];
+              event.target.value = '';
+              if (picked) void pick(picked);
+            }}
+          />
+        </label>
+        {takesText && (
+          <button type="button" onClick={() => setUpload({ status: 'pasting', name: 'Notes', text: '', reason: null })}>
+            Paste text
+          </button>
+        )}
+      </div>
+      {upload.status === 'reading' && <p role="status">Reading the file…</p>}
+      {upload.status === 'failed' && <p role="alert">This file cannot be added: {upload.reason}</p>}
       {upload.status === 'read' && (
         <div>
           <p role="status">
-            Read {upload.file.fileName} ({upload.pages} {upload.pages === 1 ? 'page' : 'pages'}). Check the text below, then add
-            it to the library.
+            Read {upload.file.fileName}
+            {upload.pages !== null && ` (${upload.pages} ${upload.pages === 1 ? 'page' : 'pages'})`} as{' '}
+            {KIND_TEXT[upload.file.kind].label.toLowerCase()}. Check it below, then add it to the library.
           </p>
+          {pdfKinds && upload.source.kind === 'pdf' && (
+            <label className="field">
+              <span>Read as</span>
+              <select value={upload.file.kind} onChange={(event) => void read(upload.source, event.target.value as Kind)}>
+                {Object.entries(KIND_TEXT).map(([value, { label, hint }]) => (
+                  <option key={value} value={value}>
+                    {label}: {hint}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {preview(upload.file)}
-          <button type="button" className="primary" onClick={() => void keep(upload.file)}>
-            Add to the library
-          </button>{' '}
-          <button type="button" onClick={() => void openRendered(render(upload.file))}>
-            Open as the app will render it
-          </button>{' '}
-          <button type="button" onClick={() => setUpload({ status: 'idle' })}>
-            Discard
-          </button>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => void keep(upload.file)}>
+              Add to the library
+            </button>
+            {renderable !== null && (
+              <button type="button" onClick={() => void openRendered(render(renderable))}>
+                Open as the app will render it
+              </button>
+            )}
+            <button type="button" className="quiet" onClick={() => setUpload({ status: 'idle' })}>
+              Discard
+            </button>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
+/** Reads the source as the given kind, or for a PDF without one, as what it looks like. */
+async function readSource(
+  source: Source,
+  as: Kind | null,
+): Promise<{ ok: true; file: NewFile; pages: number | null } | { ok: false; reason: string }> {
+  if (source.kind === 'text') {
+    const made = textFile(source.name, source.text);
+    return made.ok ? { ...made, pages: null } : made;
+  }
+  const { name, data } = source;
+  if (as === 'text') {
+    const read = await readPdfText(data, browserPdfJs);
+    if (!read.ok) return read;
+    const made = textFile(name, read.text);
+    return made.ok ? { ...made, pages: read.pages } : made;
+  }
+  const fonts = await loadFonts();
+  if (as === 'cv') {
+    const read = await importDocument(data, name, browserPdfJs, fonts);
+    return read.ok ? { ok: true, file: { kind: 'cv', ...read.document }, pages: read.pages } : read;
+  }
+  if (as === 'letter') {
+    const read = await importLetter(data, name, browserPdfJs, fonts);
+    return read.ok ? { ok: true, file: { kind: 'letter', ...read.document }, pages: read.pages } : read;
+  }
+  const read = await importPdf(data, name, browserPdfJs, fonts);
+  if (!read.ok) return read;
+  const file: NewFile = read.kind === 'cv' ? { kind: 'cv', ...read.document } : { kind: 'letter', ...read.document };
+  return { ok: true, file, pages: read.pages };
+}
+
 export function preview(file: NewFile): ReactNode {
+  if (file.kind === 'text') return <pre className="text-preview">{file.text}</pre>;
   return file.kind === 'cv' ? <DocumentPreview document={file.document} /> : <LetterPreview document={file.document} />;
 }
 
-export async function render(file: NewFile): Promise<Uint8Array> {
+export async function render(file: Exclude<NewFile, { kind: 'text' }>): Promise<Uint8Array> {
   const fonts = await loadFonts();
   return file.kind === 'cv' ? renderDocument(file.document, file.style, fonts) : renderLetter(file.document, file.style, fonts);
 }

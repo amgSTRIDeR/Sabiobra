@@ -162,11 +162,12 @@ describe('skillSlots', () => {
     expect(skillSlots(['analyze', 'cv', 'cover-letter']).map(({ kind, label }) => [kind, label])).toEqual([
       ['cv', 'Document to tailor'],
       ['letter', 'Sample letter'],
+      ['text', 'Materials'],
     ]);
   });
 
-  it('asks for no file when the skill writes no document', () => {
-    expect(skillSlots(['analyze', 'text'])).toEqual([]);
+  it('offers only materials, never required, when the skill writes no document', () => {
+    expect(skillSlots(['analyze', 'text']).map(({ kind, missing }) => [kind, missing])).toEqual([['text', null]]);
   });
 });
 

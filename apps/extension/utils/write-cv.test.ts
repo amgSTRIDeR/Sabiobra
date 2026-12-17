@@ -103,7 +103,8 @@ describe('writeCv', () => {
     expect(outcome.changes.headline).not.toBeNull();
     expect(outcome.changes.removed).toBe(0);
     expect(outcome.violations).toEqual([]);
-    expect(outcome.style).toEqual(library.files.find((file) => file.id === ID.frontend)?.style);
+    const frontend = library.files.find((file) => file.id === ID.frontend);
+    expect(outcome.style).toEqual(frontend?.kind === 'cv' ? frontend.style : undefined);
     expect(sent(generate)).toContain('TypeScript, React, CSS');
     expect(sent(generate)).toContain('Keep it to one page.');
     expect(sent(generate)).toContain('Built React apps.');

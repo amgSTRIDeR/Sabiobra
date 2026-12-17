@@ -42,9 +42,11 @@ export {
   libraryDocumentSchema,
   libraryFileSchema,
   libraryLetterSchema,
+  libraryTextSchema,
+  MAX_TEXT_FILE_LENGTH,
   MAX_LIBRARY_FILES,
 } from './document-library';
-export type { DocumentLibrary, LibraryDocument, LibraryFile, LibraryLetter } from './document-library';
+export type { DocumentLibrary, LibraryDocument, LibraryFile, LibraryLetter, LibraryText } from './document-library';
 export { letterDocumentSchema, letterStyleSchema } from './letter-document';
 export type { LetterDocument, LetterStyle } from './letter-document';
 export { EMPTY_FORM_CARD, formCardSchema } from './form-card';

@@ -22,8 +22,9 @@ export function LibraryPage(props: { state: DocumentLibraryState; save: (library
     <section aria-labelledby="library-heading">
       <h2 id="library-heading">Library</h2>
       <p className="lead">
-        Your PDFs, shared by all skills: each skill picks the files it starts from, and you can add one from the skill too. The
-        files themselves are never changed. Everything stays on this computer. At most {MAX_LIBRARY_FILES} files.
+        Your files, shared by all skills: PDFs a skill starts from, and text it uses as more facts about you. Each skill picks its
+        files, and you can add one from the skill too. Files are never changed and stay on this computer. At most{' '}
+        {MAX_LIBRARY_FILES} files.
       </p>
       {outdated && (
         <p role="alert">
@@ -51,9 +52,11 @@ function FileCard(props: { file: LibraryFile; onRemove: () => Promise<void> }) {
         {file.fileName} <small className="badge">{KIND_TEXT[file.kind].label}</small>
       </summary>
       {preview(file)}
-      <button type="button" onClick={() => void openRendered(render(file))}>
-        Open as the app will render it
-      </button>{' '}
+      {file.kind !== 'text' && (
+        <button type="button" onClick={() => void openRendered(render(file))}>
+          Open as the app will render it
+        </button>
+      )}{' '}
       {/* Skills that use the file stay; they report the missing file before a run. */}
       <ConfirmButton
         label="Delete"

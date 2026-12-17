@@ -30,6 +30,7 @@ import type { SkillsState } from './use-skills';
 import { ConfirmButton } from './ConfirmButton';
 import { KIND_TEXT, type Kind, type NewFile, Upload } from './Upload';
 import { addFile } from '@/utils/library-edit';
+import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import { skillLine } from '@/utils/skill-line';
 
 const loadChosenModel = () => loadModel(browser.storage.local);
@@ -168,6 +169,12 @@ function SkillCard(props: {
   const dirty = JSON.stringify(draft) !== JSON.stringify(skill);
   const problems = skillProblems(draft, library);
   const cost = instructionCost(draft.instruction, draft.capabilities, model?.model ?? '');
+  // Materials go with every request, as the instruction does, so they cost the same way.
+  const materials = instructionCost(
+    factsWithMaterials('', skillMaterials(draft, library)),
+    draft.capabilities,
+    model?.model ?? '',
+  );
   const change = (next: Skill) => {
     setDraft(next);
     setMessage(null);
@@ -277,7 +284,7 @@ function SkillCard(props: {
             </fieldset>
           )}
 
-          {/* One place per document the skill writes; a capability without documents asks for no file. */}
+          {/* One place per document the skill writes, and materials for any skill (ADR 0009). */}
           {skillSlots(draft.capabilities).map((slot) => {
             const files = library.files.filter((file) => file.kind === slot.kind);
             return (
@@ -286,13 +293,25 @@ function SkillCard(props: {
                 <p>
                   <small>{slot.hint}</small>
                 </p>
-                {files.length === 0 && <p>No {KIND_TEXT[slot.kind].label.toLowerCase()}s in the library yet.</p>}
+                {files.length === 0 && (
+                  <p>
+                    <small>Nothing of this kind in the library yet ({KIND_TEXT[slot.kind].hint}).</small>
+                  </p>
+                )}
                 {files.map((file) => (
                   <label key={file.id}>
                     <input type="checkbox" checked={draft.fileIds.includes(file.id)} onChange={() => toggleFile(file.id)} />{' '}
                     {file.fileName}
                   </label>
                 ))}
+                {slot.kind === 'text' && materials.tokens > 0 && (
+                  <p>
+                    <small>
+                      About {materials.tokens} tokens, sent with each of up to {materials.requests} requests of a run
+                      {materials.usd !== null && ` · about ${materials.usd.toFixed(4)} per run`}
+                    </small>
+                  </p>
+                )}
                 {uploading === slot.kind ? (
                   <Upload kind={slot.kind} onAdd={addHere} />
                 ) : (
@@ -302,7 +321,7 @@ function SkillCard(props: {
                     onClick={() => setUploading(slot.kind)}
                     disabled={!libraryLoaded || library.files.length >= MAX_LIBRARY_FILES}
                   >
-                    + Upload a PDF
+                    {slot.kind === 'text' ? '+ Add text' : '+ Upload a PDF'}
                   </button>
                 )}
               </fieldset>

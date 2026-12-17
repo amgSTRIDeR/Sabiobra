@@ -2,7 +2,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { TEST_FONTS } from './fonts.test-data';
-import { importDocument, importLetter, MAX_PDF_BYTES, renderDocument, renderLetter } from './index';
+import { importDocument, importLetter, importPdf, MAX_PDF_BYTES, readPdfText, renderDocument, renderLetter } from './index';
 import { SAMPLE_LETTER, SAMPLE_LETTER_STYLE } from './letter-sample.test-data';
 import { SAMPLE_CV, SAMPLE_STYLE } from './sample.test-data';
 
@@ -62,5 +62,43 @@ describe('importLetter', () => {
       ok: false,
       reason: 'This file is not a readable PDF.',
     });
+  });
+});
+
+describe('importPdf', () => {
+  it('reads a CV as a document: it has sections with dated entries', async () => {
+    const pdf = await renderDocument(SAMPLE_CV, SAMPLE_STYLE, TEST_FONTS);
+
+    const result = await importPdf(pdf, 'cv.pdf', pdfjs, TEST_FONTS);
+
+    expect(result).toMatchObject({ ok: true, kind: 'cv', document: { document: SAMPLE_CV } });
+  });
+
+  it('reads a letter as a letter', async () => {
+    const pdf = await renderLetter(SAMPLE_LETTER, SAMPLE_LETTER_STYLE, TEST_FONTS);
+
+    const result = await importPdf(pdf, 'letter.pdf', pdfjs, TEST_FONTS);
+
+    expect(result).toMatchObject({ ok: true, kind: 'letter', document: { document: SAMPLE_LETTER } });
+  });
+
+  it('gives the reason when the PDF cannot be read either way', async () => {
+    await expect(importPdf(new TextEncoder().encode('Hello'), 'x.pdf', pdfjs, TEST_FONTS)).resolves.toEqual({
+      ok: false,
+      reason: 'This file is not a readable PDF.',
+    });
+  });
+});
+
+describe('readPdfText', () => {
+  it('returns the text line by line, top to bottom', async () => {
+    const pdf = await renderDocument(SAMPLE_CV, SAMPLE_STYLE, TEST_FONTS);
+
+    const result = await readPdfText(pdf, pdfjs);
+
+    expect(result.ok).toBe(true);
+    const lines = result.ok ? result.text.split('\n') : [];
+    expect(lines[0]).toBe('Jordan Rivera');
+    expect(lines.indexOf('SUMMARY')).toBeLessThan(lines.indexOf('PROFESSIONAL EXPERIENCE'));
   });
 });

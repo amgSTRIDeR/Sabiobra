@@ -15,7 +15,7 @@ import {
 } from '@sabiobra/contracts';
 import { readLayout, UnsupportedLayoutError } from './layout-read';
 import { readLetterLayout } from './letter-read';
-import { extractPages, type PdfJs } from './pdf-extract';
+import { extractPages, type PdfJs, type RawItem } from './pdf-extract';
 import type { Fonts } from './render';
 import type { Measure } from './text-layout';
 
@@ -58,7 +58,7 @@ export function importDocument(
   pdfjs: PdfJs,
   fonts: Fonts,
 ): Promise<ImportResult<LibraryDocument>> {
-  return importPdf(data, async () => {
+  return guarded(data, async () => {
     const { document, style, pages } = await readDocument(data, pdfjs, fonts);
     return { document: libraryDocumentSchema.parse({ fileName, document, style }), pages };
   });
@@ -71,13 +71,13 @@ export function importLetter(
   pdfjs: PdfJs,
   fonts: Fonts,
 ): Promise<ImportResult<LibraryLetter>> {
-  return importPdf(data, async () => {
+  return guarded(data, async () => {
     const { document, style, pages } = await readLetter(data, pdfjs, fonts);
     return { document: libraryLetterSchema.parse({ fileName, document, style }), pages };
   });
 }
 
-async function importPdf<T>(data: Uint8Array, read: () => Promise<{ document: T; pages: number }>): Promise<ImportResult<T>> {
+async function guarded<T>(data: Uint8Array, read: () => Promise<{ document: T; pages: number }>): Promise<ImportResult<T>> {
   if (data.byteLength > MAX_PDF_BYTES) return { ok: false, reason: 'The file is larger than 5 MB.' };
   try {
     return { ok: true, ...(await read()) };
@@ -101,4 +101,76 @@ export async function readLetter(
   const pages = await extractPages(data, pdfjs);
   const { document, style } = readLetterLayout(pages, unitMeasure(fonts));
   return { document: letterDocumentSchema.parse(document), style: letterStyleSchema.parse(style), pages: pages.length };
+}
+
+/**
+ * Reads a PDF the user uploaded without saying what it is (ADR 0009): a document when it has
+ * sections with dated entries, as a CV does; otherwise a letter when it reads as one; otherwise a
+ * document when it reads as one at all.
+ */
+export async function importPdf(
+  data: Uint8Array,
+  fileName: string,
+  pdfjs: PdfJs,
+  fonts: Fonts,
+): Promise<
+  | { ok: true; kind: 'cv'; document: LibraryDocument; pages: number }
+  | { ok: true; kind: 'letter'; document: LibraryLetter; pages: number }
+  | { ok: false; reason: string }
+> {
+  const asDocument = await importDocument(data, fileName, pdfjs, fonts);
+  const dated =
+    asDocument.ok &&
+    asDocument.document.document.sections.some((section) =>
+      section.blocks.some((block) => block.kind === 'entry' && block.dates.length > 0),
+    );
+  if (asDocument.ok && dated) return { ...asDocument, kind: 'cv' };
+  const asLetter = await importLetter(data, fileName, pdfjs, fonts);
+  if (asLetter.ok) return { ...asLetter, kind: 'letter' };
+  return asDocument.ok ? { ...asDocument, kind: 'cv' } : asDocument;
+}
+
+/**
+ * The text of a PDF, line by line from the top of each page, for material that is sent to the
+ * model and never rendered: any layout is accepted, only a text layer is needed.
+ */
+export async function readPdfText(
+  data: Uint8Array,
+  pdfjs: PdfJs,
+): Promise<{ ok: true; text: string; pages: number } | { ok: false; reason: string }> {
+  const result = await guarded(data, async () => {
+    const pages = await extractPages(data, pdfjs);
+    const text = pages
+      .map((page) => pageLines(page.items).join('\n'))
+      .filter((page) => page !== '')
+      .join('\n\n');
+    if (text.trim() === '') throw new UnsupportedLayoutError(NO_TEXT);
+    return { document: text, pages: pages.length };
+  });
+  return result.ok ? { ok: true, text: result.document, pages: result.pages } : result;
+}
+
+const NO_TEXT = 'The PDF has no text layer. Scanned documents are not supported.';
+
+/** Items on one baseline make a line; a gap wider than a fifth of the font size is a space. */
+function pageLines(items: RawItem[]): string[] {
+  const lines: RawItem[][] = [];
+  for (const item of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const line = lines.at(-1);
+    if (line !== undefined && Math.abs(line[0]!.y - item.y) <= item.size * 0.3) line.push(item);
+    else lines.push([item]);
+  }
+  return lines
+    .map((line) =>
+      line
+        .sort((a, b) => a.x - b.x)
+        .reduce((text, item, index) => {
+          const previous = line[index - 1];
+          const gap = previous === undefined ? 0 : item.x - (previous.x + previous.width);
+          return text + (index > 0 && gap > item.size * 0.2 ? ' ' : '') + item.text;
+        }, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .filter((line) => line !== '');
 }
