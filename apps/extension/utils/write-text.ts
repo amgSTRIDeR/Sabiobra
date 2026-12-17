@@ -13,7 +13,9 @@ export interface TextRunInput {
 }
 
 /** The text part of a skill run, as the side panel shows it. */
-export type TextResult = { status: 'written'; written: WrittenText; usage: StageUsage } | { status: 'skipped'; reason: string };
+/** `factsOpen`: the skill lets the text say what the facts do not show ("Only what my CV and background support" off). */
+export type TextResult =
+  { status: 'written'; written: WrittenText; usage: StageUsage; factsOpen: boolean } | { status: 'skipped'; reason: string };
 
 function textJob(extraction: JobExtraction): TextJob {
   return {
@@ -65,7 +67,7 @@ export async function writeJobText(
   cache: ResultCache<WrittenText>,
   input: TextRunInput,
   signal: AbortSignal,
-): Promise<{ written: WrittenText; usage: StageUsage }> {
+): Promise<{ written: WrittenText; usage: StageUsage; factsOpen: boolean }> {
   const counter = meter('text', input.model, generate);
   const { value: written, reused } = await cache.getOrCompute(textKey(input), () =>
     writeText(
@@ -80,5 +82,5 @@ export async function writeJobText(
       signal,
     ),
   );
-  return { written, usage: counter.usage({ reused }) };
+  return { written, usage: counter.usage({ reused }), factsOpen: !input.skill.rules.onlySupported };
 }

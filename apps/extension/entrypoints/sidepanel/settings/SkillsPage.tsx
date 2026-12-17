@@ -54,7 +54,7 @@ const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off:
     rule: 'onlySupported',
     label: 'Only what my CV and background support',
     on: 'No skill, tool, project or result that you have not listed.',
-    off: 'The CV may claim what you have not listed. Check it before you send it.',
+    off: 'The CV, letter or text may claim what you have not listed, such as a reason to join. Check it before you send it.',
   },
   {
     rule: 'keepLength',

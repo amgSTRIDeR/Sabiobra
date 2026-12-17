@@ -93,3 +93,14 @@ export function BasedOn(props: { facts: readonly TextFact[] }) {
     </div>
   );
 }
+
+/** The skill turned off "Only what my CV and background support": the writing may claim more than the facts (ADR 0007). */
+export function FactsOpenNote(props: { open: boolean; what: string }) {
+  if (!props.open) return null;
+  return (
+    <p className="cv-note cv-note-check" role="note">
+      This skill lets the {props.what} say what your background does not show, such as a reason to join. Check it before you send
+      it.
+    </p>
+  );
+}

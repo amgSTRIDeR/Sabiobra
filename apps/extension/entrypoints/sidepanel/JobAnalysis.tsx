@@ -334,13 +334,13 @@ export function JobAnalysis(props: {
       if (reason !== null) return { status: 'skipped', reason };
       const extraction = analysis.kind === 'fit' ? analysis.report.extraction : analysis.extraction;
       setProgress(runProgress(plan, { phase: 'text', text: `writing the text · ${modelLabel(textModel)}` }));
-      const { written, usage } = await writeJobText(
+      const { written, usage, factsOpen } = await writeJobText(
         generator(textModel),
         writtenTexts,
         { skill, extraction, aboutMe: context?.aboutMe ?? '', model: textModel },
         signal,
       );
-      return { status: 'written', written, usage };
+      return { status: 'written', written, usage, factsOpen };
     };
 
     await follow(

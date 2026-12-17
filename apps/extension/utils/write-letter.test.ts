@@ -81,7 +81,7 @@ describe('writeJobLetter', () => {
     const generate = answering({ paragraphs: [['Dear team,'], ['I build React apps.']], factIds: ['f1'] });
     const { outcome, usage } = await writeJobLetter(generate, new ResultCache<WrittenLetter>(5), input, signal);
 
-    expect(outcome).toMatchObject({ status: 'written', fileId: first.id, fileName: 'Letter A.pdf', style });
+    expect(outcome).toMatchObject({ status: 'written', fileId: first.id, fileName: 'Letter A.pdf', style, factsOpen: false });
     expect(outcome.written.document.header).toEqual({ name: 'Jordan Rivera', lines: [[{ text: 'Lisbon' }]] });
     expect(outcome.written.facts).toEqual([{ id: 'f1', text: 'Built React apps.' }]);
     expect(sent(generate)).toContain('Mention that I can start in March.');
@@ -146,5 +146,14 @@ describe('localDate', () => {
   it('gives the local calendar date as YYYY-MM-DD', () => {
     expect(localDate(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
     expect(localDate(new Date(2026, 11, 17, 0, 1))).toBe('2026-12-17');
+  });
+});
+
+describe('writeJobLetter with the facts open', () => {
+  it('says so when the skill lets the letter claim what the facts do not show', async () => {
+    const generate = answering({ paragraphs: [['Hi.']], factIds: [] });
+    const open = { ...input, skill: { ...skill, rules: { ...RECOMMENDED_RULES, onlySupported: false } } };
+    const { outcome } = await writeJobLetter(generate, new ResultCache<WrittenLetter>(5), open, signal);
+    expect(outcome.factsOpen).toBe(true);
   });
 });

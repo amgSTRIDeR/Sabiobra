@@ -88,12 +88,15 @@ describe('buildLetterRequest', () => {
   it('sends each recommended rule only while the skill keeps it on, the length in words of the sample', () => {
     expect(system).toContain('only what the facts support');
     expect(system).toContain('about 20 words');
+    expect(system).toContain('[[why this company]]');
     const open = buildLetterRequest(
       { ...input, rules: { ...RECOMMENDED_RULES, onlySupported: false, keepLength: false } },
       'model-x',
     ).messages[0]!.content;
     expect(open).not.toContain('only what the facts support');
     expect(open).not.toContain('about 20 words');
+    expect(open).not.toContain('[[why this company]]');
+    expect(open).toContain("[[recruiter's name]]");
   });
 
   it('sends no facts key when About me is empty', () => {

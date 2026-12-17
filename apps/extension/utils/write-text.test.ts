@@ -122,3 +122,13 @@ describe('textSkipReason', () => {
     expect(textSkipReason({ ...skill, stopWhenNotFit: false }, 'not_a_fit')).toBeNull();
   });
 });
+
+describe('writeJobText with the facts open', () => {
+  it('says whether the skill lets the text claim what the facts do not show', async () => {
+    const kept = await writeJobText(answering({ text: 'Hi.', factIds: [] }), new ResultCache<WrittenText>(5), input, signal);
+    const open = { ...input, skill: { ...skill, rules: { ...RECOMMENDED_RULES, onlySupported: false } } };
+    const loose = await writeJobText(answering({ text: 'Hi.', factIds: [] }), new ResultCache<WrittenText>(5), open, signal);
+    expect(kept.factsOpen).toBe(false);
+    expect(loose.factsOpen).toBe(true);
+  });
+});

@@ -76,8 +76,12 @@ describe('buildTextRequest', () => {
 
   it('sends the rule on supported facts only while the skill keeps it on', () => {
     expect(system).toContain('only what the facts support');
+    expect(system).toContain('[[why this company]]');
     const open = buildTextRequest({ ...input, rules: { ...RECOMMENDED_RULES, onlySupported: false } }, 'model-x');
     expect(open.messages[0]!.content).not.toContain('only what the facts support');
+    expect(open.messages[0]!.content).not.toContain('[[why this company]]');
+    // Names, links and contacts stay placeholders whatever the skill says: they are locked.
+    expect(open.messages[0]!.content).toContain("[[recruiter's name]]");
   });
 
   it('sends no facts key when About me is empty', () => {

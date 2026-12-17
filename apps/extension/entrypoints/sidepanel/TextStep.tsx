@@ -1,7 +1,7 @@
 import { textPlaceholders } from '@sabiobra/text-writer';
 import type { TextResult } from '@/utils/write-text';
 import { TimelineStep } from './Timeline';
-import { BasedOn, CopyButton, PlaceholderNote } from './WrittenParts';
+import { BasedOn, CopyButton, FactsOpenNote, PlaceholderNote } from './WrittenParts';
 
 /**
  * The text step: the written text in a field that grows with it, for the user to edit and copy
@@ -50,6 +50,7 @@ export function TextStep(props: {
         />
         <CopyButton text={current} />
         <PlaceholderNote placeholders={placeholders} text="Fill in before sending: the text has no data for these." />
+        <FactsOpenNote open={text.factsOpen} what="text" />
         <BasedOn facts={written.facts} />
       </section>
     </TimelineStep>

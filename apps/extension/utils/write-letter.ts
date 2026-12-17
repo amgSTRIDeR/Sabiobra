@@ -24,6 +24,8 @@ export type LetterOutcome = {
   written: WrittenLetter;
   /** The design of the sample letter, to render the written one in. */
   style: LetterFile['style'];
+  /** The skill lets the letter say what the facts do not show ("Only what my CV and background support" off). */
+  factsOpen: boolean;
 };
 
 /** The cover letter part of a skill run, as the side panel shows it. */
@@ -122,7 +124,14 @@ export async function writeJobLetter(
     ),
   );
   return {
-    outcome: { status: 'written', fileId: sample.id, fileName: sample.fileName, written, style: sample.style },
+    outcome: {
+      status: 'written',
+      fileId: sample.id,
+      fileName: sample.fileName,
+      written,
+      style: sample.style,
+      factsOpen: !input.skill.rules.onlySupported,
+    },
     usage: counter.usage({ reused }),
   };
 }
