@@ -1,10 +1,12 @@
 import { pageCaptureSchema, type PageCapture } from '@sabiobra/contracts';
+import { readSelectionOrPage, type ReadScope } from '@/utils/read-scope';
 
-import type { PageTarget } from './use-page-change';
+export interface PageTarget {
+  tabId: number;
+  windowId: number;
+}
 
 export class PageReadError extends Error {}
-
-export type ReadScope = 'page' | 'selection';
 
 export interface ActivePage {
   target: PageTarget;
@@ -39,3 +41,6 @@ export async function readActivePage(scope: ReadScope = 'page'): Promise<ActiveP
   if (!parsed.success) throw new PageReadError('The page returned unexpected data.');
   return { target, scope, capture: parsed.data };
 }
+
+/** What a skill runs on: the selection when there is one, else the whole page. */
+export const readForSkill = (): Promise<ActivePage> => readSelectionOrPage(readActivePage);

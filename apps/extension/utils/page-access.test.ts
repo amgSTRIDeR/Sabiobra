@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { accessIndicator, probePageAccess, type ExecuteScript } from './page-access';
+import { accessIndicator, probePageAccess, probeSelection, type ExecuteScript } from './page-access';
 
 describe('probePageAccess', () => {
   it('reports access when the probe runs in the tab', async () => {
@@ -32,5 +32,26 @@ describe('accessIndicator', () => {
       badgeText: '',
       title: 'Click to allow Sabiobra to read this tab',
     });
+  });
+});
+
+describe('probeSelection', () => {
+  it('reports text selected in the tab', async () => {
+    const executeScript = vi.fn<ExecuteScript>().mockResolvedValue([{ result: true }]);
+
+    await expect(probeSelection(executeScript, 42)).resolves.toBe(true);
+    expect(executeScript).toHaveBeenCalledWith({ target: { tabId: 42 }, func: expect.any(Function) });
+  });
+
+  it('reports no selection when nothing is selected', async () => {
+    const executeScript = vi.fn<ExecuteScript>().mockResolvedValue([{ result: false }]);
+
+    await expect(probeSelection(executeScript, 42)).resolves.toBe(false);
+  });
+
+  it('reports no selection when the tab cannot be read', async () => {
+    const executeScript = vi.fn<ExecuteScript>().mockRejectedValue(new Error('Cannot access contents of the page.'));
+
+    await expect(probeSelection(executeScript, 42)).resolves.toBe(false);
   });
 });

@@ -23,3 +23,20 @@ export function accessIndicator(hasAccess: boolean): { badgeText: string; title:
     ? { badgeText: '✓', title: 'Sabiobra can read this tab' }
     : { badgeText: '', title: 'Click to allow Sabiobra to read this tab' };
 }
+
+/**
+ * Whether text is selected in the tab, for the hint above the skills. Only a yes or no leaves the
+ * page; the run itself reads the selection and falls back to the whole page when it holds no text.
+ */
+export async function probeSelection(executeScript: ExecuteScript, tabId: number): Promise<boolean> {
+  try {
+    const [injection] = await executeScript({
+      target: { tabId },
+      func: () => (globalThis.getSelection()?.toString().trim() ?? '') !== '',
+    });
+    return injection?.result === true;
+  } catch {
+    // Without access to the tab the hint shows its default text (ADR 0005).
+    return false;
+  }
+}

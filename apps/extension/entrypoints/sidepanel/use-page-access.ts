@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { probePageAccess, type ExecuteScript } from '@/utils/page-access';
+import { probePageAccess, probeSelection, type ExecuteScript } from '@/utils/page-access';
 import { sitePattern } from '@/utils/site-access';
 
 export type PageAccess =
@@ -9,7 +9,7 @@ export type PageAccess =
    * `site` is the origin pattern that can be allowed for good, or null when it cannot (http, protected
    * pages); `allowed` says whether it already is, so reading needs no click on the icon (ADR 0005).
    */
-  | { status: 'granted'; site: string | null; allowed: boolean };
+  | { status: 'granted'; tabId: number; site: string | null; allowed: boolean };
 
 const executeScript: ExecuteScript = (injection) => browser.scripting.executeScript(injection);
 
@@ -31,7 +31,7 @@ export function usePageAccess(): PageAccess {
       // With access, through activeTab or a site grant, Chrome shows the tab's URL.
       const site = sitePattern(tab.url);
       const allowed = site !== null && (await browser.permissions.contains({ origins: [site] }));
-      if (!disposed) setAccess({ status: 'granted', site, allowed });
+      if (!disposed) setAccess({ status: 'granted', tabId: tab.id, site, allowed });
     };
 
     // A previous answer must not outlive its page: the Side Panel reads the page as soon as
@@ -79,4 +79,37 @@ export function useActionShortcut(): string | null {
     });
   }, []);
   return shortcut;
+}
+
+/**
+ * Whether text is selected in the readable tab, for the hint above the skills. Chrome tells the
+ * panel nothing about selections, so the tab is asked again when the pointer comes into the panel
+ * or the panel is shown: that is when the user turns from the page to the skills.
+ */
+export function useSelectionHint(tabId: number | null): boolean {
+  const [selected, setSelected] = useState(false);
+  useEffect(() => {
+    setSelected(false);
+    if (tabId === null) return;
+    let disposed = false;
+    const probe = () => {
+      void probeSelection(executeScript, tabId).then((found) => {
+        if (!disposed) setSelected(found);
+      });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') probe();
+    };
+    probe();
+    document.documentElement.addEventListener('pointerenter', probe);
+    window.addEventListener('focus', probe);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      disposed = true;
+      document.documentElement.removeEventListener('pointerenter', probe);
+      window.removeEventListener('focus', probe);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [tabId]);
+  return selected;
 }
