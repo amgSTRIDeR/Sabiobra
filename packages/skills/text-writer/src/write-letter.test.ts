@@ -40,7 +40,7 @@ const input: LetterInput = {
     requirements: [{ text: 'PostgreSQL', importance: 'required' }],
   },
   aboutMe: 'Five years of Go at Example Corp.\nRan PostgreSQL migrations for payments.',
-  sample,
+  base: { kind: 'letter', document: sample },
   today: '2026-12-17',
   skillInstruction: 'Mention that I can start in March.',
 };
@@ -109,10 +109,45 @@ describe('buildLetterRequest', () => {
   });
 });
 
+describe('buildLetterRequest without a PDF sample', () => {
+  const header = { name: 'Jordan Rivera', lines: [] };
+  const textBase = {
+    ...input,
+    base: { kind: 'text', text: 'Hi team,\n\nI build data tools that people enjoy.\n\nCheers,\nJordan', header },
+  } satisfies LetterInput;
+  const noBase = { ...input, base: { kind: 'none', header } } satisfies LetterInput;
+
+  it('sends a text sample as it is, with the name to sign with and its length for "keep the length"', () => {
+    const request = buildLetterRequest(textBase, 'model-x');
+    const user = userText(request.messages);
+    expect(user).toContain('"sampleLetter":"Hi team,\\n\\nI build data tools that people enjoy.\\n\\nCheers,\\nJordan"');
+    expect(user).toContain('"jobSeekerName":"Jordan Rivera"');
+    expect(request.messages[0]!.content).toContain('about 10 words');
+    expect(request.messages[0]!.content).toContain('Follow the sample letter');
+  });
+
+  it('writes without a sample by the default structure, with no length to keep', () => {
+    const request = buildLetterRequest(noBase, 'model-x');
+    const system = request.messages[0]!.content;
+    const user = userText(request.messages);
+    expect(user).not.toContain('sampleLetter');
+    expect(user).toContain('"jobSeekerName":"Jordan Rivera"');
+    expect(system).not.toContain('Keep the length');
+    expect(system).not.toContain('Follow the sample letter');
+    expect(system).toContain('three or four short paragraphs');
+    expect(request.messages.filter((message) => message.cacheBreakpoint).length).toBe(2);
+  });
+
+  it('writes the letter under the given header', async () => {
+    const generate = vi.fn().mockResolvedValueOnce(result({ paragraphs: [['Hi.']], factIds: [] }));
+    const written = await writeLetter(generate, noBase, 'model-x', new AbortController().signal);
+    expect(written.document.header).toEqual(header);
+  });
+});
 describe('parseLetter', () => {
   const facts = textFacts(input.aboutMe);
 
-  it('keeps the header of the sample and returns the paragraphs as plain lines, the cited facts and the placeholders', () => {
+  it('puts the given header and returns the paragraphs as plain lines, the cited facts and the placeholders', () => {
     const written = parseLetter(
       result({
         paragraphs: [
@@ -122,7 +157,7 @@ describe('parseLetter', () => {
         ],
         factIds: ['f2'],
       }),
-      sample,
+      sample.header,
       facts,
     );
     expect(written.document).toEqual({
@@ -139,23 +174,25 @@ describe('parseLetter', () => {
   });
 
   it('rejects an empty letter, an empty paragraph, a letter over the bound and an unknown fact', () => {
-    expect(() => parseLetter(result({ paragraphs: [], factIds: [] }), sample, facts)).toThrow(SchemaInvalidError);
-    expect(() => parseLetter(result({ paragraphs: [['Hi.'], [' ']], factIds: [] }), sample, facts)).toThrow(/empty paragraph/);
-    expect(() => parseLetter(result({ paragraphs: [['a'.repeat(MAX_LETTER_LENGTH + 1)]], factIds: [] }), sample, facts)).toThrow(
-      /longer than/,
+    expect(() => parseLetter(result({ paragraphs: [], factIds: [] }), sample.header, facts)).toThrow(SchemaInvalidError);
+    expect(() => parseLetter(result({ paragraphs: [['Hi.'], [' ']], factIds: [] }), sample.header, facts)).toThrow(
+      /empty paragraph/,
     );
-    expect(() => parseLetter(result({ paragraphs: [['Hi.']], factIds: ['f9'] }), sample, facts)).toThrow(/fact/);
+    expect(() =>
+      parseLetter(result({ paragraphs: [['a'.repeat(MAX_LETTER_LENGTH + 1)]], factIds: [] }), sample.header, facts),
+    ).toThrow(/longer than/);
+    expect(() => parseLetter(result({ paragraphs: [['Hi.']], factIds: ['f9'] }), sample.header, facts)).toThrow(/fact/);
   });
 
   it('rejects more paragraphs or lines than a letter holds', () => {
     const many = Array.from({ length: 41 }, () => ['Hi.']);
-    expect(() => parseLetter(result({ paragraphs: many, factIds: [] }), sample, facts)).toThrow(SchemaInvalidError);
+    expect(() => parseLetter(result({ paragraphs: many, factIds: [] }), sample.header, facts)).toThrow(SchemaInvalidError);
     const tall = [Array.from({ length: 21 }, () => 'Hi.')];
-    expect(() => parseLetter(result({ paragraphs: tall, factIds: [] }), sample, facts)).toThrow(SchemaInvalidError);
+    expect(() => parseLetter(result({ paragraphs: tall, factIds: [] }), sample.header, facts)).toThrow(SchemaInvalidError);
   });
 
   it('does not repair a cut-off answer', () => {
-    expect(() => parseLetter(result('{"paragraphs":[["Hel', 'length'), sample, facts)).toThrow(OutputTruncatedError);
+    expect(() => parseLetter(result('{"paragraphs":[["Hel', 'length'), sample.header, facts)).toThrow(OutputTruncatedError);
   });
 });
 

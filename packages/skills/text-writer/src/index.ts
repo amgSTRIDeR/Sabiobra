@@ -15,7 +15,10 @@ export {
 export {
   buildLetterRequest,
   LETTER_PROMPT_VERSION,
+  type LetterBase,
+  type LetterHeader,
   type LetterInput,
+  letterHeader,
   letterPrompt,
   MAX_LETTER_LENGTH,
   parseLetter,
