@@ -197,150 +197,156 @@ function SkillCard(props: {
   };
 
   return (
-    <details className="skill-card">
-      <summary>
-        {skill.name}
-        {skillProblems(skill, library).length > 0 && ' · needs attention'}
-        {/* The run shows only the name, so what the skill does is told here. */}
-        <small className="skill-line">{skillLine(skill.capabilities)}</small>
-      </summary>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <label>
-          Name{' '}
-          <input
-            type="text"
-            value={draft.name}
-            onChange={(event) => change({ ...draft, name: event.target.value })}
-            maxLength={60}
-          />
-        </label>
-
-        <fieldset>
-          <legend>What it does, in this order</legend>
-          {CAPABILITIES.map((capability) => (
-            <div key={capability}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={draft.capabilities.includes(capability)}
-                  onChange={() => change(toggleCapability(draft, capability))}
-                />{' '}
-                {CAPABILITY_TEXT[capability]}
-              </label>
-            </div>
-          ))}
+    <div className="skill-card">
+      <ConfirmButton
+        icon
+        className="card-remove"
+        label={`Delete skill "${skill.name}"`}
+        question={`Delete "${skill.name}"? The library files stay.`}
+        onConfirm={() => void save(removeSkill(skills, skill.id))}
+      />
+      <details>
+        <summary>
+          {skill.name}
+          {skillProblems(skill, library).length > 0 && ' · needs attention'}
+          {/* The run shows only the name, so what the skill does is told here. */}
+          <small className="skill-line">{skillLine(skill.capabilities)}</small>
+        </summary>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
           <label>
+            Name{' '}
             <input
-              type="checkbox"
-              checked={draft.stopWhenNotFit}
-              disabled={!draft.capabilities.includes('analyze')}
-              onChange={(event) => change({ ...draft, stopWhenNotFit: event.target.checked })}
-            />{' '}
-            Stop when the job is not a fit
+              type="text"
+              value={draft.name}
+              onChange={(event) => change({ ...draft, name: event.target.value })}
+              maxLength={60}
+            />
           </label>
-        </fieldset>
 
-        {draft.capabilities.includes('cv') && (
           <fieldset>
-            <legend>Recommended rules</legend>
-            <p>
-              <small>On by default. Your instruction cannot override a rule that is on; switch it off to decide yourself.</small>
-            </p>
-            {RULE_TEXT.map(({ rule, label, on, off }) => (
-              <div key={rule} className="rule">
+            <legend>What it does, in this order</legend>
+            {CAPABILITIES.map((capability) => (
+              <div key={capability}>
                 <label>
                   <input
                     type="checkbox"
-                    checked={draft.rules[rule]}
-                    onChange={(event) => change({ ...draft, rules: { ...draft.rules, [rule]: event.target.checked } })}
+                    checked={draft.capabilities.includes(capability)}
+                    onChange={() => change(toggleCapability(draft, capability))}
                   />{' '}
-                  {label}
+                  {CAPABILITY_TEXT[capability]}
                 </label>
-                <small className={draft.rules[rule] ? undefined : 'rule-off'}>{draft.rules[rule] ? on : off}</small>
               </div>
             ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={draft.stopWhenNotFit}
+                disabled={!draft.capabilities.includes('analyze')}
+                onChange={(event) => change({ ...draft, stopWhenNotFit: event.target.checked })}
+              />{' '}
+              Stop when the job is not a fit
+            </label>
           </fieldset>
-        )}
 
-        {/* One place per document the skill writes; a capability without documents asks for no file. */}
-        {skillSlots(draft.capabilities).map((slot) => {
-          const files = library.files.filter((file) => file.kind === slot.kind);
-          return (
-            <fieldset key={slot.kind}>
-              <legend>{slot.label}</legend>
+          {draft.capabilities.includes('cv') && (
+            <fieldset>
+              <legend>Recommended rules</legend>
               <p>
-                <small>{slot.hint}</small>
+                <small>
+                  On by default. Your instruction cannot override a rule that is on; switch it off to decide yourself.
+                </small>
               </p>
-              {files.length === 0 && <p>No {KIND_TEXT[slot.kind].label.toLowerCase()}s in the library yet.</p>}
-              {files.map((file) => (
-                <label key={file.id}>
-                  <input type="checkbox" checked={draft.fileIds.includes(file.id)} onChange={() => toggleFile(file.id)} />{' '}
-                  {file.fileName}
-                </label>
+              {RULE_TEXT.map(({ rule, label, on, off }) => (
+                <div key={rule} className="rule">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.rules[rule]}
+                      onChange={(event) => change({ ...draft, rules: { ...draft.rules, [rule]: event.target.checked } })}
+                    />{' '}
+                    {label}
+                  </label>
+                  <small className={draft.rules[rule] ? undefined : 'rule-off'}>{draft.rules[rule] ? on : off}</small>
+                </div>
               ))}
-              {uploading === slot.kind ? (
-                <Upload kind={slot.kind} onAdd={addHere} />
-              ) : (
-                <button
-                  type="button"
-                  className="quiet"
-                  onClick={() => setUploading(slot.kind)}
-                  disabled={!libraryLoaded || library.files.length >= MAX_LIBRARY_FILES}
-                >
-                  + Upload a PDF
-                </button>
-              )}
             </fieldset>
-          );
-        })}
+          )}
 
-        <label>
-          Instruction — any language; for example what to stress, length, tone, the file name
-          <textarea
-            value={draft.instruction}
-            onChange={(event) => change({ ...draft, instruction: event.target.value })}
-            maxLength={MAX_SKILL_INSTRUCTION_LENGTH}
-            rows={6}
-          />
-        </label>
-        <small>
-          {draft.instruction.length}/{MAX_SKILL_INSTRUCTION_LENGTH} · about {cost.tokens} tokens, sent with each of up to{' '}
-          {cost.requests} requests of a run
-          {model === null
-            ? ' · choose a model in the side panel to see the cost'
-            : cost.usd === null
-              ? ` · no price known for ${model.model}`
-              : ` · about $${cost.usd.toFixed(4)} per run on ${model.model}, less with the prompt cache`}
-        </small>
+          {/* One place per document the skill writes; a capability without documents asks for no file. */}
+          {skillSlots(draft.capabilities).map((slot) => {
+            const files = library.files.filter((file) => file.kind === slot.kind);
+            return (
+              <fieldset key={slot.kind}>
+                <legend>{slot.label}</legend>
+                <p>
+                  <small>{slot.hint}</small>
+                </p>
+                {files.length === 0 && <p>No {KIND_TEXT[slot.kind].label.toLowerCase()}s in the library yet.</p>}
+                {files.map((file) => (
+                  <label key={file.id}>
+                    <input type="checkbox" checked={draft.fileIds.includes(file.id)} onChange={() => toggleFile(file.id)} />{' '}
+                    {file.fileName}
+                  </label>
+                ))}
+                {uploading === slot.kind ? (
+                  <Upload kind={slot.kind} onAdd={addHere} />
+                ) : (
+                  <button
+                    type="button"
+                    className="quiet"
+                    onClick={() => setUploading(slot.kind)}
+                    disabled={!libraryLoaded || library.files.length >= MAX_LIBRARY_FILES}
+                  >
+                    + Upload a PDF
+                  </button>
+                )}
+              </fieldset>
+            );
+          })}
 
-        {problems.length > 0 && (
-          <ul aria-label="Before this skill can run">
-            {problems.map((problem) => (
-              <li key={problem}>{problem}</li>
-            ))}
-          </ul>
-        )}
+          <label>
+            Instruction — any language; for example what to stress, length, tone, the file name
+            <textarea
+              value={draft.instruction}
+              onChange={(event) => change({ ...draft, instruction: event.target.value })}
+              maxLength={MAX_SKILL_INSTRUCTION_LENGTH}
+              rows={6}
+            />
+          </label>
+          <small>
+            {draft.instruction.length}/{MAX_SKILL_INSTRUCTION_LENGTH} · about {cost.tokens} tokens, sent with each of up to{' '}
+            {cost.requests} requests of a run
+            {model === null
+              ? ' · choose a model in the side panel to see the cost'
+              : cost.usd === null
+                ? ` · no price known for ${model.model}`
+                : ` · about $${cost.usd.toFixed(4)} per run on ${model.model}, less with the prompt cache`}
+          </small>
 
-        <p>
-          <button type="submit" className="primary" disabled={!dirty}>
-            Save skill
-          </button>{' '}
-          <button type="button" onClick={() => change(skill)} disabled={!dirty}>
-            Undo changes
-          </button>{' '}
-          <ConfirmButton
-            label="Delete skill"
-            question={`Delete "${skill.name}"? The library files stay.`}
-            onConfirm={() => void save(removeSkill(skills, skill.id))}
-          />{' '}
-          {message && <span role={message.alert ? 'alert' : 'status'}>{message.text}</span>}
-        </p>
-      </form>
-    </details>
+          {problems.length > 0 && (
+            <ul aria-label="Before this skill can run">
+              {problems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          )}
+
+          <p>
+            <button type="submit" className="primary" disabled={!dirty}>
+              Save skill
+            </button>{' '}
+            <button type="button" onClick={() => change(skill)} disabled={!dirty}>
+              Undo changes
+            </button>{' '}
+            {message && <span role={message.alert ? 'alert' : 'status'}>{message.text}</span>}
+          </p>
+        </form>
+      </details>
+    </div>
   );
 }

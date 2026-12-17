@@ -313,6 +313,9 @@ export function JobAnalysis(props: {
               disabled={cannotStart || blocked(skill) !== null}
               title={blocked(skill) ?? skillLine(skill.capabilities)}
             >
+              <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+                <path d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z" fill="currentColor" />
+              </svg>
               {skill.name}
             </button>
           ))}

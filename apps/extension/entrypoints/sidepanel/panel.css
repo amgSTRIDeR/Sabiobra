@@ -35,29 +35,43 @@
 .hint-selected svg {
   color: var(--cue);
 }
-/* Skills are buttons with their name only, alike and several in a row; the details live in settings. */
+/*
+ * Skills are buttons with their name only, alike and several in a row; the details live in
+ * settings. A play mark, an edge and a shadow below say they run something.
+ */
 .skill-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 .skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 40px;
-  padding: 0 16px;
-  border: none;
+  padding: 0 16px 0 13px;
+  border: 1px solid var(--line);
   border-radius: 12px;
+  box-shadow: 0 2px 0 var(--line);
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
   background: var(--surface2);
   color: var(--text);
 }
+.skill svg {
+  color: var(--cue);
+}
 .skill:disabled {
   cursor: default;
   opacity: 0.55;
 }
 .skill:hover {
-  background: color-mix(in srgb, var(--surface2) 80%, var(--text));
+  border-color: var(--cue);
+}
+.skill:active {
+  box-shadow: none;
+  transform: translateY(2px);
 }
 .note {
   margin: 0;

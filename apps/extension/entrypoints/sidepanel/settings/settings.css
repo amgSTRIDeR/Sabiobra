@@ -405,6 +405,24 @@ html:root[data-view="settings"][data-theme="day"] {
   border-radius: 12px;
 }
 
+/* A skill card: its × sits in the corner, and its question takes a line of its own under the name. */
+.settings .skill-card {
+  position: relative;
+}
+.settings .skill-card summary {
+  padding-right: 40px;
+}
+.settings .card-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.settings .card-remove.asking {
+  position: static;
+  display: flex;
+  margin-bottom: 8px;
+}
+
 /* What a skill does, under its name. */
 .settings .skill-line {
   display: block;
