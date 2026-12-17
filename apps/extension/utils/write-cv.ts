@@ -1,6 +1,14 @@
 import { modelChoiceKey, type DocumentLibrary, type LibraryFile, type ModelChoice, type Skill } from '@sabiobra/contracts';
 import type { ResultCache } from '@sabiobra/core';
-import { pickBaseCv, TAILOR_PROMPT_VERSION, tailorCv, type TailoredCv, type TailorJob } from '@sabiobra/cv-builder';
+import {
+  cvChanges,
+  pickBaseCv,
+  TAILOR_PROMPT_VERSION,
+  tailorCv,
+  type CvChanges,
+  type TailoredCv,
+  type TailorJob,
+} from '@sabiobra/cv-builder';
 import type { Generate, JobExtraction, Verdict } from '@sabiobra/job-analyzer';
 import { meter, type StageUsage } from './usage';
 
@@ -22,6 +30,8 @@ export type CvOutcome = {
   choices: { id: string; fileName: string }[];
   pickedBy: 'only' | 'overlap' | 'close' | 'user';
   tailored: TailoredCv;
+  /** What the tailoring changed against the base CV, block by block. */
+  changes: CvChanges;
 };
 
 /** The CV part of a skill run, as the side panel shows it. */
@@ -132,6 +142,7 @@ export async function writeCv(
       choices: cvs.map((file) => ({ id: file.id, fileName: file.fileName })),
       pickedBy,
       tailored,
+      changes: cvChanges(chosen.document, tailored.operations),
     },
     usage: counter.usage({ reused }),
   };

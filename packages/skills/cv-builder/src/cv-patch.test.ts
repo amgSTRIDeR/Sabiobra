@@ -1,6 +1,6 @@
 import { SchemaInvalidError, type CvDocument } from '@sabiobra/contracts';
 import { describe, expect, it } from 'vitest';
-import { applyCvPatch, type CvOperation } from './cv-patch';
+import { applyCvPatch, cvChanges, type CvOperation } from './cv-patch';
 
 /** A synthetic CV: no real person (PROJECT.md §14.4). */
 const cv: CvDocument = {
@@ -99,5 +99,59 @@ describe('applyCvPatch', () => {
     const noHeadline = { ...cv, header: { ...cv.header, lines: [cv.header.lines[1]!] } };
 
     expect(() => applyCvPatch(noHeadline, [{ op: 'replace', id: 'headline', text: 'CTO' }])).toThrow(SchemaInvalidError);
+  });
+});
+
+describe('cvChanges', () => {
+  it('marks a replaced block with its base text, and an inserted one as added', () => {
+    const changes = cvChanges(cv, [
+      { op: 'replace', id: 'b2', text: 'Built Go payment APIs.' },
+      { op: 'insert', after: 'b2', kind: 'bullet', text: 'Led the Kafka migration.' },
+    ]);
+
+    expect(changes.blocks[1]).toEqual([
+      null,
+      { kind: 'changed', before: 'Built payment APIs.' },
+      { kind: 'added' },
+      null,
+      null,
+      null,
+    ]);
+    expect(changes.blocks[0]).toEqual([null]);
+    expect(changes.headline).toBeNull();
+    expect(changes.removed).toBe(0);
+  });
+
+  it('marks an inserted block and a replaced one in the same entry', () => {
+    const changes = cvChanges(cv, [
+      { op: 'insert', after: 'e2', kind: 'bullet', text: 'Automated invoices.' },
+      { op: 'replace', id: 'b4', text: 'Wrote Go billing jobs.' },
+    ]);
+
+    expect(changes.blocks[1]!.slice(3)).toEqual([null, { kind: 'added' }, { kind: 'changed', before: 'Wrote billing jobs.' }]);
+  });
+
+  it('marks a moved block, counts deleted ones and keeps the base headline', () => {
+    const changes = cvChanges(cv, [
+      { op: 'move', id: 'b3', after: 'e1' },
+      { op: 'delete', id: 'b4' },
+      { op: 'replace', id: 'headline', text: 'Senior Backend Engineer' },
+    ]);
+
+    expect(changes.blocks[1]).toEqual([null, { kind: 'moved' }, null, null]);
+    expect(changes.removed).toBe(1);
+    expect(changes.headline).toEqual({ before: 'Backend Engineer (Go)' });
+  });
+
+  it('lines up with the patched CV', () => {
+    const operations: CvOperation[] = [
+      { op: 'insert', after: 'e1', kind: 'bullet', text: 'Led the Kafka migration.' },
+      { op: 'delete', id: 'b3' },
+    ];
+    const document = applyCvPatch(cv, operations);
+
+    expect(cvChanges(cv, operations).blocks.map((blocks) => blocks.length)).toEqual(
+      document.sections.map((section) => section.blocks.length),
+    );
   });
 });

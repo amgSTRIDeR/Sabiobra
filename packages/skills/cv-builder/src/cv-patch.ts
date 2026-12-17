@@ -1,4 +1,4 @@
-import { SchemaInvalidError, type CvBlock, type CvDocument } from '@sabiobra/contracts';
+import { plainText, SchemaInvalidError, type CvBlock, type CvDocument } from '@sabiobra/contracts';
 import { cvView, HEADLINE_ID, isFixedSection, parseBlockText } from './cv-view';
 
 /** What `cv-builder.tailor` answers with instead of a whole CV (ADR 0003, token budget). */
@@ -8,9 +8,22 @@ export type CvOperation =
   | { op: 'delete'; id: string }
   | { op: 'move'; id: string; after: string };
 
+/** How a block of the tailored CV differs from the base CV, for the user to see what changed. */
+export type BlockChange = { kind: 'added' } | { kind: 'changed'; before: string } | { kind: 'moved' };
+
+/** The changes of a patch, laid out like the patched CV: one entry per section and block. */
+export interface CvChanges {
+  /** The base headline when the headline was replaced. */
+  headline: { before: string } | null;
+  blocks: (BlockChange | null)[][];
+  /** Base blocks that were deleted. */
+  removed: number;
+}
+
 interface Item {
   id: string | null;
   block: CvBlock;
+  change: BlockChange | null;
   /** The entry the block belongs to, or its section when it comes before any entry. */
   owner: string;
 }
@@ -23,6 +36,17 @@ const reject = (message: string) => new SchemaInvalidError(message);
  * can change; entries and headings are anchors; blocks never leave their entry (ADR 0003).
  */
 export function applyCvPatch(base: CvDocument, operations: readonly CvOperation[]): CvDocument {
+  return patch(base, operations).document;
+}
+
+/** What the operations change, block by block, in the layout of `applyCvPatch`'s result. */
+export function cvChanges(base: CvDocument, operations: readonly CvOperation[]): CvChanges {
+  return patch(base, operations).changes;
+}
+
+function patch(base: CvDocument, operations: readonly CvOperation[]): { document: CvDocument; changes: CvChanges } {
+  let headline: CvChanges['headline'] = null;
+  let removed = 0;
   const view = cvView(base);
   const ids = new Map<string, string>();
   for (const [id, ref] of view.refs) ids.set(`${ref.type === 'section' ? ref.section : `${ref.section}/${ref.block}`}`, id);
@@ -33,7 +57,7 @@ export function applyCvPatch(base: CvDocument, operations: readonly CvOperation[
     const items = section.blocks.map((block, blockIndex): Item => {
       const id = ids.get(`${sectionIndex}/${blockIndex}`) ?? null;
       if (block.kind === 'entry' && id !== null) owner = id;
-      return { id, block: structuredClone(block), owner: block.kind === 'entry' ? (id ?? owner) : owner };
+      return { id, block: structuredClone(block), change: null, owner: block.kind === 'entry' ? (id ?? owner) : owner };
     });
     return { heading: section.heading, fixed: isFixedSection(section.heading), id: ids.get(`${sectionIndex}`)!, items };
   });
@@ -74,27 +98,36 @@ export function applyCvPatch(base: CvDocument, operations: readonly CvOperation[
       if (!view.headline) throw reject('This CV has no headline to replace');
       // The headline keeps the weight of the base one.
       const bold = header.lines[0]!.every((run) => run.bold);
+      headline ??= { before: plainText(base.header.lines[0]!) };
       header.lines[0] = parseBlockText(operation.text, view.links).map((run) => (bold ? { ...run, bold: true } : run));
     } else if (operation.op === 'replace') {
       const { item } = editable(operation.id);
-      if (item.block.kind !== 'entry') item.block = { kind: item.block.kind, runs: parseBlockText(operation.text, view.links) };
+      if (item.block.kind !== 'entry') {
+        if (item.change?.kind !== 'changed') item.change = { kind: 'changed', before: plainText(item.block.runs) };
+        item.block = { kind: item.block.kind, runs: parseBlockText(operation.text, view.links) };
+      }
     } else if (operation.op === 'delete') {
       const { section, item } = editable(operation.id);
       section.items.splice(section.items.indexOf(item), 1);
+      removed += 1;
     } else if (operation.op === 'move') {
       const { section, item } = editable(operation.id);
       if (find(operation.after).section !== section) throw reject('A block can only move within its own section');
       section.items.splice(section.items.indexOf(item), 1);
+      item.change ??= { kind: 'moved' };
       place(operation.after, item, item.owner);
     } else {
       const block: CvBlock = { kind: operation.kind, runs: parseBlockText(operation.text, view.links) };
-      place(operation.after, { id: null, block, owner: '' }, null);
+      place(operation.after, { id: null, block, change: { kind: 'added' }, owner: '' }, null);
     }
   }
 
   return {
-    version: 1,
-    header,
-    sections: sections.map((section) => ({ heading: section.heading, blocks: section.items.map((item) => item.block) })),
+    document: {
+      version: 1,
+      header,
+      sections: sections.map((section) => ({ heading: section.heading, blocks: section.items.map((item) => item.block) })),
+    },
+    changes: { headline, blocks: sections.map((section) => section.items.map((item) => item.change)), removed },
   };
 }

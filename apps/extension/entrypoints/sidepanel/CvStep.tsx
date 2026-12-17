@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { plainText, type CvDocument, type TextRun } from '@sabiobra/contracts';
+import type { BlockChange, CvChanges } from '@sabiobra/cv-builder';
 import type { CvResult } from '@/utils/write-cv';
 import { TimelineStep } from './Timeline';
 
@@ -37,7 +39,8 @@ export function CvStep(props: { cv: CvResult; busy: boolean; onChoose: (fileId: 
             {operations.length === 0 ? 'No changes' : `${operations.length} ${operations.length === 1 ? 'change' : 'changes'}`}
           </span>
         </div>
-        <CvPreview document={document} />
+        <CvPreview document={document} changes={cv.changes} />
+        <ChangesLegend changes={cv.changes} />
         <p className="cv-line">
           Based on <strong>{cv.fileName}</strong> ({PICKED_BY[cv.pickedBy]}). Length {percent >= 0 ? '+' : ''}
           {percent}% against it
@@ -69,19 +72,60 @@ function Runs(props: { runs: readonly TextRun[] }) {
   });
 }
 
-/** The tailored CV as text: headline and sections; the contact lines are those of the base. */
-function CvPreview(props: { document: CvDocument }) {
-  const { header, sections } = props.document;
+const CHANGE_TEXT: Record<BlockChange['kind'], string> = { added: 'Added', changed: 'Changed', moved: 'Moved' };
+
+/** A block of the preview, highlighted when the tailoring changed it; a changed one shows its base text on hover. */
+function Marked(props: { change: BlockChange | null; children: ReactNode }) {
+  const { change, children } = props;
+  if (change === null) return <p>{children}</p>;
+  const title = change.kind === 'changed' ? `Was: ${change.before}` : CHANGE_TEXT[change.kind];
+  return (
+    <p className={`cv-mark cv-${change.kind}`} title={title}>
+      <span className="visually-hidden">{CHANGE_TEXT[change.kind]}: </span>
+      {children}
+    </p>
+  );
+}
+
+/** What the highlights mean, and what the preview cannot show: the lines taken out. */
+function ChangesLegend(props: { changes: CvChanges }) {
+  const kinds = new Set(props.changes.blocks.flat().flatMap((change) => (change === null ? [] : [change.kind])));
+  if (props.changes.headline !== null) kinds.add('changed');
+  const { removed } = props.changes;
+  if (kinds.size === 0 && removed === 0) return null;
+  return (
+    <p className="cv-line cv-legend">
+      {(['changed', 'added', 'moved'] as const)
+        .filter((kind) => kinds.has(kind))
+        .map((kind) => (
+          <span key={kind} className={`cv-mark cv-${kind}`}>
+            {CHANGE_TEXT[kind]}
+          </span>
+        ))}
+      {removed > 0 && (
+        <span>
+          {removed} {removed === 1 ? 'line' : 'lines'} removed
+        </span>
+      )}
+      {kinds.has('changed') && <span>Hover a changed line to see the original.</span>}
+    </p>
+  );
+}
+
+/** The tailored CV as text: headline and sections, with the changes marked; the contact lines are those of the base. */
+function CvPreview(props: { document: CvDocument; changes: CvChanges }) {
+  const { document, changes } = props;
+  const { header, sections } = document;
   const headline = header.lines[0];
   return (
     <article className="cv-preview">
       <h4>{header.name}</h4>
       {headline && headline.every((run) => !run.link) && (
-        <p>
+        <Marked change={changes.headline === null ? null : { kind: 'changed', before: changes.headline.before }}>
           <Runs runs={headline} />
-        </p>
+        </Marked>
       )}
-      {sections.map((section) => (
+      {sections.map((section, sectionIndex) => (
         <section key={section.heading}>
           <h5>{section.heading}</h5>
           {section.blocks.map((block, index) => {
@@ -95,14 +139,11 @@ function CvPreview(props: { document: CvDocument }) {
                 </p>
               );
             }
-            return block.kind === 'bullet' ? (
-              <p key={key}>
-                • <Runs runs={block.runs} />
-              </p>
-            ) : (
-              <p key={key}>
+            return (
+              <Marked key={key} change={changes.blocks[sectionIndex]?.[index] ?? null}>
+                {block.kind === 'bullet' && '• '}
                 <Runs runs={block.runs} />
-              </p>
+              </Marked>
             );
           })}
         </section>

@@ -411,6 +411,39 @@ small {
   margin: 2px 0;
 }
 
+/* Changes in the CV preview: changed in lime, added in grass, moved underlined; the text says it too. */
+.cv-mark {
+  border-radius: 4px;
+  padding: 0 3px;
+  margin-left: -3px;
+}
+.cv-changed {
+  background: #e6f5bf;
+}
+.cv-added {
+  background: #cfe6b8;
+}
+.cv-moved {
+  text-decoration: underline dotted;
+}
+.cv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+.cv-legend .cv-mark {
+  margin-left: 0;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* A running step: its dot breathes and a short bar runs along under the title. */
 .dot-busy {
   animation: breathe 1.6s ease-in-out infinite;
