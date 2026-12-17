@@ -449,6 +449,18 @@ html:root[data-view="settings"][data-theme="day"] {
   margin-bottom: 8px;
 }
 
+/* A skill that cannot run yet: the ochre of "check" (never red), with the first thing to fix. */
+.settings .badge-attention {
+  margin-left: 6px;
+  border-color: var(--check-text);
+  color: var(--check-text);
+  font-weight: 600;
+}
+.settings .skill-problem,
+.settings .skill-problems {
+  color: var(--check-text);
+}
+
 /* What a skill does, under its name. */
 .settings .skill-line {
   display: block;

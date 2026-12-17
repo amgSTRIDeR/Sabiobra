@@ -107,7 +107,7 @@ export function SkillsPage(props: {
       <p>
         A skill is a button in the side panel: what it does, which files it starts from, and your instruction. The app keeps its
         own rules around your instruction: it never invents employers, dates or skills, and treats the job page as data. This
-        version runs the fit check; CVs, letters and texts come next. At most {MAX_SKILLS} skills.
+        version runs every part: the fit check, CVs, cover letters and texts. At most {MAX_SKILLS} skills.
       </p>
       {skills.skills.length === 0 && <p>No skills yet. Start from a template.</p>}
       {skills.skills.map((skill) => (
@@ -168,6 +168,8 @@ function SkillCard(props: {
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(skill);
   const problems = skillProblems(draft, library);
+  // The saved skill is what the side panel runs: its problems mark the card while it is closed.
+  const saved = skillProblems(skill, library);
   const cost = instructionCost(draft.instruction, draft.capabilities, model?.model ?? '');
   // Materials go with every request, as the instruction does, so they cost the same way.
   const materials = instructionCost(
@@ -215,9 +217,15 @@ function SkillCard(props: {
       <details>
         <summary>
           {skill.name}
-          {skillProblems(skill, library).length > 0 && ' · needs attention'}
+          {saved.length > 0 && <span className="badge badge-attention">Needs attention</span>}
           {/* The run shows only the name, so what the skill does is told here. */}
           <small className="skill-line">{skillLine(skill.capabilities)}</small>
+          {saved.length > 0 && (
+            <small className="skill-line skill-problem">
+              {saved[0]}
+              {saved.length > 1 && ` (+${saved.length - 1} more)`}
+            </small>
+          )}
         </summary>
         <form
           onSubmit={(event) => {
@@ -348,7 +356,7 @@ function SkillCard(props: {
           </small>
 
           {problems.length > 0 && (
-            <ul aria-label="Before this skill can run">
+            <ul className="skill-problems" aria-label="Before this skill can run">
               {problems.map((problem) => (
                 <li key={problem}>{problem}</li>
               ))}
