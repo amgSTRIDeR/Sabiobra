@@ -81,7 +81,7 @@ export function FactList(props: { value: string; onChange: (value: string) => vo
             }}
             className="fact-input"
             rows={1}
-            aria-label={`About me, fact ${index + 1}`}
+            aria-label={`Background, fact ${index + 1}`}
             value={fact}
             placeholder={facts.length === 1 ? placeholder : undefined}
             onKeyDown={onKeyDown(index)}

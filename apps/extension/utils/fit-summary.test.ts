@@ -124,7 +124,7 @@ describe('fitSummary with the eligibility check', () => {
     expect(summary.notMet[0]).toEqual({
       criterion: 'Eligibility condition',
       quote: 'US citizens only',
-      reason: 'About me: Location: Montevideo, Uruguay. · Citizenship: Russian.',
+      reason: 'Background: Location: Montevideo, Uruguay. · Citizenship: Russian.',
       dealbreaker: true,
     });
   });
@@ -145,7 +145,7 @@ describe('fitSummary with the eligibility check', () => {
       eligibility: [{ id: 'e1', status: 'unknown', factIds: [] }],
     }).unclear;
 
-    expect(unclear[0]?.reason).toBe('About me does not show it');
+    expect(unclear[0]?.reason).toBe('Your background does not show it');
   });
 
   it('lists the conditions met by their words', () => {
@@ -169,12 +169,12 @@ describe('checkPoints', () => {
     const condition = {
       criterion: ELIGIBILITY_LINE,
       quote: 'Remote, Brazil only',
-      reason: 'About me: Lives in Uruguay',
+      reason: 'Background: Lives in Uruguay',
       dealbreaker: true,
     };
 
     expect(checkPoints({ notMet: [condition], missingRequired: [], unclear: [], met: [] })).toEqual([
-      { tone: 'not_a_fit', title: '“Remote, Brazil only”', detail: 'About me: Lives in Uruguay' },
+      { tone: 'not_a_fit', title: '“Remote, Brazil only”', detail: 'Background: Lives in Uruguay' },
     ]);
   });
 });

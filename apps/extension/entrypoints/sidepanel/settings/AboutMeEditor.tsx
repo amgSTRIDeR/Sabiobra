@@ -42,7 +42,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
     setRows(toRows(state.context));
   }, [state]);
 
-  if (state.status === 'loading') return <p role="status">Loading About me…</p>;
+  if (state.status === 'loading') return <p role="status">Loading your background…</p>;
 
   const draft: UserContext = {
     version: 2,
@@ -67,9 +67,12 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
   };
 
   return (
-    <section aria-labelledby="about-me-heading">
-      <h2 id="about-me-heading">About me &amp; criteria</h2>
-      <p className="lead">Sent to the model with the job when a skill checks fit. Stored only in this browser.</p>
+    <section aria-labelledby="background-heading">
+      <h2 id="background-heading">Background</h2>
+      <p className="lead">
+        Skills, experience, where you live and can work, citizenship: what skills should know. Sent to the model with the job;
+        stored only in this browser.
+      </p>
 
       {state.status === 'unreadable' && (
         <p role="alert">
@@ -78,8 +81,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
       )}
 
       <div className="field">
-        <span>About me</span>
-        <small>Skills, experience, where you live and can work, citizenship. Enter starts the next fact.</small>
+        <small>Enter starts the next fact.</small>
         <FactList
           value={aboutMe}
           onChange={setAboutMe}
@@ -92,7 +94,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
       </div>
 
       <fieldset>
-        <legend>My criteria for a suitable job</legend>
+        <legend>Criteria for a suitable job</legend>
         <p className="legend-line">
           {Object.values(IMPORTANCE_MARK).map(({ bars, label, meaning }) => (
             <span key={label} title={`${label}: ${meaning}`}>

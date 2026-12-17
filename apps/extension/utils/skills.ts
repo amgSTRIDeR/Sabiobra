@@ -115,7 +115,7 @@ const SLOTS: SkillSlot[] = [
     capability: null,
     kind: 'text',
     label: 'Materials',
-    hint: 'Optional. Text the skill sends to the model with About me, as more facts about you: projects, results, notes.',
+    hint: 'Optional. Text the skill sends to the model with your background, as more facts: projects, results, notes.',
     missing: null,
   },
 ];

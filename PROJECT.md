@@ -241,7 +241,7 @@ Decided in ADR 0002 (cloud providers) and ADR 0004 (cloud only, one model).
 
 | Part | Contents | Used by |
 | --- | --- | --- |
-| About me | Free text, one fact per line, up to 4,000 characters | Analyse, CV, letter, text, suggestions |
+| About me (shown as "Background" in the UI, 2026-12-17) | Free text, one fact per line, up to 4,000 characters | Analyse, CV, letter, text, suggestions |
 | Criteria | Up to 20 criteria for a suitable job, each with importance (`dealbreaker`, `important`, `nice_to_have`) and an optional rule (§10.1) | Analyse, suggestions |
 | Form card | Name, email, phone, links, city and country, work authorization, visa sponsorship, relocation, notice period, availability date, salary expectation | Autofill only |
 

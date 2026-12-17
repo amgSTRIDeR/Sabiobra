@@ -350,7 +350,7 @@ export function JobAnalysis(props: {
         </p>
         {!hasProfile && userContext !== null && (
           <p className="note">
-            Without About me or criteria a skill only reads the job's requirements. Add them in settings to check fit.
+            Without a background or criteria a skill only reads the job's requirements. Add them in settings to check fit.
           </p>
         )}
         {busyElsewhere && (
@@ -503,7 +503,7 @@ function JobStep(props: { extraction: JobExtraction; last: boolean }) {
   return (
     <TimelineStep mark="idle" title="Job" last={last}>
       <p className="note">
-        {count} {count === 1 ? 'requirement' : 'requirements'} read. Add About me or criteria in settings to check fit.
+        {count} {count === 1 ? 'requirement' : 'requirements'} read. Add a background or criteria in settings to check fit.
       </p>
       <details className="details">
         <summary>Job details</summary>

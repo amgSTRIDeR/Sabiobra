@@ -46,7 +46,7 @@ export function fitSummary(report: FitReport): FitSummary {
   const unknownReason = (kind: string | undefined) =>
     kind === 'location' || kind === 'hiring_location'
       ? 'The posting does not say whether it hires where you live; ask the recruiter'
-      : 'About me does not show it';
+      : 'Your background does not show it';
   // Conditions decide the verdict before any criterion, so they come first.
   const conditionsWith = (status: EligibilityStatus): CriterionLine[] =>
     report.eligibility
@@ -57,7 +57,7 @@ export function fitSummary(report: FitReport): FitSummary {
         reason:
           check.factIds.length === 0
             ? unknownReason(conditions.get(check.id)?.kind)
-            : `About me: ${check.factIds.map((id) => factTexts.get(id) ?? '').join(' · ')}`,
+            : `Background: ${check.factIds.map((id) => factTexts.get(id) ?? '').join(' · ')}`,
         dealbreaker: true,
       }));
   const dealbreakersFirst = (a: CriterionLine, b: CriterionLine) => Number(b.dealbreaker) - Number(a.dealbreaker);

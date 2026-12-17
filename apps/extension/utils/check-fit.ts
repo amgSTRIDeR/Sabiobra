@@ -72,7 +72,7 @@ const STEP_MODEL = {
   'reading the job': 'job-analyzer.extract',
   'checking eligibility': 'job-analyzer.criteria',
   'checking your criteria': 'job-analyzer.criteria',
-  'matching your About me': 'job-analyzer.match',
+  'matching your background': 'job-analyzer.match',
 } as const satisfies Record<string, keyof ActionModels>;
 
 /** The steps the check runs for this profile; a ruled-out job skips the last ones. */
@@ -82,7 +82,7 @@ function fitSteps(context: UserContext): (keyof typeof STEP_MODEL)[] {
     'reading the job',
     ...(facts ? (['checking eligibility'] as const) : []),
     ...(context.criteria.length > 0 ? (['checking your criteria'] as const) : []),
-    ...(facts ? (['matching your About me'] as const) : []),
+    ...(facts ? (['matching your background'] as const) : []),
   ];
 }
 
