@@ -212,13 +212,21 @@ function SkillCard(props: {
   const toggleFile = (id: string) =>
     change({ ...draft, fileIds: draft.fileIds.includes(id) ? draft.fileIds.filter((f) => f !== id) : [...draft.fileIds, id] });
 
-  // A file added here joins the library at once and is picked for this skill; the skill saves with Save.
+  // A file added here joins the library at once and is picked for this skill when it has a place for its kind;
+  // a letter put where a CV goes, for example, goes to its own place. The skill saves with Save.
   const addHere = async (file: NewFile) => {
     const next = addFile(library, file);
     await saveLibrary(next);
     const added = next.files[next.files.length - 1]!;
-    change({ ...draft, fileIds: [...draft.fileIds, added.id] });
     setUploading(null);
+    if (skillSlots(draft.capabilities).some((slot) => slot.kind === added.kind)) {
+      change({ ...draft, fileIds: [...draft.fileIds, added.id] });
+    } else {
+      setMessage({
+        text: `${added.fileName} was added to the library as a ${KIND_TEXT[added.kind].label.toLowerCase()}; this skill has no place for one.`,
+        alert: false,
+      });
+    }
   };
 
   return (

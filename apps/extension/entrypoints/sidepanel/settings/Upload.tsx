@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { LibraryFile } from '@sabiobra/contracts';
-import { importDocument, importLetter, importPdf, readPdfText, renderDocument, renderLetter } from '@sabiobra/documents';
+import { type ImportedPdf, importPdf, importPdfAs, readPdfText, renderDocument, renderLetter } from '@sabiobra/documents';
 import { browserPdfJs, loadFonts } from '@sabiobra/documents/browser';
 import { LibraryEditError, type NewFile, textFile } from '@/utils/library-edit';
 import { DocumentPreview, LetterPreview } from './DocumentPreview';
@@ -22,7 +22,8 @@ type UploadState =
   | { status: 'idle' }
   | { status: 'pasting'; name: string; text: string; reason: string | null }
   | { status: 'reading' }
-  | { status: 'read'; source: Source; file: NewFile; pages: number | null }
+  /** `notice` says why the file was read as another kind than the one asked for. */
+  | { status: 'read'; source: Source; file: NewFile; pages: number | null; notice: string | null }
   | { status: 'failed'; reason: string };
 
 const TEXT_FILE = /\.(txt|md|markdown)$/i;
@@ -43,7 +44,7 @@ export function Upload(props: { kind: Kind | null; onAdd: (file: NewFile) => Pro
     const result = await readSource(source, as);
     setUpload(
       result.ok
-        ? { status: 'read', source, file: result.file, pages: result.pages }
+        ? { status: 'read', source, file: result.file, pages: result.pages, notice: result.notice }
         : { status: 'failed', reason: result.reason },
     );
   };
@@ -132,6 +133,11 @@ export function Upload(props: { kind: Kind | null; onAdd: (file: NewFile) => Pro
       {upload.status === 'failed' && <p role="alert">This file cannot be added: {upload.reason}</p>}
       {upload.status === 'read' && (
         <div>
+          {upload.notice !== null && (
+            <p className="upload-notice" role="note">
+              {upload.notice}
+            </p>
+          )}
           <p role="status">
             Read {upload.file.fileName}
             {upload.pages !== null && ` (${upload.pages} ${upload.pages === 1 ? 'page' : 'pages'})`} as{' '}
@@ -152,7 +158,7 @@ export function Upload(props: { kind: Kind | null; onAdd: (file: NewFile) => Pro
           {preview(upload.file)}
           <div className="actions">
             <button type="button" className="primary" onClick={() => void keep(upload.file)}>
-              Add to the library
+              {upload.notice === null ? 'Add to the library' : `Add as a ${KIND_TEXT[upload.file.kind].label.toLowerCase()}`}
             </button>
             {renderable !== null && (
               <button type="button" onClick={() => void openRendered(render(renderable))}>
@@ -173,31 +179,39 @@ export function Upload(props: { kind: Kind | null; onAdd: (file: NewFile) => Pro
 async function readSource(
   source: Source,
   as: Kind | null,
-): Promise<{ ok: true; file: NewFile; pages: number | null } | { ok: false; reason: string }> {
+): Promise<{ ok: true; file: NewFile; pages: number | null; notice: string | null } | { ok: false; reason: string }> {
   if (source.kind === 'text') {
     const made = textFile(source.name, source.text);
-    return made.ok ? { ...made, pages: null } : made;
+    return made.ok ? { ...made, pages: null, notice: null } : made;
   }
   const { name, data } = source;
   if (as === 'text') {
     const read = await readPdfText(data, browserPdfJs);
     if (!read.ok) return read;
     const made = textFile(name, read.text);
-    return made.ok ? { ...made, pages: read.pages } : made;
+    return made.ok ? { ...made, pages: read.pages, notice: null } : made;
   }
   const fonts = await loadFonts();
-  if (as === 'cv') {
-    const read = await importDocument(data, name, browserPdfJs, fonts);
-    return read.ok ? { ok: true, file: { kind: 'cv', ...read.document }, pages: read.pages } : read;
+  if (as === null) {
+    const read = await importPdf(data, name, browserPdfJs, fonts);
+    return read.ok ? { ok: true, file: newFile(read), pages: read.pages, notice: null } : read;
   }
-  if (as === 'letter') {
-    const read = await importLetter(data, name, browserPdfJs, fonts);
-    return read.ok ? { ok: true, file: { kind: 'letter', ...read.document }, pages: read.pages } : read;
-  }
-  const read = await importPdf(data, name, browserPdfJs, fonts);
-  if (!read.ok) return read;
-  const file: NewFile = read.kind === 'cv' ? { kind: 'cv', ...read.document } : { kind: 'letter', ...read.document };
-  return { ok: true, file, pages: read.pages };
+  const read = await importPdfAs(data, name, as, browserPdfJs, fonts);
+  if (read.ok) return { ok: true, file: newFile(read), pages: read.pages, notice: null };
+  if (read.other === null) return read;
+  // Read as what it is, with why: a letter put where a CV goes, for example.
+  const asked = KIND_TEXT[as].label.toLowerCase();
+  const other = KIND_TEXT[read.other.kind].label.toLowerCase();
+  return {
+    ok: true,
+    file: newFile(read.other),
+    pages: read.other.pages,
+    notice: `This file does not read as a ${asked}: ${read.reason} It reads as a ${other}, so it is shown as one below.`,
+  };
+}
+
+function newFile(read: ImportedPdf): NewFile {
+  return read.kind === 'cv' ? { kind: 'cv', ...read.document } : { kind: 'letter', ...read.document };
 }
 
 export function preview(file: NewFile): ReactNode {

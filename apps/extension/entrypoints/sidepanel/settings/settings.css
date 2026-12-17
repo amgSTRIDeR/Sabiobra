@@ -560,3 +560,8 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings .skill-card {
   scroll-margin-top: 56px;
 }
+
+/* Why an upload was read as another kind than its place asks for. */
+.settings .upload-notice {
+  color: var(--check-text);
+}
