@@ -4,7 +4,7 @@ import type { DocumentLibrary, GenerateRequest, GenerateResult, LibraryFile, Mod
 import { ResultCache } from '@sabiobra/core';
 import type { JobExtraction } from '@sabiobra/job-analyzer';
 import type { WrittenLetter } from '@sabiobra/text-writer';
-import { letterKey, letterRunKey, letterSkipReason, writeJobLetter, type LetterRunInput } from './write-letter';
+import { letterKey, letterRunKey, letterSkipReason, localDate, writeJobLetter, type LetterRunInput } from './write-letter';
 
 const haiku: ModelChoice = { provider: 'anthropic', model: 'claude-haiku-5-5' };
 
@@ -139,5 +139,12 @@ describe('letterSkipReason', () => {
     expect(letterSkipReason(skill, 'not_a_fit')).toMatch(/not a fit/);
     expect(letterSkipReason(skill, 'check_first')).toBeNull();
     expect(letterSkipReason({ ...skill, stopWhenNotFit: false }, 'not_a_fit')).toBeNull();
+  });
+});
+
+describe('localDate', () => {
+  it('gives the local calendar date as YYYY-MM-DD', () => {
+    expect(localDate(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+    expect(localDate(new Date(2026, 11, 17, 0, 1))).toBe('2026-12-17');
   });
 });

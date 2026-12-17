@@ -874,3 +874,9 @@
     animation: none;
   }
 }
+
+/* A letter's paragraphs stand apart as in the PDF. */
+.letter-paragraph + .letter-paragraph,
+.cv-preview > div + .letter-paragraph {
+  margin-top: 8px;
+}

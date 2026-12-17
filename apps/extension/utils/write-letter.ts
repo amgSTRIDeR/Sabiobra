@@ -126,3 +126,9 @@ export async function writeJobLetter(
     usage: counter.usage({ reused }),
   };
 }
+
+/** The local calendar date as YYYY-MM-DD: the date the user would write on the letter. */
+export function localDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

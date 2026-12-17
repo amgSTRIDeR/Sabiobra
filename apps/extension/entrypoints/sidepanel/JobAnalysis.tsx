@@ -3,7 +3,6 @@ import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import type { SettingsTab } from '@/utils/settings-tab';
 import {
   modelChoiceKey,
-  type Capability,
   type DocumentLibrary,
   type ModelChoice,
   type PageCapture,
@@ -17,6 +16,7 @@ import {
   fitStages,
   tabResults,
   tailoredCvs,
+  writtenLetters,
   writtenTexts,
   type AnalysisMeta,
   type AnalysisResult,
@@ -30,6 +30,7 @@ import { skillLine } from '@/utils/skill-line';
 import { skillProblems } from '@/utils/skills';
 import { meter, runLine, type StageUsage } from '@/utils/usage';
 import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv';
+import { letterRunKey, letterSkipReason, localDate, writeJobLetter, type LetterResult } from '@/utils/write-letter';
 import { textRunKey, textSkipReason, writeJobText, type TextResult } from '@/utils/write-text';
 import { generateFor } from '@sabiobra/llm';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
@@ -37,6 +38,7 @@ import type { ReadyModels } from '@/hooks/use-ready-models';
 import { CvStep } from './CvStep';
 import { ExtractionView } from './ExtractionView';
 import { FitStep } from './FitStep';
+import { LetterStep } from './LetterStep';
 import { TextStep } from './TextStep';
 import { RunStatus, Subject, TimelineStep } from './Timeline';
 import { UsageView } from './UsageView';
@@ -65,13 +67,8 @@ const subscribe = (listener: () => void) => analysisRunner.subscribe(listener);
 const getRunning = () => analysisRunner.current;
 const hasPermission = (originPattern: string) => browser.permissions.contains({ origins: [originPattern] });
 
-/** Parts of a skill that this version cannot run yet; the skill runs its analysis and says so. */
-const LATER: Partial<Record<Capability, string>> = { 'cover-letter': 'a cover letter' };
-
-/** Every one of these reads the job first; a skill with only a cover letter has nothing to run yet. */
-const RUNNABLE: readonly Capability[] = ['analyze', 'cv', 'text'];
-const canRun = (skill: Skill) => skill.capabilities.some((capability) => RUNNABLE.includes(capability));
 const writesCv = (skill: Skill) => skill.capabilities.includes('cv');
+const writesLetter = (skill: Skill) => skill.capabilities.includes('cover-letter');
 const writesText = (skill: Skill) => skill.capabilities.includes('text');
 
 const HINTS = {
@@ -83,7 +80,8 @@ const HINTS = {
  * Step 1, the skills, and step 2, the result (docs/design/side-panel.md). A skill reads the page when
  * it starts: the selection when there is one, else the whole page. With About me or criteria a skill
  * with `analyze` checks fit under the skill's instruction, otherwise it reads the job's requirements;
- * a skill with `cv` then tailors one of its CVs to the job. The work runs in the panel-wide runner,
+ * a skill with `cv` then tailors one of its CVs to the job, `cover-letter` writes a letter from its
+ * sample letter and `text` writes a text. The work runs in the panel-wide runner,
  * so leaving this tab does not stop it; coming back joins it or shows its result.
  */
 export function JobAnalysis(props: {
@@ -121,6 +119,7 @@ export function JobAnalysis(props: {
         scope: meta.scope,
         capture: meta.capture,
         cvDraft: null,
+        letterDraft: null,
         textDraft: null,
       };
       // Kept even when the user left the tab meanwhile; a joined run was kept by the one that started it.
@@ -168,8 +167,14 @@ export function JobAnalysis(props: {
     describeModel: modelLabel,
   });
 
-  /** The key of a skill's run on this text; the CV and the text parts add to the key of the analysis. */
-  const runKey = (capture: PageCapture, models: ReadyModels['models'], skill: Skill, fileId: string | null): string => {
+  /** The key of a skill's run on this text; the CV, the letter and the text parts add to the key of the analysis. */
+  const runKey = (
+    capture: PageCapture,
+    models: ReadyModels['models'],
+    skill: Skill,
+    fileId: string | null,
+    today: string,
+  ): string => {
     const context = contextFor(skill);
     const aboutMe = context?.aboutMe ?? '';
     const analysis =
@@ -180,7 +185,11 @@ export function JobAnalysis(props: {
       writesCv(skill) && library !== null
         ? cvRunKey(analysis, { skill, library, aboutMe, model: models['cv-builder.tailor'], fileId })
         : analysis;
-    return writesText(skill) ? textRunKey(withCv, { skill, aboutMe, model: models['text-writer.write'] }) : withCv;
+    const withLetter =
+      writesLetter(skill) && library !== null
+        ? letterRunKey(withCv, { skill, library, aboutMe, model: models['text-writer.letter'], today })
+        : withCv;
+    return writesText(skill) ? textRunKey(withLetter, { skill, aboutMe, model: models['text-writer.write'] }) : withLetter;
   };
 
   // Back on this tab: join the skill that is still running for it, or show its last result.
@@ -208,6 +217,7 @@ export function JobAnalysis(props: {
     const plan: RunPlan = {
       analysisSteps: kind === 'fit' && context !== null ? fitStepCount(context) : 1,
       cv: writesCv(skill) && library !== null,
+      letter: writesLetter(skill) && library !== null,
       text: writesText(skill),
     };
     let input = again;
@@ -240,7 +250,9 @@ export function JobAnalysis(props: {
     const meta: AnalysisMeta = { tabId: tab, kind, skillName: skill.name, scope, capture, startedAt };
     const extract = models['job-analyzer.extract'];
     const tailor = models['cv-builder.tailor'];
+    const letterModel = models['text-writer.letter'];
     const textModel = models['text-writer.write'];
+    const today = localDate(new Date());
 
     const analyse = async (signal: AbortSignal, setProgress: (progress: RunProgress) => void): Promise<AnalysisResult> => {
       if (kind === 'fit' && context !== null) {
@@ -254,7 +266,12 @@ export function JobAnalysis(props: {
       }
       setProgress(runProgress(plan, { phase: 'analysis', step: 0, text: `reading the job · ${modelLabel(extract)}` }));
       await checkProviderAccess(
-        [extract, ...(writesCv(skill) ? [tailor] : []), ...(writesText(skill) ? [textModel] : [])],
+        [
+          extract,
+          ...(writesCv(skill) ? [tailor] : []),
+          ...(writesLetter(skill) ? [letterModel] : []),
+          ...(writesText(skill) ? [textModel] : []),
+        ],
         providers,
         hasPermission,
       );
@@ -286,6 +303,26 @@ export function JobAnalysis(props: {
       return { ...outcome, usage };
     };
 
+    const writeTheLetter = async (
+      analysis: AnalysisResult,
+      signal: AbortSignal,
+      setProgress: (progress: RunProgress) => void,
+    ): Promise<LetterResult | null> => {
+      if (!writesLetter(skill) || library === null) return null;
+      const verdict = analysis.kind === 'fit' ? (analysis.report.verdict?.verdict ?? null) : null;
+      const reason = letterSkipReason(skill, verdict);
+      if (reason !== null) return { status: 'skipped', reason };
+      const extraction = analysis.kind === 'fit' ? analysis.report.extraction : analysis.extraction;
+      setProgress(runProgress(plan, { phase: 'letter', text: `writing the cover letter · ${modelLabel(letterModel)}` }));
+      const { outcome, usage } = await writeJobLetter(
+        generator(letterModel),
+        writtenLetters,
+        { skill, library, extraction, aboutMe: context?.aboutMe ?? '', model: letterModel, today },
+        signal,
+      );
+      return { ...outcome, usage };
+    };
+
     const writeTheText = async (
       analysis: AnalysisResult,
       signal: AbortSignal,
@@ -308,11 +345,12 @@ export function JobAnalysis(props: {
 
     await follow(
       analysisRunner.run(
-        runKey(capture, models, skill, fileId),
+        runKey(capture, models, skill, fileId, today),
         async (signal, setProgress) => {
           const analysis = await analyse(signal, setProgress);
           const cv = await writeTheCv(analysis, signal, setProgress);
-          return { ...analysis, cv, text: await writeTheText(analysis, signal, setProgress) };
+          const letter = await writeTheLetter(analysis, signal, setProgress);
+          return { ...analysis, cv, letter, text: await writeTheText(analysis, signal, setProgress) };
         },
         meta,
       ),
@@ -328,10 +366,9 @@ export function JobAnalysis(props: {
   const start = (skill: Skill, fileId: string | null = null, again: SkillInput | null = null) => {
     if (ready !== null && tabId !== null) void run(ready, tabId, skill, fileId, again);
   };
-  /** Why a skill cannot start: a CV skill needs the library and a CV in it; null when it can. */
+  /** Why a skill cannot start: a CV or letter skill needs the library and its files in it; null when it can. */
   const blocked = (skill: Skill): string | null => {
-    if (!canRun(skill)) return 'Skills with only a cover letter run in a next version.';
-    if (!writesCv(skill)) return null;
+    if (!writesCv(skill) && !writesLetter(skill)) return null;
     if (library === null) return 'The library cannot be read yet. Check it in settings.';
     const problems = skillProblems(skill, library);
     return problems.length > 0 ? `${problems.join(' ')} Fix it in settings.` : null;
@@ -447,16 +484,14 @@ export function JobAnalysis(props: {
               />
             </TimelineStep>
             {state.result.kind === 'fit' ? (
-              <FitStep report={state.result.report} last={state.result.cv === null && state.result.text === null} />
+              <FitStep report={state.result.report} last={onlyAnalysis(state.result)} />
             ) : (
-              <JobStep extraction={state.result.extraction} last={state.result.cv === null && state.result.text === null} />
+              <JobStep extraction={state.result.extraction} last={onlyAnalysis(state.result)} />
             )}
             {state.result.cv !== null && (
               <CvStep
                 cv={state.result.cv}
-                company={
-                  (state.result.kind === 'fit' ? state.result.report.extraction : state.result.extraction).company?.text ?? null
-                }
+                company={company(state.result)}
                 busy={cannotStart || state.skill === null}
                 draft={state.cvDraft}
                 onDraft={(cvDraft) => {
@@ -466,6 +501,19 @@ export function JobAnalysis(props: {
                 }}
                 onChoose={(fileId) => {
                   if (state.skill !== null) start(state.skill, fileId, { scope: state.scope, capture: state.capture });
+                }}
+                last={state.result.letter === null && state.result.text === null}
+              />
+            )}
+            {state.result.letter !== null && (
+              <LetterStep
+                letter={state.result.letter}
+                company={company(state.result)}
+                draft={state.letterDraft}
+                onDraft={(letterDraft) => {
+                  setState((shown) => (shown.status === 'done' ? { ...shown, letterDraft } : shown));
+                  // Kept for this tab, so the edits are still there when the user comes back to it.
+                  if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, letterDraft }));
                 }}
                 last={state.result.text === null}
               />
@@ -482,7 +530,6 @@ export function JobAnalysis(props: {
                 last
               />
             )}
-            {state.skill !== null && <LaterParts skill={state.skill} />}
             {/* While in development the time and cost of every run stay in view; the stages are in Details. */}
             <p className="run-line">{runLine(runUsage(state.result), state.durationMs)}</p>
             <details className="details">
@@ -505,20 +552,22 @@ export function JobAnalysis(props: {
   );
 }
 
-/** The tokens of every stage of a run: the analysis, then the CV and the text when written. */
+/** The hiring company, for the file names of the CV and the letter; null when the job does not name it. */
+function company(result: PanelResult): string | null {
+  return (result.kind === 'fit' ? result.report.extraction : result.extraction).company?.text ?? null;
+}
+
+/** Only the analysis ran: no CV, letter or text follows it. */
+const onlyAnalysis = (result: PanelResult) => result.cv === null && result.letter === null && result.text === null;
+
+/** The tokens of every stage of a run: the analysis, then the CV, the letter and the text when written. */
 function runUsage(result: PanelResult): StageUsage[] {
   return [
     ...(result.kind === 'fit' ? result.report.usage : result.usage),
     ...(result.cv?.status === 'written' ? [result.cv.usage] : []),
+    ...(result.letter?.status === 'written' ? [result.letter.usage] : []),
     ...(result.text?.status === 'written' ? [result.text.usage] : []),
   ];
-}
-
-/** What else the skill is set to do; this version runs its analysis, its CV and its text. */
-function LaterParts(props: { skill: Skill }) {
-  const later = props.skill.capabilities.flatMap((capability) => LATER[capability] ?? []);
-  if (later.length === 0) return null;
-  return <p role="note">This skill also writes {later.join(', ')}. That part comes in a next version; the rest above is done.</p>;
 }
 
 /** The text the skill read, to check what the model was given. */
