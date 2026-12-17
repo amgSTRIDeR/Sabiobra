@@ -90,6 +90,7 @@ const models = {
   'job-analyzer.match': haiku,
   'job-analyzer.criteria': haiku,
   'cv-builder.tailor': haiku,
+  'text-writer.write': haiku,
 };
 const input = { capture, models, context, skillInstruction: 'Answer in Russian.' };
 
