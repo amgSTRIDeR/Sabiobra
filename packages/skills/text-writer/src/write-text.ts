@@ -118,6 +118,11 @@ export function buildTextRequest(input: TextInput, model: string): GenerateReque
 
 const PLACEHOLDER = /\[\[([^[\]]+)\]\]/g;
 
+/** What each `[[…]]` of a text asks the user to fill in, in text order; also for a text the user edited. */
+export function textPlaceholders(text: string): string[] {
+  return [...text.matchAll(PLACEHOLDER)].map((match) => (match[1] ?? '').trim()).filter((name) => name !== '');
+}
+
 /** Checks the answer: some text within the bound, citing only facts that exist. */
 export function parseText(result: GenerateResult, facts: readonly TextFact[]): WrittenText {
   const answer = parseJson(result, textAnswerSchema);
@@ -134,7 +139,7 @@ export function parseText(result: GenerateResult, facts: readonly TextFact[]): W
   return {
     text,
     facts: facts.filter((fact) => cited.has(fact.id)),
-    placeholders: [...text.matchAll(PLACEHOLDER)].map((match) => (match[1] ?? '').trim()),
+    placeholders: textPlaceholders(text),
   };
 }
 

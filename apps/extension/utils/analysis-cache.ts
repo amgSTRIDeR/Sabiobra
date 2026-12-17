@@ -1,19 +1,21 @@
 import type { PageCapture, Skill } from '@sabiobra/contracts';
 import { ResultCache, SingleTaskRunner } from '@sabiobra/core';
 import type { CvDraft, TailoredCv } from '@sabiobra/cv-builder';
+import type { WrittenText } from '@sabiobra/text-writer';
 import type { CriterionResult, EligibilityCheck, JobExtraction, RequirementMatch } from '@sabiobra/job-analyzer';
 import type { FitReport, FitStages } from './check-fit';
 import type { RunProgress } from './run-progress';
 import { TabResults } from './tab-results';
 import type { StageUsage } from './usage';
 import type { CvResult } from './write-cv';
+import type { TextResult } from './write-text';
 
 /** The analysis of a skill run: the fit report, or the job's requirements without a profile. */
 export type AnalysisResult =
   { kind: 'extraction'; extraction: JobExtraction; usage: StageUsage[] } | { kind: 'fit'; report: FitReport };
 
-/** The analysis of a skill run, and its CV when the skill writes one. */
-export type PanelResult = AnalysisResult & { cv: CvResult | null };
+/** The analysis of a skill run, and its CV and text when the skill writes them. */
+export type PanelResult = AnalysisResult & { cv: CvResult | null; text: TextResult | null };
 
 export interface AnalysisMeta {
   tabId: number;
@@ -38,6 +40,9 @@ export const fitStages: FitStages = {
 /** Tailored CVs of this panel session. */
 export const tailoredCvs = new ResultCache<TailoredCv>(20);
 
+/** Texts written in this panel session. */
+export const writtenTexts = new ResultCache<WrittenText>(20);
+
 /**
  * One analysis at a time for the whole panel; it keeps running while the user switches tabs.
  * Finished results are reused for an unchanged page.
@@ -53,6 +58,8 @@ export interface TabResult {
   capture: PageCapture;
   /** The user's edits of the tailored CV; null until the first edit. */
   cvDraft: CvDraft | null;
+  /** The user's edit of the written text; null while it is unchanged. */
+  textDraft: string | null;
   /** Null when the result was reused from earlier in this session. */
   durationMs: number | null;
 }

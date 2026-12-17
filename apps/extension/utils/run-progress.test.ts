@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { runProgress } from './run-progress';
 
-const plan = { analysisSteps: 4, cv: true };
+const plan = { analysisSteps: 4, cv: true, text: false };
 
 describe('runProgress', () => {
   it('counts reading the page, the analysis steps and the CV', () => {
     expect(runProgress(plan, { phase: 'read' })).toEqual({ done: 0, total: 6, text: 'reading the page' });
-    expect(runProgress({ analysisSteps: 1, cv: false }, { phase: 'read' }).total).toBe(2);
+    expect(runProgress({ analysisSteps: 1, cv: false, text: false }, { phase: 'read' }).total).toBe(2);
   });
 
   it('counts the steps before the one that runs as done', () => {
@@ -20,7 +20,25 @@ describe('runProgress', () => {
   });
 
   it('never counts the running step as done', () => {
-    expect(runProgress({ analysisSteps: 2, cv: false }, { phase: 'analysis', step: 7, text: 'x' }).done).toBe(2);
-    expect(runProgress({ analysisSteps: 2, cv: false }, { phase: 'cv', text: 'x' }).done).toBe(2);
+    expect(runProgress({ analysisSteps: 2, cv: false, text: false }, { phase: 'analysis', step: 7, text: 'x' }).done).toBe(2);
+    expect(runProgress({ analysisSteps: 2, cv: false, text: false }, { phase: 'cv', text: 'x' }).done).toBe(2);
+  });
+});
+
+describe('runProgress with a text', () => {
+  it('counts the text as the last step, after the CV', () => {
+    const both = { analysisSteps: 4, cv: true, text: true };
+    expect(runProgress(both, { phase: 'read' }).total).toBe(7);
+    expect(runProgress(both, { phase: 'cv', text: 'writing the CV' }).done).toBe(5);
+    expect(runProgress(both, { phase: 'text', text: 'writing the text' })).toEqual({
+      done: 6,
+      total: 7,
+      text: 'writing the text',
+    });
+    expect(runProgress({ analysisSteps: 1, cv: false, text: true }, { phase: 'text', text: 'x' })).toEqual({
+      done: 2,
+      total: 3,
+      text: 'x',
+    });
   });
 });

@@ -7,6 +7,7 @@ export {
   type TextInput,
   type TextJob,
   textFacts,
+  textPlaceholders,
   textPrompt,
   type WrittenText,
   writeText,

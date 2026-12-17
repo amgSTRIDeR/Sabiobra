@@ -15,6 +15,7 @@ import {
   TEXT_PROMPT_VERSION,
   type TextInput,
   textFacts,
+  textPlaceholders,
   writeText,
 } from './write-text';
 
@@ -139,5 +140,12 @@ describe('writeText', () => {
     const written = await writeText(generate, input, 'model-x', new AbortController().signal);
     expect(generate).toHaveBeenCalledTimes(2);
     expect(written.facts).toEqual([{ id: 'f2', text: 'Ran PostgreSQL migrations for payments.' }]);
+  });
+});
+
+describe('textPlaceholders', () => {
+  it('lists what each [[…]] asks for, in text order, and nothing for single brackets', () => {
+    expect(textPlaceholders('Hi [[name]], see [[ link ]]. [not one] [[]]')).toEqual(['name', 'link']);
+    expect(textPlaceholders('Done.')).toEqual([]);
   });
 });
