@@ -37,7 +37,8 @@ export function Upload(props: { kind: Kind | null; onAdd: (file: NewFile) => Pro
   const { kind, onAdd } = props;
   const [upload, setUpload] = useState<UploadState>({ status: 'idle' });
   const pdfKinds = kind === null;
-  const takesText = kind === null || kind === 'text';
+  // A sample letter may be a text too: its voice is all a letter needs from it.
+  const takesText = kind === null || kind === 'text' || kind === 'letter';
 
   const read = async (source: Source, as: Kind | null) => {
     setUpload({ status: 'reading' });
@@ -198,7 +199,7 @@ async function readSource(
   }
   const read = await importPdfAs(data, name, as, browserPdfJs, fonts);
   if (read.ok) return { ok: true, file: newFile(read), pages: read.pages, notice: null };
-  if (read.other === null) return read;
+  if (read.other === null) return as === 'letter' ? letterAsText(source, read.reason) : read;
   // Read as what it is, with why: a letter put where a CV goes, for example.
   const asked = KIND_TEXT[as].label.toLowerCase();
   const other = KIND_TEXT[read.other.kind].label.toLowerCase();
@@ -231,4 +232,23 @@ export async function openRendered(rendering: Promise<Uint8Array>) {
   window.open(url, '_blank', 'noopener');
   // The new tab has loaded the PDF by then; the URL is not needed after that.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/**
+ * A sample letter that reads neither as a letter nor as a document, such as one in columns, still
+ * gives its voice: it is offered as text, which keeps no design (PROJECT.md §10.3).
+ */
+async function letterAsText(
+  source: Extract<Source, { kind: 'pdf' }>,
+  reason: string,
+): Promise<{ ok: true; file: NewFile; pages: number | null; notice: string } | { ok: false; reason: string }> {
+  const read = await readPdfText(source.data, browserPdfJs);
+  if (!read.ok) return { ok: false, reason };
+  const made = textFile(source.name, read.text);
+  if (!made.ok) return made;
+  return {
+    ...made,
+    pages: read.pages,
+    notice: `This file does not read as a letter with its design: ${reason} It is read as text instead: the letter takes its voice, in a neutral design.`,
+  };
 }

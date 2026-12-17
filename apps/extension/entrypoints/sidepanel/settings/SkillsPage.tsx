@@ -212,13 +212,22 @@ function SkillCard(props: {
   const toggleFile = (id: string) =>
     change({ ...draft, fileIds: draft.fileIds.includes(id) ? draft.fileIds.filter((f) => f !== id) : [...draft.fileIds, id] });
 
+  // A text sample is not a material too: the same text would go to the model twice.
+  const chooseLetterText = (id: string | null) =>
+    change({ ...draft, letterTextId: id, fileIds: draft.fileIds.filter((fileId) => fileId !== id) });
+
   // A file added here joins the library at once and is picked for this skill when it has a place for its kind;
   // a letter put where a CV goes, for example, goes to its own place. The skill saves with Save.
-  const addHere = async (file: NewFile) => {
+  const addHere = async (file: NewFile, place: Kind) => {
     const next = addFile(library, file);
     await saveLibrary(next);
     const added = next.files[next.files.length - 1]!;
     setUploading(null);
+    // A text added under "Sample letter" is the skill's text sample, not a material.
+    if (place === 'letter' && added.kind === 'text') {
+      chooseLetterText(added.id);
+      return;
+    }
     if (skillSlots(draft.capabilities).some((slot) => slot.kind === added.kind)) {
       change({ ...draft, fileIds: [...draft.fileIds, added.id] });
     } else {
@@ -332,10 +341,35 @@ function SkillCard(props: {
                 )}
                 {files.map((file) => (
                   <label key={file.id}>
-                    <input type="checkbox" checked={draft.fileIds.includes(file.id)} onChange={() => toggleFile(file.id)} />{' '}
+                    <input
+                      type="checkbox"
+                      checked={draft.fileIds.includes(file.id)}
+                      disabled={file.id === draft.letterTextId}
+                      onChange={() => toggleFile(file.id)}
+                    />{' '}
                     {file.fileName}
+                    {file.id === draft.letterTextId && <small> · the sample letter</small>}
                   </label>
                 ))}
+                {slot.kind === 'letter' && (
+                  <label className="field">
+                    <span>Or a text sample, for its voice only</span>
+                    <select
+                      value={draft.letterTextId ?? ''}
+                      onChange={(event) => chooseLetterText(event.target.value === '' ? null : event.target.value)}
+                    >
+                      <option value="">None</option>
+                      {library.files
+                        .filter((file) => file.kind === 'text')
+                        .map((file) => (
+                          <option key={file.id} value={file.id}>
+                            {file.fileName}
+                          </option>
+                        ))}
+                    </select>
+                    <small>A PDF letter above wins over it; without either the letter follows a plain structure.</small>
+                  </label>
+                )}
                 {slot.kind === 'text' && materials.tokens > 0 && (
                   <p>
                     <small>
@@ -345,7 +379,7 @@ function SkillCard(props: {
                   </p>
                 )}
                 {uploading === slot.kind ? (
-                  <Upload kind={slot.kind} onAdd={addHere} />
+                  <Upload kind={slot.kind} onAdd={(file) => addHere(file, slot.kind)} />
                 ) : (
                   <button
                     type="button"
@@ -353,7 +387,7 @@ function SkillCard(props: {
                     onClick={() => setUploading(slot.kind)}
                     disabled={!libraryLoaded || library.files.length >= MAX_LIBRARY_FILES}
                   >
-                    {slot.kind === 'text' ? '+ Add text' : '+ Upload a PDF'}
+                    {slot.kind === 'text' ? '+ Add text' : slot.kind === 'letter' ? '+ Upload a PDF or text' : '+ Upload a PDF'}
                   </button>
                 )}
               </fieldset>
