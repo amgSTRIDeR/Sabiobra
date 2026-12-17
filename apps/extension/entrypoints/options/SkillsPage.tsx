@@ -6,6 +6,7 @@ import {
   MAX_SKILLS,
   type Capability,
   type DocumentLibrary,
+  type RecommendedRules,
   type ModelChoice,
   type Skill,
   type Skills,
@@ -33,6 +34,28 @@ const CAPABILITY_TEXT: Record<Capability, string> = {
   'cover-letter': 'Cover letter from a base letter',
   text: 'Text: an email, a message, an answer to a question',
 };
+
+/** The recommended rules of ADR 0007: what each keeps, and what the user takes on by switching it off. */
+const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off: string }[] = [
+  {
+    rule: 'keepFacts',
+    label: 'Keep the facts of my CV',
+    on: 'Employers, past job titles, dates, education, certificates and languages stay as in the base CV.',
+    off: 'The CV may change them. Changes are marked in the panel and do not block the download.',
+  },
+  {
+    rule: 'onlySupported',
+    label: 'Only what my CV and About me support',
+    on: 'No skill, tool, project or result that you have not listed.',
+    off: 'The CV may claim what you have not listed. Check it before you send it.',
+  },
+  {
+    rule: 'keepLength',
+    label: 'Keep the length',
+    on: 'Rewritten text is no longer than the text it replaces.',
+    off: 'The CV may grow longer than the base CV.',
+  },
+];
 
 /**
  * Options → Skills: buttons the user configures from capabilities, library files and an
@@ -190,6 +213,28 @@ function SkillCard(props: {
             Stop when the job is not a fit
           </label>
         </fieldset>
+
+        {draft.capabilities.includes('cv') && (
+          <fieldset>
+            <legend>Recommended rules</legend>
+            <p>
+              <small>On by default. Your instruction cannot override a rule that is on; switch it off to decide yourself.</small>
+            </p>
+            {RULE_TEXT.map(({ rule, label, on, off }) => (
+              <div key={rule} className="rule">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.rules[rule]}
+                    onChange={(event) => change({ ...draft, rules: { ...draft.rules, [rule]: event.target.checked } })}
+                  />{' '}
+                  {label}
+                </label>
+                <small className={draft.rules[rule] ? undefined : 'rule-off'}>{draft.rules[rule] ? on : off}</small>
+              </div>
+            ))}
+          </fieldset>
+        )}
 
         <fieldset>
           <legend>Files from the library</legend>

@@ -144,6 +144,18 @@ details > summary {
   color: var(--check-text);
 }
 
+/* A recommended rule: its switch, then what it keeps, or the warning when it is off. */
+.rule {
+  margin: 0 0 10px;
+}
+.rule > small {
+  display: block;
+  margin-left: 24px;
+}
+.rule > small.rule-off {
+  color: var(--check-text);
+}
+
 .library-file,
 .skill {
   margin: 12px 0;
