@@ -120,6 +120,9 @@ const KEY_PATTERNS: Array<[FormKey, RegExp]> = [
   ['salaryExpectation', /\bsalary\b|\bcompensation\b|\b(desired|expected) pay\b/],
 ];
 
+// A place in a question is its setting, not what it asks: "authorized to work in the country" asks about authorization.
+const PLACE_KEYS = new Set<FormKey>(['city', 'country', 'location']);
+
 // A field about someone or something else: a referrer's email is not the user's.
 const OTHER_PARTY =
   /\b(company|employer|school|university|college|referr(er|al)|reference|emergency|manager|recruiter|hiring|citizenship|nationality)\b/;
@@ -138,6 +141,7 @@ export function keyOfField(field: FormField): FormKey | null {
     if (text === '') continue;
     if (OTHER_PARTY.test(text)) return null;
     const keys = new Set(KEY_PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([key]) => key));
+    if ([...keys].some((key) => !PLACE_KEYS.has(key))) for (const key of PLACE_KEYS) keys.delete(key);
     if (keys.size === 1) return [...keys][0] ?? null;
     if (keys.size > 1) return null;
   }
@@ -190,7 +194,9 @@ function valueForField(field: FormField, key: FormKey, card: FormCard): string |
     case 'combobox':
       // Once its options were read, a custom select is a choice like any other; else its option is named by text.
       if (field.options.length > 0) return optionFor(field.options, key, value);
-      return fitting(field, YES_NO_KEYS.has(key) ? (value === 'yes' ? 'Yes' : 'No') : value);
+      // Its options unread, a select that asks Yes or No is most likely to list them as such.
+      if (YES_NO_KEYS.has(key)) return value === 'yes' ? 'Yes' : 'No';
+      return fitting(field, { yes: 'Yes', no: 'No', none: value }[leadingAnswer(value) ?? 'none']);
     case 'text':
     case 'textarea':
       return fitting(field, YES_NO_KEYS.has(key) ? (value === 'yes' ? 'Yes' : 'No') : value);
@@ -229,10 +235,19 @@ function linkMatching(card: FormCard, label: RegExp, host: string | null): strin
 
 /** The one option that says the card's value; none or several leave the choice to the user. */
 function optionFor(options: FormFieldOption[], key: FormKey, value: string): string | null {
-  const matches = YES_NO_KEYS.has(key)
-    ? options.filter((option) => answers(option) === value)
-    : options.filter((option) => same(option.label, value) || same(option.value, value));
+  const answer = YES_NO_KEYS.has(key) ? value : leadingAnswer(value);
+  const exact = options.filter((option) => same(option.label, value) || same(option.value, value));
+  const matches =
+    YES_NO_KEYS.has(key) || (exact.length === 0 && answer !== null)
+      ? options.filter((option) => answers(option) === answer)
+      : exact;
   return matches.length === 1 ? (matches[0]?.value ?? null) : null;
+}
+
+/** The Yes or No a card text starts with, such as "Yes in Uruguay"; null when it starts otherwise. */
+function leadingAnswer(value: string): 'yes' | 'no' | null {
+  const first = words(value).split(' ')[0];
+  return first === 'yes' || first === 'no' ? first : null;
 }
 
 function answers(option: FormFieldOption): 'yes' | 'no' | null {

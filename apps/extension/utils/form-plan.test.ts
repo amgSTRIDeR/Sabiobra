@@ -71,6 +71,9 @@ describe('keyOfField', () => {
     [{ label: 'Will you now or in the future require visa sponsorship?' }, 'needsSponsorship'],
     [{ label: 'Are you willing to relocate?' }, 'willingToRelocate'],
     [{ label: 'Are you available to relocate?' }, 'willingToRelocate'],
+    [{ label: 'Are you legally authorized to work in the country where you are applying?' }, 'workAuthorization'],
+    [{ label: 'Are you willing to relocate to another city?' }, 'willingToRelocate'],
+    [{ label: 'What country are you located in?' }, 'country'],
     [{ label: 'Notice period' }, 'noticePeriod'],
     [{ label: 'Earliest start date' }, 'availableFrom'],
     [{ label: 'Availability' }, 'availableFrom'],
@@ -213,6 +216,30 @@ describe('planFill', () => {
         ],
       }),
     ).toMatchObject({ value: 'UY', selected: true });
+  });
+
+  it('answers a Yes or No question with the first word of a card text', () => {
+    const yesNo = [
+      { value: 'Yes', label: 'Yes' },
+      { value: 'No', label: 'No' },
+    ];
+    const label = 'Are you legally authorized to work in the country where you are applying?';
+    const authorized = { ...card, workAuthorization: 'Yes in Uruguay' };
+    const plan = (overrides: Partial<FormField>, withCard = authorized) =>
+      planFill({ origin: 'https://jobs.example.com', fields: [field(overrides)], truncated: false }, withCard)[0];
+
+    expect(plan({ kind: 'combobox', label, options: yesNo })).toMatchObject({ key: 'workAuthorization', value: 'Yes' });
+    expect(plan({ kind: 'radio-group', label, options: yesNo })).toMatchObject({ value: 'Yes' });
+    expect(plan({ kind: 'combobox', label })).toMatchObject({ value: 'Yes' });
+    expect(plan({ kind: 'select', label, options: yesNo }, { ...card, workAuthorization: 'No, I need a visa' })).toMatchObject({
+      value: 'No',
+    });
+    // Without a leading Yes or No the text says nothing a Yes or No option could hold.
+    expect(plan({ kind: 'select', label, options: yesNo }, { ...card, workAuthorization: 'Uruguayan citizen' })).toMatchObject({
+      value: null,
+    });
+    // A field that takes text keeps the whole answer.
+    expect(plan({ kind: 'text', label })).toMatchObject({ value: 'Yes in Uruguay' });
   });
 
   it('picks from the options of a custom select once they were read', () => {
