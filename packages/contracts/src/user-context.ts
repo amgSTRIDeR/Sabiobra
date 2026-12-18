@@ -1,6 +1,7 @@
 import { z } from './zod';
 
-export const criterionImportanceSchema = z.enum(['dealbreaker', 'important', 'nice_to_have']);
+/** `off` keeps a criterion in the profile without checking it. */
+export const criterionImportanceSchema = z.enum(['dealbreaker', 'important', 'nice_to_have', 'off']);
 
 /**
  * Eligibility conditions a rule can rule out without asking a model (PROJECT.md §10.1). Conditions

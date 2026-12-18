@@ -30,6 +30,12 @@ describe('userContextSchema', () => {
     });
   });
 
+  it('accepts a criterion turned off, kept with its text and rule', () => {
+    const criterion = { text: 'No citizenship requirement', importance: 'off', rule: { noConditions: ['citizenship'] } };
+
+    expect(userContextSchema.parse({ ...valid, criteria: [criterion] }).criteria[0]).toEqual(criterion);
+  });
+
   it('trims criterion text', () => {
     const context = { ...valid, criteria: [{ text: '  Remote  ', importance: 'nice_to_have' }] };
 

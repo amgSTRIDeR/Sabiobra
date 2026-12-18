@@ -331,6 +331,11 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings .rule-row > input {
   color: var(--muted);
 }
+/* A criterion turned off stays in the list, faded, until it is turned on again. */
+.settings .off-row > input {
+  color: var(--muted);
+  opacity: 0.6;
+}
 /* Strength reads from the bars; the frame adds to it: strong for a dealbreaker, plain for important, dashed for nice to have. */
 .settings .mark {
   flex: none;
@@ -352,6 +357,10 @@ html:root[data-view="settings"][data-theme="day"] {
 }
 .settings .mark-1 {
   border: 1px dashed var(--line);
+  color: var(--muted);
+}
+.settings .mark-0 {
+  border: 1px dotted var(--line);
   color: var(--muted);
 }
 .settings .mark.key {

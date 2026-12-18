@@ -5,11 +5,12 @@ export const IMPORTANCE_MARK: Record<CriterionImportance, { bars: number; label:
   dealbreaker: { bars: 3, label: 'Dealbreaker', meaning: 'not a fit without it' },
   important: { bars: 2, label: 'Important', meaning: 'weighs on the score' },
   nice_to_have: { bars: 1, label: 'Nice to have', meaning: 'a small plus' },
+  off: { bars: 0, label: 'Off', meaning: 'kept, not checked' },
 };
 
-const ORDER: CriterionImportance[] = ['dealbreaker', 'important', 'nice_to_have'];
+const ORDER: CriterionImportance[] = ['dealbreaker', 'important', 'nice_to_have', 'off'];
 
-/** One level down, from nice to have back to dealbreaker. */
+/** One level down, from off back to dealbreaker. */
 export function nextImportance(importance: CriterionImportance): CriterionImportance {
   return ORDER[(ORDER.indexOf(importance) + 1) % ORDER.length]!;
 }

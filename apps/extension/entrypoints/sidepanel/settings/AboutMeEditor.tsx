@@ -108,7 +108,10 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         </p>
         {rows.length === 0 && <p>No criteria yet. Add your own, or one of the ready rules below.</p>}
         {rows.map((row) => (
-          <div key={row.key} className={row.rule ? 'critbox rule-row' : 'critbox'}>
+          <div
+            key={row.key}
+            className={['critbox', row.rule && 'rule-row', row.importance === 'off' && 'off-row'].filter(Boolean).join(' ')}
+          >
             <button
               type="button"
               className={`mark mark-${IMPORTANCE_MARK[row.importance].bars}`}
