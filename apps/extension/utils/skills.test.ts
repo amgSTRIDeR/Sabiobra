@@ -13,6 +13,7 @@ import {
   addSkill,
   instructionCost,
   loadSkills,
+  moveSkill,
   removeSkill,
   seedDefaultSkills,
   saveSkills,
@@ -127,6 +128,49 @@ describe('skill edits', () => {
 
     expect(removeSkill(skills, skills.skills[0]!.id).skills.map((s) => s.name)).toEqual(['CV for this job']);
     expect(() => removeSkill(skills, crypto.randomUUID())).toThrow(/No skill/);
+  });
+});
+
+describe('moveSkill', () => {
+  const skills = ['check-fit', 'cv-for-job', 'cv-and-letter', 'recruiter-message'].reduce(
+    (all, id) => addSkill(all, template(id)),
+    EMPTY_SKILLS,
+  );
+  const names = (moved: typeof skills) => moved.skills.map((skill) => skill.name);
+
+  it('puts a skill at the given place, the others keeping their order', () => {
+    expect(names(moveSkill(skills, skills.skills[3]!.id, 0))).toEqual([
+      'Message to the recruiter',
+      'Check fit',
+      'CV for this job',
+      'CV and cover letter',
+    ]);
+    expect(names(moveSkill(skills, skills.skills[0]!.id, 2))).toEqual([
+      'CV for this job',
+      'CV and cover letter',
+      'Check fit',
+      'Message to the recruiter',
+    ]);
+  });
+
+  it('keeps every skill exactly once for every move, and a move to its own place changes nothing', () => {
+    for (const [from, skill] of skills.skills.entries()) {
+      for (let to = 0; to < skills.skills.length; to += 1) {
+        const moved = moveSkill(skills, skill.id, to);
+
+        expect([...moved.skills].sort((a, b) => a.id.localeCompare(b.id))).toEqual(
+          [...skills.skills].sort((a, b) => a.id.localeCompare(b.id)),
+        );
+        expect(moved.skills[to]).toBe(skill);
+        if (to === from) expect(moved).toEqual(skills);
+      }
+    }
+  });
+
+  it('keeps a place past either end at that end and rejects an unknown skill', () => {
+    expect(names(moveSkill(skills, skills.skills[1]!.id, -1))[0]).toBe('CV for this job');
+    expect(names(moveSkill(skills, skills.skills[1]!.id, 99))[3]).toBe('CV for this job');
+    expect(() => moveSkill(skills, crypto.randomUUID(), 0)).toThrow(/No skill/);
   });
 });
 

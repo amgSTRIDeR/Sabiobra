@@ -75,6 +75,15 @@ export function removeSkill(skills: Skills, id: string): Skills {
   return { ...skills, skills: skills.skills.filter((skill) => skill.id !== id) };
 }
 
+/** Puts a skill at `index` in the list, the order of the side panel's buttons; a place past either end means that end. */
+export function moveSkill(skills: Skills, id: string, index: number): Skills {
+  const skill = skills.skills.find((candidate) => candidate.id === id);
+  if (!skill) throw new Error(`No skill ${id}`);
+  const others = skills.skills.filter((candidate) => candidate.id !== id);
+  const place = Math.min(Math.max(index, 0), others.length);
+  return { ...skills, skills: [...others.slice(0, place), skill, ...others.slice(place)] };
+}
+
 /** Turns a capability on or off, keeping the run order; "stop when not a fit" follows analyze. */
 export function toggleCapability(skill: Skill, capability: Capability): Skill {
   const on = skill.capabilities.includes(capability);
