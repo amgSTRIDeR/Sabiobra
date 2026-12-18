@@ -1312,3 +1312,43 @@ textarea.form-value {
 .form-wait-value {
   height: 14px;
 }
+
+/* Rewrite from a note: under the answer, across the question and value columns. */
+.form-note {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.form-note-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.form-note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.form-note-editor textarea.form-value {
+  margin: 0;
+  border-color: var(--line);
+  background: var(--surface);
+}
+.form-note-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.form-note-message {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}

@@ -35,13 +35,14 @@ import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv
 import { letterRunKey, letterSkipReason, localDate, writeJobLetter, type LetterResult } from '@/utils/write-letter';
 import { textRunKey, textSkipReason, writeJobText, type TextResult } from '@/utils/write-text';
 import { generateFor } from '@sabiobra/llm';
-import { answerForm } from '@sabiobra/text-writer';
+import { answerForm, rewriteAnswer } from '@sabiobra/text-writer';
 import { loadFormInstruction } from '@/utils/form-instruction';
+import { addToBackground } from '@/utils/form-rewrite';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from '@/hooks/use-ready-models';
 import { CvStep } from './CvStep';
 import { ExtractionView } from './ExtractionView';
-import { type AnswerQuestions, FormFill } from './FormFill';
+import { type AnswerQuestions, FormFill, type RewriteAnswer } from './FormFill';
 import { FitStep } from './FitStep';
 import { LetterStep } from './LetterStep';
 import { TextStep } from './TextStep';
@@ -116,6 +117,24 @@ export function JobAnalysis(props: {
       const instruction = await loadFormInstruction(browser.storage.local);
       const generate = generateFor(model, buildProviders(ready.providers));
       return answerForm(generate, { questions, aboutMe, instruction, page: null }, model.model, signal);
+    };
+  }, [ready, aboutMe]);
+  const rewrite = useMemo<RewriteAnswer | null>(() => {
+    if (ready === null) return null;
+    const model = ready.models['text-writer.form'];
+    return async ({ question, current, note, addToBackground: add }, signal) => {
+      await checkProviderAccess([model], ready.providers, hasPermission);
+      const instruction = await loadFormInstruction(browser.storage.local);
+      const generate = generateFor(model, buildProviders(ready.providers));
+      const rewritten = await rewriteAnswer(
+        generate,
+        { question, current, note, aboutMe, instruction, page: null },
+        model.model,
+        signal,
+      );
+      if (!add || rewritten.noteFact === null) return { ...rewritten, added: false };
+      await addToBackground(browser.storage.local, rewritten.noteFact);
+      return { ...rewritten, added: true };
     };
   }, [ready, aboutMe]);
 
@@ -502,6 +521,7 @@ export function JobAnalysis(props: {
             key={formRun}
             tabId={tabId}
             answerQuestions={answerQuestions}
+            rewrite={rewrite}
             onReadAgain={() => setFormRun((run) => (run ?? 0) + 1)}
           />
         </section>

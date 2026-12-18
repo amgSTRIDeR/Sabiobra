@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FieldOutcome, FormInspection } from '@sabiobra/contracts';
-import type { FormAnswer, FormQuestion } from '@sabiobra/text-writer';
+import type { FormAnswer, FormQuestion, RewrittenAnswer } from '@sabiobra/text-writer';
 import { ApprovalError, FillApprovals, type FillBinding } from '@/utils/fill-approval';
 import { applyAnswers, formQuestions } from '@/utils/form-answers';
+import { canRewrite, restorePrevious, rewriteQuestion, rewriteRow } from '@/utils/form-rewrite';
 import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm } from '@/utils/form-access';
 import { loadFormCard } from '@/utils/form-card';
 import { planFill } from '@/utils/form-plan';
@@ -21,6 +22,14 @@ import { RunStatus, TimelineStep } from './Timeline';
 
 /** Answers the form's questions with the user's model. */
 export type AnswerQuestions = (questions: FormQuestion[], signal: AbortSignal) => Promise<FormAnswer[]>;
+
+/** Rewrites one answer from the user's note, and adds the note's fact to Background when asked. */
+export type RewriteAnswer = (
+  request: { question: FormQuestion; current: string; note: string; addToBackground: boolean },
+  signal: AbortSignal,
+) => Promise<RewrittenAnswer & { added: boolean }>;
+
+type Update = (id: string, change: (row: ReviewRow) => ReviewRow) => void;
 
 type FormState =
   | { status: 'reading' }
@@ -44,9 +53,17 @@ const executeScript: FormExecuteScript = (injection) =>
  * tab, lists its fields in groups with the proposed values, editable in place, and fills only the
  * ticked ones after one click. Nothing is submitted.
  */
-export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestions | null; onReadAgain: () => void }) {
-  const { tabId, answerQuestions, onReadAgain } = props;
+export function FormFill(props: {
+  tabId: number;
+  answerQuestions: AnswerQuestions | null;
+  rewrite: RewriteAnswer | null;
+  onReadAgain: () => void;
+}) {
+  const { tabId, answerQuestions, rewrite, onReadAgain } = props;
   const [state, setState] = useState<FormState>({ status: 'reading' });
+  // Read once per mount: a fact added to Background changes the function, not the form.
+  const answerRef = useRef(answerQuestions);
+  answerRef.current = answerQuestions;
 
   useEffect(() => {
     let current = true;
@@ -64,6 +81,7 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
         const rows = reviewRows(inspection, planFill(inspection, loaded.card));
         const questions = formQuestions(rows);
         if (questions.length === 0) return { status: 'review', binding, inspection, rows };
+        const answerQuestions = answerRef.current;
         if (answerQuestions === null) {
           return {
             status: 'review',
@@ -98,7 +116,7 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
       current = false;
       controller.abort();
     };
-  }, [tabId, answerQuestions]);
+  }, [tabId]);
 
   if (state.status === 'reading') {
     return (
@@ -165,7 +183,7 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
   const { binding, rows } = state;
   const writes = rowsToWrites(rows);
   const busy = state.status === 'filling';
-  const update = (id: string, change: (row: ReviewRow) => ReviewRow) =>
+  const update: Update = (id, change) =>
     setState((shown) =>
       shown.status === 'review' ? { ...shown, rows: shown.rows.map((row) => (row.field.id === id ? change(row) : row)) } : shown,
     );
@@ -216,15 +234,16 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
             {state.note}
           </p>
         )}
-        <FieldGroup title="Ready" rows={groups.ready} update={update} />
+        <FieldGroup title="Ready" rows={groups.ready} update={update} rewrite={rewrite} />
         <FieldGroup
           title="Check before filling"
           hint="Answers a site may judge you by. Tick the ones to fill."
           rows={groups.check}
           update={update}
+          rewrite={rewrite}
         />
-        <FieldGroup title="Already filled" rows={groups.filled} update={update} replace />
-        <YoursGroup rows={groups.yours} />
+        <FieldGroup title="Already filled" rows={groups.filled} update={update} rewrite={rewrite} replace />
+        <YoursGroup rows={groups.yours} update={update} rewrite={rewrite} />
         <div className="form-actions">
           <button type="button" className="form-go" disabled={busy || writes.length === 0} onClick={() => void fill()}>
             {busy ? 'Filling…' : writes.length === 0 ? 'Tick a field to fill' : `Fill ${count(writes.length, 'field')}`}
@@ -252,10 +271,11 @@ function FieldGroup(props: {
   title: string;
   hint?: string;
   rows: ReviewRow[];
-  update: (id: string, change: (row: ReviewRow) => ReviewRow) => void;
+  update: Update;
+  rewrite: RewriteAnswer | null;
   replace?: boolean;
 }) {
-  const { title, hint, rows, update, replace = false } = props;
+  const { title, hint, rows, update, rewrite, replace = false } = props;
   if (rows.length === 0) return null;
   return (
     <div className="form-group">
@@ -283,6 +303,7 @@ function FieldGroup(props: {
                 {replace && <span className="form-replace">Replace with</span>}
                 <ValueEditor row={row} name={name} onChange={(value) => update(row.field.id, (shown) => editRow(shown, value))} />
               </span>
+              {rewrite !== null && canRewrite(row) && <NoteRewrite row={row} update={update} rewrite={rewrite} />}
             </li>
           );
         })}
@@ -331,8 +352,8 @@ function ValueEditor(props: { row: ReviewRow; name: string; onChange: (value: st
   );
 }
 
-function YoursGroup(props: { rows: ReviewRow[] }) {
-  const { rows } = props;
+function YoursGroup(props: { rows: ReviewRow[]; update?: Update; rewrite?: RewriteAnswer | null }) {
+  const { rows, update, rewrite = null } = props;
   if (rows.length === 0) return null;
   return (
     <div className="form-group">
@@ -343,9 +364,100 @@ function YoursGroup(props: { rows: ReviewRow[] }) {
             <span className="status status-not-checked" aria-hidden="true" />
             <span className="form-label">{fieldName(row.field)}</span>
             <span className="form-cell form-reason">{row.reason}</span>
+            {update !== undefined && rewrite !== null && canRewrite(row) && (
+              <NoteRewrite row={row} update={update} rewrite={rewrite} answerLabel="Answer with a note" />
+            )}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * Under a free-text answer: the user says what to change, and one request rewrites this answer only
+ * (ADR 0010). "Use previous" brings the last text back; "Also add to background" keeps the note's fact.
+ */
+function NoteRewrite(props: { row: ReviewRow; update: Update; rewrite: RewriteAnswer; answerLabel?: string }) {
+  const { row, update, rewrite, answerLabel = 'Change with a note' } = props;
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [addFact, setAddFact] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const name = fieldName(row.field);
+
+  const submit = async () => {
+    setWorking(true);
+    setMessage(null);
+    try {
+      const done = await rewrite(
+        { question: rewriteQuestion(row), current: row.value, note: note.trim(), addToBackground: addFact },
+        new AbortController().signal,
+      );
+      update(row.field.id, (shown) => rewriteRow(shown, done.answer));
+      setOpen(false);
+      setNote('');
+      setMessage(done.added ? `Added to background: ${done.noteFact}` : null);
+    } catch (error) {
+      // DevTools of this panel only.
+      console.error(error);
+      setMessage(`Not rewritten: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <div className="form-note">
+      {!open && (
+        <p className="form-note-links">
+          <button type="button" className="link" onClick={() => setOpen(true)}>
+            {row.value.trim() === '' ? answerLabel : 'Change with a note'}
+          </button>
+          {row.previous !== null && (
+            <button type="button" className="link" onClick={() => update(row.field.id, restorePrevious)}>
+              Use previous
+            </button>
+          )}
+        </p>
+      )}
+      {open && (
+        <form
+          className="form-note-editor"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (note.trim() !== '' && !working) void submit();
+          }}
+        >
+          <textarea
+            className="form-value"
+            aria-label={`What to change in ${name}`}
+            placeholder="Add that I moved the app from Angular 20 to 21"
+            value={note}
+            maxLength={1000}
+            disabled={working}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <label className="form-note-add">
+            <input type="checkbox" checked={addFact} disabled={working} onChange={(event) => setAddFact(event.target.checked)} />
+            Also add to background
+          </label>
+          <p className="form-note-links">
+            <button type="submit" className="form-again" disabled={working || note.trim() === ''}>
+              {working ? 'Rewriting…' : 'Rewrite'}
+            </button>
+            <button type="button" className="link" disabled={working} onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </p>
+        </form>
+      )}
+      {message !== null && (
+        <p className="form-note-message" role="status">
+          {message}
+        </p>
+      )}
     </div>
   );
 }
