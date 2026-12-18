@@ -15,10 +15,11 @@
   --cue: #c8f560;
   --fit-text: #a9cc86;
   --check-text: #e6c36f;
-  /* Wet asphalt is too dark to see on Graphite; a lighter grey marks 'not a fit' there. */
-  --not-fit-mark: #7f858e;
+  /* 'Not a fit' is a soft clay red, calm next to the grass and ochre, never an alarm. */
+  --not-fit-mark: #d9837a;
+  --not-fit-text: #e8a097;
   --glow-check: 0 0 10px #d4a84b;
-  --glow-not-fit: none;
+  --glow-not-fit: 0 0 10px #d9837a;
 }
 :root[data-theme="day"] {
   color-scheme: light;
@@ -32,7 +33,8 @@
   --cue: #1c1d1f;
   --fit-text: #3b6420;
   --check-text: #7e5a0e;
-  --not-fit-mark: #4b5059;
+  --not-fit-mark: #c2645a;
+  --not-fit-text: #9a3c32;
   --glow-check: none;
   --glow-not-fit: none;
 }

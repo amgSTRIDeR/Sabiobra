@@ -1,15 +1,8 @@
-import {
-  eligibilityRefs,
-  sourceBlockIdsOf,
-  type CriterionStatus,
-  type EligibilityStatus,
-  type MatchStatus,
-  type RequirementImportance,
-  type Verdict,
-} from '@sabiobra/job-analyzer';
+import type { ReactNode } from 'react';
+import type { MatchStatus, RequirementImportance, Verdict } from '@sabiobra/job-analyzer';
 import { Tooltip } from '@/components/Tooltip';
 import type { FitReport } from '@/utils/check-fit';
-import { checkPoints, fitSummary } from '@/utils/fit-summary';
+import { type CheckItem, type CheckSection, type CheckStatus, fitChecks, type SkillsCheck } from '@/utils/fit-checks';
 import { ExtractionView, Sources } from './ExtractionView';
 import { TimelineStep, type Mark } from './Timeline';
 
@@ -19,17 +12,11 @@ const VERDICTS: Record<Verdict, { text: string; mark: Mark }> = {
   fits: { text: 'Fits your criteria', mark: 'fits' },
 };
 
-const CRITERION_STATUS_TEXT: Record<CriterionStatus, string> = {
+const STATUS_TEXT: Record<CheckStatus, string> = {
   met: 'met',
   not_met: 'not met',
   unclear: 'unclear',
   not_checked: 'not checked',
-};
-
-const ELIGIBILITY_STATUS_TEXT: Record<EligibilityStatus, string> = {
-  meets: 'met',
-  fails: 'not met',
-  unknown: 'unclear',
 };
 
 // Groups in the order the user acts on them: gaps first.
@@ -42,11 +29,13 @@ const MATCH_GROUPS: { status: MatchStatus; heading: string }[] = [
 
 const IMPORTANCE_ORDER: Record<RequirementImportance, number> = { required: 0, preferred: 1, unclear: 2 };
 
-/** The Fit step: the verdict with the skills score in a ring, the few points to check, and the details. */
+/**
+ * The Fit step: the verdict, then one line per check (eligibility, criteria, skills) with its
+ * counts. The check that decides the verdict is open; the job's details close the step.
+ */
 export function FitStep({ report, last }: { report: FitReport; last: boolean }) {
-  const { extraction, verdict, score } = report;
-  const summary = fitSummary(report);
-  const points = checkPoints(summary);
+  const { extraction, verdict } = report;
+  const checks = fitChecks(report);
   const view = verdict === null ? null : VERDICTS[verdict.verdict];
   return (
     <TimelineStep mark={view?.mark ?? 'idle'} title="Fit" last={last}>
@@ -54,133 +43,167 @@ export function FitStep({ report, last }: { report: FitReport; last: boolean }) 
         <p className="note">No verdict: add a background or criteria in settings.</p>
       ) : (
         <div className="verdict" role="status">
-          {score?.score != null && <ScoreRing score={score.score} mark={view.mark} />}
+          <span className={`verdict-lamp lamp-${view.mark}`} aria-hidden="true" />
           <span className={`verdict-text verdict-${view.mark}`}>{view.text}</span>
         </div>
       )}
-      {points.length > 0 && (
-        <ul className="points">
-          {points.map((point) => (
-            <li key={`${point.title}|${point.detail}`} className="point">
-              <span className={`lamp lamp-${point.tone === 'not_a_fit' ? 'not-fit' : 'check'}`} aria-hidden="true" />
-              <span>
-                {/* A criterion named by its title shows its full text on hover, and in the details. */}
-                <Tooltip text={point.full ?? null}>
-                  <strong>{point.title}</strong>
-                </Tooltip>{' '}
-                {point.detail !== '' && <span className="muted">{point.detail}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {(checks.eligibility !== null || checks.criteria !== null || checks.skills !== null) && (
+        <div className="checks">
+          {checks.eligibility !== null && (
+            <Check label="Eligibility" section={checks.eligibility} open={checks.open === 'eligibility'}>
+              <Items items={checks.eligibility.items} quoted />
+            </Check>
+          )}
+          {checks.criteria !== null && (
+            <Check label="Criteria" section={checks.criteria} open={checks.open === 'criteria'}>
+              <Items items={checks.criteria.items} />
+              <p className="check-note">Reasons are written by the model; check them against the sources.</p>
+            </Check>
+          )}
+          {checks.skills !== null && (
+            <SkillsLine skills={checks.skills} open={checks.open === 'skills'}>
+              <SkillsMatch report={report} />
+            </SkillsLine>
+          )}
+        </div>
       )}
       <details className="details">
-        <summary>Fit details</summary>
-        {summary.met.length > 0 && (
-          <p>
-            <strong>Fits:</strong> {summary.met.join(' · ')}
-          </p>
-        )}
-        <EligibilityDetails report={report} />
-        <CriteriaDetails report={report} />
-        <SkillsMatch report={report} />
-        <h3>Job</h3>
+        <summary>Job details</summary>
         <ExtractionView extraction={extraction} />
       </details>
     </TimelineStep>
   );
 }
 
-/** The skills score of 100 as a ring in the colour of the verdict. */
-function ScoreRing({ score, mark }: { score: number; mark: Mark }) {
+/** One check as a line that opens to its items. */
+function Check(props: { label: string; section: CheckSection; open: boolean; children: ReactNode }) {
+  const { label, section, open, children } = props;
   return (
-    <svg className="ring" width="64" height="64" viewBox="0 0 92 92" role="img" aria-label={`Skills ${score} of 100`}>
-      <circle cx="46" cy="46" r="38" className="ring-track" />
-      <circle
-        cx="46"
-        cy="46"
-        r="38"
-        className={`ring-arc ring-${mark}`}
-        pathLength={100}
-        strokeDasharray={`${score} 100`}
-        transform="rotate(-90 46 46)"
-      />
-      <text x="46" y="54" textAnchor="middle" className="ring-score">
-        {score}
-      </text>
+    <details className="check" open={open}>
+      <summary className="check-head">
+        <StatusIcon status={section.status} />
+        <span className="check-label">{label}</span>
+        <span className="check-sum">{section.summary}</span>
+        <Chevron />
+      </summary>
+      <div className="check-body">{children}</div>
+    </details>
+  );
+}
+
+function SkillsLine(props: { skills: SkillsCheck; open: boolean; children: ReactNode }) {
+  const { skills, open, children } = props;
+  return (
+    <details className="check" open={open}>
+      <summary className="check-head">
+        {/* The skills score never decides the verdict, so it has no status colour. */}
+        <span className="status status-neutral" aria-hidden="true" />
+        <span className="check-label">Skills</span>
+        <span className="check-sum">
+          {skills.skipped ? (
+            'not matched'
+          ) : skills.score === null ? (
+            'not enough data'
+          ) : (
+            <>
+              <span className="meter" role="img" aria-label={`Skills ${skills.score} of 100`}>
+                <span style={{ width: `${Math.max(skills.score, 3)}%` }} />
+              </span>
+              <span className="meter-score">{skills.score}</span>
+              {skills.missing.length > 0 && <span>· {skills.missing.length} missing</span>}
+            </>
+          )}
+        </span>
+        <Chevron />
+      </summary>
+      <div className="check-body">{children}</div>
+    </details>
+  );
+}
+
+function Items({ items, quoted = false }: { items: CheckItem[]; quoted?: boolean }) {
+  if (items.length === 0) return <p className="check-note">The job states none.</p>;
+  return (
+    <ul className="check-items">
+      {items.map((item) => (
+        <li key={item.id} className="check-item">
+          <StatusIcon status={item.status} />
+          <div>
+            <Tooltip text={item.full ?? null}>
+              <strong>{quoted ? `“${item.title}”` : item.title}</strong>
+            </Tooltip>
+            {item.importance === 'dealbreaker' && <small className="check-tag"> dealbreaker</small>}
+            {(item.quote !== '' || item.detail !== '') && (
+              <span className="check-detail">
+                {item.quote !== '' && <>“{item.quote}”</>}
+                {item.quote !== '' && item.detail !== '' && ' · '}
+                {item.detail}
+              </span>
+            )}
+            {item.sourceBlockIds.length > 0 && <Sources ids={item.sourceBlockIds} />}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A status as a small round mark: a tick, a question, a cross or a dash, named for screen readers. */
+function StatusIcon({ status }: { status: CheckStatus }) {
+  const path = {
+    met: 'M3.5 7.2l2.3 2.3 4.7-5',
+    unclear: 'M5.2 5.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4M7 10.6v.1',
+    not_met: 'M4.5 4.5l5 5M9.5 4.5l-5 5',
+    not_checked: 'M4.5 7h5',
+  }[status];
+  return (
+    <span className={`status status-${status.replace('_', '-')}`} role="img" aria-label={STATUS_TEXT[status]}>
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 14 14"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={path} />
+      </svg>
+    </span>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg
+      className="check-chevron"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4.5 2.5L8 6l-3.5 3.5" />
     </svg>
   );
 }
 
-function EligibilityDetails({ report }: { report: FitReport }) {
-  const { extraction, eligibility, facts } = report;
-  if (eligibility.length === 0) return null;
-  const conditions = new Map(eligibilityRefs(extraction).map((ref) => [ref.id, ref.text]));
-  const factText = new Map(facts.map((fact) => [fact.id, fact.text]));
-  return (
-    <>
-      <h3>Eligibility</h3>
-      <ul>
-        {eligibility.map((check) => {
-          const blocks = sourceBlockIdsOf(extraction, [check.id]);
-          return (
-            <li key={check.id}>
-              <strong>{ELIGIBILITY_STATUS_TEXT[check.status]}</strong> “{conditions.get(check.id)}”{' '}
-              {blocks.length > 0 && <Sources ids={blocks} />}
-              {check.factIds.length > 0 && (
-                <>
-                  <br />
-                  <small>Background: {check.factIds.map((id) => factText.get(id)).join(' · ')}</small>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
-
-function CriteriaDetails({ report }: { report: FitReport }) {
-  const { extraction, criteria, criteriaResults } = report;
-  if (criteriaResults.length === 0) return null;
-  return (
-    <>
-      <h3>Your criteria</h3>
-      <ul>
-        {criteriaResults.map((result, index) => {
-          const criterion = criteria[index];
-          const blocks = sourceBlockIdsOf(extraction, result.sources);
-          return (
-            <li key={result.id}>
-              <strong>{CRITERION_STATUS_TEXT[result.status]}</strong> <small>{criterion?.importance}</small>{' '}
-              {criterion?.title !== undefined && <strong>{criterion.title}: </strong>}
-              {criterion?.text}
-              {result.quote !== '' && <> — “{result.quote}”</>}
-              {result.reason !== '' && <> — {result.reason}</>} {blocks.length > 0 && <Sources ids={blocks} />}
-            </li>
-          );
-        })}
-      </ul>
-      <p>
-        <small>Reasons are written by the model; check them against the sources.</small>
-      </p>
-    </>
-  );
-}
-
+/** The requirements grouped by how far the Background shows them, gaps first. */
 function SkillsMatch({ report }: { report: FitReport }) {
   const { extraction, facts, matches, score } = report;
   if (matches === null || score === null) {
     return (
-      <>
-        <h3>Skills match</h3>
-        <p>
-          {report.matchSkipped
-            ? 'Not matched: an eligibility condition or a dealbreaker is not met.'
-            : 'Fill in your background in settings to match the requirements.'}
-        </p>
-      </>
+      <p className="check-note">
+        {report.matchSkipped
+          ? 'Not matched: an eligibility condition or a dealbreaker is not met.'
+          : 'Fill in your background in settings to match the requirements.'}
+      </p>
     );
   }
   const factText = new Map(facts.map((fact) => [fact.id, fact.text]));
@@ -189,24 +212,16 @@ function SkillsMatch({ report }: { report: FitReport }) {
     .sort((a, b) => IMPORTANCE_ORDER[a.requirement.importance] - IMPORTANCE_ORDER[b.requirement.importance]);
   return (
     <>
-      <h3>Skills match</h3>
-      <p>
-        {score.score === null ? (
-          <>Not enough data for a score</>
-        ) : (
-          <>
-            <strong>{score.score}</strong> / 100
-          </>
-        )}{' '}
-        · assessed {Math.round(score.coverage * 100)}% of the requirements by weight
-        <br />
-        <small>An index of how much of the job your background shows, not a hiring probability.</small>
+      <p className="check-note">
+        {score.score === null ? 'Not enough data for a score' : `${score.score} / 100`} · assessed{' '}
+        {Math.round(score.coverage * 100)}% of the requirements by weight. An index of how much of the job your background shows,
+        not a hiring probability.
       </p>
       {MATCH_GROUPS.map(({ status, heading }) => {
         const group = items.filter((item) => item.match?.status === status);
         if (group.length === 0) return null;
         return (
-          <div key={status}>
+          <div key={status} className="skill-group">
             <h4>
               {heading} ({group.length})
             </h4>

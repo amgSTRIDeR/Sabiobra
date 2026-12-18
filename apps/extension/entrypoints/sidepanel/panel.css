@@ -195,11 +195,17 @@
   font-weight: 600;
 }
 
-/* Fit: the verdict with its ring, then the points to check. */
+/* Fit: the verdict, then one line per check that opens to its items. */
 .verdict {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+}
+.verdict-lamp {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 999px;
 }
 .verdict-text {
   font:
@@ -215,57 +221,10 @@
   color: var(--check-text);
 }
 .verdict-not-fit {
-  color: var(--text);
+  color: var(--not-fit-text);
 }
-.ring {
-  flex: none;
-}
-.ring-track,
-.ring-arc {
-  fill: none;
-  stroke-width: 10;
-}
-.ring-track {
-  stroke: var(--line);
-}
-.ring-arc {
-  stroke-linecap: round;
-}
-.ring-fits {
-  stroke: var(--fits);
-}
-.ring-check {
-  stroke: var(--check);
-}
-.ring-not-fit {
-  stroke: var(--not-fit-mark);
-}
-.ring-score {
-  fill: var(--text);
-  font:
-    700 26px "Space Grotesk",
-    Inter,
-    system-ui,
-    sans-serif;
-}
-.points {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0;
-  list-style: none;
-}
-.point {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-.lamp {
-  width: 9px;
-  height: 9px;
-  margin-top: 6px;
-  flex: none;
-  border-radius: 999px;
+.lamp-fits {
+  background: var(--fits);
 }
 .lamp-check {
   background: var(--check);
@@ -274,6 +233,152 @@
 .lamp-not-fit {
   background: var(--not-fit-mark);
   box-shadow: var(--glow-not-fit);
+}
+.checks {
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+.check {
+  border-bottom: 1px solid var(--line);
+}
+.check-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.check-head::-webkit-details-marker {
+  display: none;
+}
+.check-label {
+  flex: none;
+  width: 84px;
+  font-weight: 600;
+}
+.check-sum {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.check-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.12s ease-out;
+}
+.check[open] > .check-head .check-chevron {
+  transform: rotate(90deg);
+}
+.check-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0 14px 26px;
+  font-size: 13.5px;
+}
+.check-body > * {
+  margin: 0;
+}
+.check-body h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.check-body ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.check-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.check-body .check-items {
+  padding: 0;
+  list-style: none;
+}
+.check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.check-detail {
+  display: block;
+  color: var(--muted);
+}
+.check-tag,
+.check-note {
+  color: var(--faint);
+}
+.check-note {
+  font-size: 12.5px;
+}
+/* A status: a tick, a question, a cross or a dash on a round mark in its colour. */
+.status {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 999px;
+}
+.check-head .status {
+  margin-top: 0;
+}
+.status-met {
+  background: var(--fits);
+  color: #13260a;
+}
+.status-unclear {
+  background: var(--check);
+  color: #2b1e02;
+}
+.status-not-met {
+  background: var(--not-fit-mark);
+  color: #2a0e0a;
+}
+.status-not-checked {
+  background: var(--line);
+  color: var(--muted);
+}
+.status-neutral {
+  border: 2px solid var(--faint);
+}
+/* The skills score: a neutral bar, never the colour of the verdict. */
+.meter {
+  width: 56px;
+  height: 6px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.meter-score {
+  color: var(--text);
+  font:
+    700 15px "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  .check-chevron {
+    transition: none;
+  }
 }
 /* The time and cost of a run, in view while in development. */
 .run-line {
@@ -616,6 +721,7 @@
 .cv-download:focus-visible,
 .cv-choose select:focus-visible,
 .text-field:focus-visible,
+.check-head:focus-visible,
 .details > summary:focus-visible {
   outline: 2px solid var(--cue);
   outline-offset: 2px;

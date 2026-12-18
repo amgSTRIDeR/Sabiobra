@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import type { JobExtraction } from '@sabiobra/job-analyzer';
+import type { FitReport } from './check-fit';
+import { fitChecks } from './fit-checks';
+
+const requirement = (text: string, importance: 'required' | 'preferred') => ({
+  text,
+  importance,
+  category: 'skill' as const,
+  sourceBlockIds: ['b3'],
+});
+
+const extraction: JobExtraction = {
+  title: { text: 'Product Delivery Manager (QA)', sourceBlockIds: ['b1'] },
+  company: null,
+  workMode: null,
+  location: { text: 'Remote, LATAM', sourceBlockIds: ['b2'] },
+  employmentType: null,
+  schedule: null,
+  salary: null,
+  eligibility: [{ kind: 'hiring_location', text: 'Remote, LATAM only', sourceBlockIds: ['b2'] }],
+  requirements: [requirement('TypeScript', 'required'), requirement('Kafka', 'required'), requirement('Go', 'preferred')],
+};
+
+const report: FitReport = {
+  extraction,
+  facts: [
+    { id: 'f1', text: 'Location: Montevideo, Uruguay' },
+    { id: 'f2', text: 'TypeScript, 6 years' },
+  ],
+  eligibility: [{ id: 'e1', status: 'meets', factIds: ['f1'] }],
+  matches: [
+    { id: 'r1', status: 'matched', factIds: ['f2'] },
+    { id: 'r2', status: 'not_evidenced', factIds: [] },
+    { id: 'r3', status: 'not_evidenced', factIds: [] },
+  ],
+  matchSkipped: false,
+  score: { score: 50, coverage: 1 },
+  criteria: [
+    { title: 'Contractor or B2B', text: 'Contractor or B2B engagement is possible', importance: 'dealbreaker' },
+    { text: 'No relocation', importance: 'dealbreaker' },
+    { title: 'Salary stated', text: 'The posting states the salary', importance: 'nice_to_have' },
+  ],
+  criteriaResults: [
+    { id: 'c1', status: 'unclear', sources: [], quote: '', reason: 'Contract type not stated.' },
+    { id: 'c2', status: 'met', sources: ['eligibility'], quote: '', reason: 'No such condition.' },
+    { id: 'c3', status: 'not_met', sources: ['location'], quote: 'Remote, LATAM', reason: 'No pay stated.' },
+  ],
+  verdict: { verdict: 'check_first', reasons: ['c1'] },
+  usage: [],
+};
+
+describe('fitChecks', () => {
+  const checks = fitChecks(report);
+
+  it('sums up the eligibility conditions, naming each by the job words and the Background behind it', () => {
+    expect(checks.eligibility).toEqual({
+      status: 'met',
+      summary: '1 met',
+      items: [
+        {
+          id: 'e1',
+          status: 'met',
+          title: 'Remote, LATAM only',
+          quote: '',
+          detail: 'Background: Location: Montevideo, Uruguay',
+          sourceBlockIds: ['b2'],
+        },
+      ],
+    });
+  });
+
+  it('names criteria by their titles, keeps their text, and takes the section status from dealbreakers only', () => {
+    expect(checks.criteria).toMatchObject({
+      status: 'unclear',
+      summary: '1 not met · 1 unclear · 1 met',
+      items: [
+        {
+          id: 'c1',
+          status: 'unclear',
+          title: 'Contractor or B2B',
+          full: 'Contractor or B2B engagement is possible',
+          detail: 'Contract type not stated.',
+          importance: 'dealbreaker',
+        },
+        { id: 'c2', status: 'met', title: 'No relocation', detail: 'No such condition.' },
+        { id: 'c3', status: 'not_met', title: 'Salary stated', quote: 'Remote, LATAM', importance: 'nice_to_have' },
+      ],
+    });
+    expect(checks.criteria?.items[1]).not.toHaveProperty('full');
+  });
+
+  it('sums up the skills by score and the required ones the Background does not show', () => {
+    expect(checks.skills).toEqual({ score: 50, missing: ['Kafka'], skipped: false });
+  });
+
+  it('opens the check that decides the verdict', () => {
+    expect(checks.open).toBe('criteria');
+    expect(fitChecks({ ...report, verdict: { verdict: 'not_a_fit', reasons: ['e1', 'c1'] } }).open).toBe('eligibility');
+    expect(fitChecks({ ...report, verdict: { verdict: 'fits', reasons: [] } }).open).toBe('skills');
+  });
+
+  it('marks a failed or unknown condition, and says advice for an unknown place of hiring', () => {
+    const failed = fitChecks({ ...report, eligibility: [{ id: 'e1', status: 'fails', factIds: ['f1'] }] });
+    const unknown = fitChecks({ ...report, eligibility: [{ id: 'e1', status: 'unknown', factIds: [] }] });
+
+    expect(failed.eligibility).toMatchObject({ status: 'not_met', summary: '1 not met' });
+    expect(unknown.eligibility).toMatchObject({
+      status: 'unclear',
+      items: [{ detail: 'The posting does not say whether it hires where you live; ask the recruiter' }],
+    });
+  });
+
+  it('says the job states no conditions, and leaves the eligibility out when it was not checked', () => {
+    expect(
+      fitChecks({ ...report, eligibility: [], extraction: { ...extraction, eligibility: [], location: null } }).eligibility,
+    ).toEqual({ status: 'met', summary: 'none stated', items: [] });
+    expect(fitChecks({ ...report, facts: [], eligibility: [] }).eligibility).toBeNull();
+  });
+
+  it('counts criteria left unchecked after a failed dealbreaker, and says when none were checked', () => {
+    const stopped = fitChecks({
+      ...report,
+      criteriaResults: [
+        { id: 'c1', status: 'not_met', sources: ['location'], quote: 'Remote, LATAM', reason: 'Employee only.' },
+        { id: 'c2', status: 'not_checked', sources: [], quote: '', reason: '' },
+        { id: 'c3', status: 'not_checked', sources: [], quote: '', reason: '' },
+      ],
+    });
+    const none = fitChecks({
+      ...report,
+      criteriaResults: report.criteriaResults.map((result) => ({ ...result, status: 'not_checked' as const })),
+    });
+
+    expect(stopped.criteria).toMatchObject({ status: 'not_met', summary: '1 not met · 2 not checked' });
+    expect(none.criteria).toMatchObject({ status: 'not_checked', summary: 'not checked' });
+  });
+
+  it('leaves out criteria and skills the run did not have, and says when matching was skipped', () => {
+    const bare = fitChecks({ ...report, criteria: [], criteriaResults: [], matches: null, score: null });
+    const skipped = fitChecks({ ...report, matches: null, score: null, matchSkipped: true });
+
+    expect(bare).toMatchObject({ criteria: null, skills: null });
+    expect(skipped.skills).toEqual({ score: null, missing: [], skipped: true });
+  });
+});
