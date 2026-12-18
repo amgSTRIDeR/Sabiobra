@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   CAPABILITIES,
   EMPTY_DOCUMENT_LIBRARY,
@@ -18,6 +18,7 @@ import { SKILL_TEMPLATES } from '@/utils/skill-templates';
 import {
   addSkill,
   instructionCost,
+  moveSkill,
   removeSkill,
   SkillEditError,
   skillProblems,
@@ -83,6 +84,11 @@ export function SkillsPage(props: {
   const model = useStored([MODELS_KEY], loadChosenModel) ?? null;
   const [templateId, setTemplateId] = useState<string>(SKILL_TEMPLATES[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
+  // A card drags only while its handle is held, so text in its fields can still be selected.
+  const [grabbed, setGrabbed] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  /** Where the dragged card would go, as a place between cards: 0 before the first. */
+  const [dropAt, setDropAt] = useState<number | null>(null);
 
   if (state.status === 'loading') return <p role="status">Loading skills…</p>;
   if (state.status === 'unreadable') {
@@ -105,6 +111,20 @@ export function SkillsPage(props: {
     }
   };
 
+  const move = (id: string, index: number) => void save(moveSkill(skills, id, index));
+  const endDrag = () => {
+    setGrabbed(null);
+    setDragging(null);
+    setDropAt(null);
+  };
+  const from = dragging === null ? -1 : skills.skills.findIndex((skill) => skill.id === dragging);
+  // A place next to the dragged card leaves the order as it is, so it shows no mark.
+  const shownDrop = dropAt === null || from < 0 || dropAt === from || dropAt === from + 1 ? null : dropAt;
+  const drop = () => {
+    if (dragging !== null && shownDrop !== null) move(dragging, shownDrop > from ? shownDrop - 1 : shownDrop);
+    endDrag();
+  };
+
   return (
     <section aria-labelledby="skills-heading">
       <h2 id="skills-heading">Skills</h2>
@@ -114,19 +134,73 @@ export function SkillsPage(props: {
         version runs every part: the fit check, CVs, cover letters and texts. At most {MAX_SKILLS} skills.
       </p>
       {skills.skills.length === 0 && <p>No skills yet. Start from a template.</p>}
-      {skills.skills.map((skill) => (
-        <SkillCard
-          key={skill.id}
-          skill={skill}
-          skills={skills}
-          library={library}
-          libraryLoaded={props.library.status === 'loaded'}
-          saveLibrary={saveLibrary}
-          focus={props.focus?.id === skill.id ? props.focus.at : null}
-          model={model}
-          save={save}
-        />
-      ))}
+      {skills.skills.length > 1 && (
+        <p className="hint-line">The side panel shows the skills in this order. Drag a card by its handle to move it.</p>
+      )}
+      <ol className="skill-order" aria-label="Skills, in the order of the side panel">
+        {skills.skills.map((skill, index) => (
+          <li
+            key={skill.id}
+            className={[
+              'skill-slot',
+              shownDrop === index && 'drop-before',
+              shownDrop === skills.skills.length && index === skills.skills.length - 1 && 'drop-after',
+              dragging === skill.id && 'dragging',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            draggable={grabbed === skill.id}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', skill.name);
+              setDragging(skill.id);
+            }}
+            onDragOver={(event) => {
+              if (dragging === null) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              const box = event.currentTarget.getBoundingClientRect();
+              setDropAt(index + (event.clientY > box.top + box.height / 2 ? 1 : 0));
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              drop();
+            }}
+            onDragEnd={endDrag}
+          >
+            <SkillCard
+              skill={skill}
+              skills={skills}
+              library={library}
+              libraryLoaded={props.library.status === 'loaded'}
+              saveLibrary={saveLibrary}
+              focus={props.focus?.id === skill.id ? props.focus.at : null}
+              model={model}
+              save={save}
+              handle={
+                skills.skills.length > 1 && (
+                  <button
+                    type="button"
+                    className="quiet icon drag-handle"
+                    aria-label={`Move skill "${skill.name}": drag it, or press the up or down arrow`}
+                    title="Drag to change the order"
+                    onPointerDown={() => setGrabbed(skill.id)}
+                    onPointerUp={() => setGrabbed(null)}
+                    onKeyDown={(event) => {
+                      const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+                      if (step === 0) return;
+                      event.preventDefault();
+                      move(skill.id, index + step);
+                    }}
+                  >
+                    <GripIcon />
+                  </button>
+                )
+              }
+            />
+          </li>
+        ))}
+      </ol>
       {/* The template and the button that adds it sit together, so the button names what it adds. */}
       <fieldset>
         <legend>Add a skill</legend>
@@ -165,8 +239,10 @@ function SkillCard(props: {
   save: (skills: Skills) => Promise<void>;
   /** When this changes to a time, the card opens and scrolls into view; null otherwise. */
   focus: number | null;
+  /** The handle that moves the card, when there is more than one skill. */
+  handle?: ReactNode;
 }) {
-  const { skill, skills, library, libraryLoaded, saveLibrary, model, save, focus } = props;
+  const { skill, skills, library, libraryLoaded, saveLibrary, model, save, focus, handle } = props;
   const card = useRef<HTMLDivElement>(null);
   const details = useRef<HTMLDetailsElement>(null);
 
@@ -239,7 +315,8 @@ function SkillCard(props: {
   };
 
   return (
-    <div className="skill-card" ref={card}>
+    <div className={handle ? 'skill-card movable' : 'skill-card'} ref={card}>
+      {handle}
       <ConfirmButton
         icon
         className="card-remove"
@@ -451,5 +528,14 @@ function SkillCard(props: {
         </form>
       </details>
     </div>
+  );
+}
+
+/** Six dots: the handle a card is dragged by. */
+function GripIcon() {
+  return (
+    <svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true">
+      {[2, 7, 12].flatMap((y) => [2.5, 7.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.3" fill="currentColor" />))}
+    </svg>
   );
 }
