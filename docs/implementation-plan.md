@@ -101,6 +101,7 @@ Branch `feat/autofill`; the review screen is variant A of the canvas page "Autof
 - [ ] Own Autofill fields in the form card (a schema change).
 - [ ] Open Shadow DOM and same-origin frames; cross-origin frames after a per-origin `chrome.permissions.request`, granted origins with revoke in the settings.
 - [ ] Hand-off from a `text` answer to a free-text field; best-effort Undo.
+- [ ] Consider answer presets to choose from in the settings, such as "fill everything possible" (best guesses ticked, today's default), "only what I am sure of" (the form card, Background and the instruction; no guesses), and "suggest, tick nothing". To decide: what each preset ticks, whether it can be switched per form in the review, and how it sits with the instruction for forms (ADR 0010).
 - [ ] Form fixtures: plain HTML, React, Vue, Angular, open Shadow DOM, same-origin and cross-origin iframes; a reference site matrix of at least 5 ATS types after a terms-of-use check.
 
 Exit: 0 writes without approval, 0 Submits, 0 fills in frames without a grant; mapping precision and coverage measured against `PROJECT.md` §15.2.
