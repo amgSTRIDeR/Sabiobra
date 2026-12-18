@@ -14,7 +14,7 @@ export interface InspectedForm {
   elements: Map<string, HTMLElement[]>;
 }
 
-type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+export type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 const SKIPPED_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image']);
 const TEXT_KINDS = new Set<string>(['text', 'search', 'email', 'tel', 'url', 'number', 'date']);
@@ -248,7 +248,7 @@ function isWidget(control: Control): boolean {
 }
 
 /** Visible, enabled and writable: only such fields are described. */
-function isUsable(control: Control, view: Window): boolean {
+export function isUsable(control: Control, view: Window): boolean {
   if (control.disabled || control.matches(':disabled') || control.closest('fieldset[disabled]')) return false;
   if ('readOnly' in control && control.readOnly) return false;
   for (let element: Element | null = control; element; element = element.parentElement) {

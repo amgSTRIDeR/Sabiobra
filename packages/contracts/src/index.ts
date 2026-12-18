@@ -75,3 +75,12 @@ export {
   unsupportedReasonSchema,
 } from './form-fields';
 export type { FormField, FormFieldKind, FormFieldOption, FormInspection, UnsupportedReason } from './form-fields';
+export {
+  fieldOutcomeSchema,
+  formFillRequestSchema,
+  formFillResultSchema,
+  formFillWriteSchema,
+  formPageInspectionSchema,
+  formRevisionSchema,
+} from './form-fill';
+export type { FieldOutcome, FormFillRequest, FormFillResult, FormFillWrite, FormPageInspection } from './form-fill';

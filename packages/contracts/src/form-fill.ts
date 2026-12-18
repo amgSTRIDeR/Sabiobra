@@ -1,0 +1,53 @@
+import { formInspectionSchema, MAX_FORM_FIELDS } from './form-fields';
+import { z } from './zod';
+
+const fieldIdSchema = z.string().regex(/^f[1-9]\d*$/);
+/** Names one inspection of one document; a new inspection gets a new one. */
+export const formRevisionSchema = z.string().regex(/^[0-9a-f-]{36}$/);
+
+export const formFillWriteSchema = z.strictObject({
+  fieldId: fieldIdSchema,
+  /** Text to type, an option value, or `checked` for a checkbox. */
+  value: z.string().max(10_000),
+  /** The user chose to replace a value that was there at inspection. */
+  overwrite: z.boolean(),
+});
+
+/** What the side panel asks the page to write, after the user approved exactly these writes. */
+export const formFillRequestSchema = z
+  .strictObject({
+    revision: formRevisionSchema,
+    writes: z.array(formFillWriteSchema).min(1).max(MAX_FORM_FIELDS),
+  })
+  .refine((request) => new Set(request.writes.map((write) => write.fieldId)).size === request.writes.length, {
+    message: 'A field is written once',
+    path: ['writes'],
+  });
+
+export const fieldOutcomeSchema = z.enum(['filled', 'not_verified']);
+
+/**
+ * `page_changed`: the page is not as inspected (another revision, a field gone, hidden, disabled,
+ * changed or filled since), and nothing was written. `invalid`: a write the inspection does not allow.
+ */
+export const formFillResultSchema = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('page_changed') }),
+  z.strictObject({ status: z.literal('invalid') }),
+  z.strictObject({
+    status: z.literal('done'),
+    outcomes: z.array(z.strictObject({ fieldId: fieldIdSchema, outcome: fieldOutcomeSchema })).max(MAX_FORM_FIELDS),
+  }),
+]);
+
+export type FormFillWrite = z.infer<typeof formFillWriteSchema>;
+export type FormFillRequest = z.infer<typeof formFillRequestSchema>;
+export type FieldOutcome = z.infer<typeof fieldOutcomeSchema>;
+export type FormFillResult = z.infer<typeof formFillResultSchema>;
+
+/** What the inspect script returns: the fields, and the revision its registry in the page is bound to. */
+export const formPageInspectionSchema = z.strictObject({
+  revision: formRevisionSchema,
+  inspection: formInspectionSchema,
+});
+
+export type FormPageInspection = z.infer<typeof formPageInspectionSchema>;
