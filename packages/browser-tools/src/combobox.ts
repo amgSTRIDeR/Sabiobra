@@ -93,15 +93,15 @@ export async function readComboboxOptions(inspected: InspectedForm, { waitMs = 8
       .map((text) => text.slice(0, 200));
     field.options = texts.map((text) => ({ value: text, label: text }));
 
-    await close(element, list, view);
+    await closeList(element, list, view);
   }
 }
 
-async function close(element: HTMLElement, list: Element, view: Window & typeof globalThis): Promise<void> {
-  const escape = () => new view.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+async function closeList(element: HTMLElement, list: Element, view: Window & typeof globalThis): Promise<void> {
+  const escapeKey = () => new view.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
   const focused = element.ownerDocument.activeElement;
-  if (focused && focused !== element) focused.dispatchEvent(escape());
-  element.dispatchEvent(escape());
+  if (focused && focused !== element) focused.dispatchEvent(escapeKey());
+  element.dispatchEvent(escapeKey());
   const gone = () => (list.isConnected && isShown(list) ? null : true);
   if (await waitFor(gone, 300)) return;
   press(element, view);
