@@ -80,6 +80,11 @@ export function checkedContext(context: UserContext): UserContext {
   return { ...context, criteria: context.criteria.filter((criterion) => criterion.importance !== 'off') };
 }
 
+/** The criteria as the model sees them: a title is the user's short name, so changing it changes no result. */
+function withoutTitles(criteria: UserContext['criteria']): UserContext['criteria'] {
+  return criteria.map(({ title: _title, ...criterion }) => criterion);
+}
+
 /** The steps the check runs for this profile; a ruled-out job skips the last ones. */
 function fitSteps(profile: UserContext): (keyof typeof STEP_MODEL)[] {
   const context = checkedContext(profile);
@@ -105,7 +110,7 @@ export function fitKey(input: FitInput): string {
     modelChoiceKey(input.models['job-analyzer.match']),
     modelChoiceKey(input.models['job-analyzer.criteria']),
     aboutMeFacts(input.context.aboutMe),
-    checkedContext(input.context).criteria,
+    withoutTitles(checkedContext(input.context).criteria),
     input.skillInstruction.trim(),
   ]);
 }
@@ -182,11 +187,12 @@ export async function checkFit(
     reason: '',
   }));
   if (context.criteria.length > 0 && !ruledOut) {
+    const checked = withoutTitles(context.criteria);
     // Reported per criterion below.
     step += 1;
     criteriaResults = await metered('criteria', criteria, (generate) =>
-      stages.criteria.getOrCompute(criteriaKey(extraction, context.criteria, facts, modelChoiceKey(criteria), options), () =>
-        checkCriteria(generate, extraction, context.criteria, facts, criteria.model, signal, options, (current, total) =>
+      stages.criteria.getOrCompute(criteriaKey(extraction, checked, facts, modelChoiceKey(criteria), options), () =>
+        checkCriteria(generate, extraction, checked, facts, criteria.model, signal, options, (current, total) =>
           stepDetail(`${current}/${total}`),
         ),
       ),

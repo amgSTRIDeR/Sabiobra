@@ -344,6 +344,31 @@ describe('checkFit', () => {
     expect(generate).toHaveBeenCalledTimes(4);
   });
 
+  it('reuses every stage when only the title of a criterion changes, and reports the title', async () => {
+    const generate = fakeModel();
+    const cached = stages();
+    await checkFit(
+      () => generate,
+      cached,
+      input,
+      new AbortController().signal,
+      () => {},
+    );
+    const calls = generate.mock.calls.length;
+    const titled = { ...context, criteria: context.criteria.map((criterion) => ({ ...criterion, title: 'Short' })) };
+
+    const report = await checkFit(
+      () => generate,
+      cached,
+      { ...input, context: titled },
+      new AbortController().signal,
+      () => {},
+    );
+
+    expect(generate).toHaveBeenCalledTimes(calls);
+    expect(report.criteria.map((criterion) => criterion.title)).toEqual(['Short', 'Short']);
+  });
+
   it('gives a verdict from the eligibility check alone without criteria', async () => {
     const generate = fakeModel();
 
@@ -383,6 +408,12 @@ describe('fitKey', () => {
     ['skill instruction', () => fitKey({ ...input, skillInstruction: '' })],
   ])('changes with the %s', (_case, other) => {
     expect(other()).not.toBe(key);
+  });
+
+  it('stays the same when only the title of a criterion changes', () => {
+    const titled = { ...context, criteria: context.criteria.map((criterion) => ({ ...criterion, title: 'Short' })) };
+
+    expect(fitKey({ ...input, context: titled })).toBe(key);
   });
 });
 
