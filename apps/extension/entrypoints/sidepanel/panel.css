@@ -234,6 +234,18 @@
   background: var(--not-fit-mark);
   box-shadow: var(--glow-not-fit);
 }
+/* Why the job is not a fit, right under the verdict. */
+.stop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  font-size: 13.5px;
+}
+.stop > p {
+  margin: 0;
+  padding-left: 26px;
+}
 .checks {
   width: 100%;
   border-top: 1px solid var(--line);

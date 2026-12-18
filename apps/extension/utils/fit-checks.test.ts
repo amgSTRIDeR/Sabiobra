@@ -188,6 +188,54 @@ describe('fitChecks', () => {
     expect(none.criteria).toMatchObject({ status: 'not_checked', summary: 'not checked' });
   });
 
+  it('names what made the job not a fit and what was not checked after it', () => {
+    const ruledOut = fitChecks({
+      ...report,
+      eligibility: [{ id: 'e1', status: 'fails', factIds: ['f1'] }],
+      criteriaResults: report.criteriaResults.map((result) => ({ ...result, status: 'not_checked' as const })),
+      matches: null,
+      score: null,
+      matchSkipped: true,
+      verdict: { verdict: 'not_a_fit', reasons: ['e1'] },
+    });
+    const dealbreaker = fitChecks({
+      ...report,
+      criteriaResults: [
+        { id: 'c1', status: 'not_met', sources: [], quote: 'Employees only', reason: '' },
+        { id: 'c2', status: 'not_checked', sources: [], quote: '', reason: '' },
+        { id: 'c3', status: 'not_checked', sources: [], quote: '', reason: '' },
+      ],
+      matches: null,
+      score: null,
+      matchSkipped: true,
+      verdict: { verdict: 'not_a_fit', reasons: ['c1'] },
+    });
+
+    expect(ruledOut.stop).toEqual({
+      reason: expect.objectContaining({ id: 'e1', title: 'Remote, LATAM only' }),
+      after: 'Not checked after it: 3 criteria and the skills.',
+    });
+    expect(dealbreaker.stop).toEqual({
+      reason: expect.objectContaining({ id: 'c1', title: 'Contractor or B2B', quote: 'Employees only' }),
+      after: 'Not checked after it: 2 criteria and the skills.',
+    });
+    expect(checks.stop).toBeNull();
+  });
+
+  it('says nothing was left unchecked when the last check ruled the job out', () => {
+    const last = fitChecks({
+      ...report,
+      criteriaResults: [
+        { id: 'c1', status: 'met', sources: [], quote: '', reason: '' },
+        { id: 'c2', status: 'met', sources: [], quote: '', reason: '' },
+        { id: 'c3', status: 'not_met', sources: [], quote: '', reason: '' },
+      ],
+      verdict: { verdict: 'not_a_fit', reasons: ['c3'] },
+    });
+
+    expect(last.stop).toEqual({ reason: expect.objectContaining({ id: 'c3' }), after: null });
+  });
+
   it('leaves out criteria and skills the run did not have, and says when matching was skipped', () => {
     const bare = fitChecks({ ...report, criteria: [], criteriaResults: [], matches: null, score: null });
     const skipped = fitChecks({ ...report, matches: null, score: null, matchSkipped: true });

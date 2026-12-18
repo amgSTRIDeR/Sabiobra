@@ -52,8 +52,16 @@ export interface FitChecks {
   eligibility: CheckSection | null;
   criteria: CheckSection | null;
   skills: SkillsCheck | null;
+  /** What made the job not a fit, and what was not checked after it; null otherwise. */
+  stop: FitStop | null;
   /** The check that decides the verdict, shown open; the skills when the job fits. */
   open: 'eligibility' | 'criteria' | 'skills' | null;
+}
+
+export interface FitStop {
+  reason: CheckItem;
+  /** "Not checked after it: 3 criteria and the skills.", or null when nothing was left. */
+  after: string | null;
 }
 
 const ELIGIBILITY_STATUS: Record<EligibilityStatus, CheckStatus> = { meets: 'met', fails: 'not_met', unknown: 'unclear' };
@@ -194,6 +202,16 @@ function skillsCheck(report: FitReport): SkillsCheck | null {
   };
 }
 
+// The checks stop at the first condition or dealbreaker that rules the job out (PROJECT.md §9).
+function notCheckedAfter(criteria: CheckSection | null, skills: SkillsCheck | null): string | null {
+  const left = criteria?.items.filter((item) => item.status === 'not_checked').length ?? 0;
+  const parts = [
+    ...(left > 0 ? [left === 1 ? '1 criterion' : `${left} criteria`] : []),
+    ...(skills?.skipped ? ['the skills'] : []),
+  ];
+  return parts.length === 0 ? null : `Not checked after it: ${parts.join(' and ')}.`;
+}
+
 export function fitChecks(report: FitReport): FitChecks {
   const eligibility = eligibilitySection(report);
   const criteria = criteriaSection(report);
@@ -207,5 +225,10 @@ export function fitChecks(report: FitReport): FitChecks {
         : skills !== null && !skills.skipped
           ? 'skills'
           : null;
-  return { eligibility, criteria, skills, open };
+  const reasonItem = [...(eligibility?.items ?? []), ...(criteria?.items ?? [])].find((item) => item.id === reason);
+  const stop =
+    report.verdict?.verdict === 'not_a_fit' && reasonItem !== undefined
+      ? { reason: reasonItem, after: notCheckedAfter(criteria, skills) }
+      : null;
+  return { eligibility, criteria, skills, stop, open };
 }

@@ -517,11 +517,11 @@ export function JobAnalysis(props: {
               />
             </TimelineStep>
             {state.result.kind === 'fit' ? (
-              <FitStep report={state.result.report} last={onlyAnalysis(state.result)} />
+              <FitStep report={state.result.report} notWritten={notWritten(state.result)} last={onlyAnalysis(state.result)} />
             ) : (
               <JobStep extraction={state.result.extraction} last={onlyAnalysis(state.result)} />
             )}
-            {state.result.cv !== null && (
+            {written(state.result.cv) !== null && state.result.cv !== null && (
               <CvStep
                 cv={state.result.cv}
                 company={company(state.result)}
@@ -535,10 +535,10 @@ export function JobAnalysis(props: {
                 onChoose={(fileId) => {
                   if (state.skill !== null) start(state.skill, fileId, { scope: state.scope, capture: state.capture });
                 }}
-                last={state.result.letter === null && state.result.text === null}
+                last={written(state.result.letter) === null && written(state.result.text) === null}
               />
             )}
-            {state.result.letter !== null && (
+            {written(state.result.letter) !== null && state.result.letter !== null && (
               <LetterStep
                 letter={state.result.letter}
                 company={company(state.result)}
@@ -548,10 +548,10 @@ export function JobAnalysis(props: {
                   // Kept for this tab, so the edits are still there when the user comes back to it.
                   if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, letterDraft }));
                 }}
-                last={state.result.text === null}
+                last={written(state.result.text) === null}
               />
             )}
-            {state.result.text !== null && (
+            {written(state.result.text) !== null && state.result.text !== null && (
               <TextStep
                 text={state.result.text}
                 draft={state.textDraft}
@@ -591,7 +591,20 @@ function company(result: PanelResult): string | null {
 }
 
 /** Only the analysis ran: no CV, letter or text follows it. */
-const onlyAnalysis = (result: PanelResult) => result.cv === null && result.letter === null && result.text === null;
+/** A part the skill made; a part it skipped is told in the Fit step instead of a step of its own. */
+const written = <T extends { status: string }>(part: T | null) => (part !== null && part.status !== 'skipped' ? part : null);
+
+const onlyAnalysis = (result: PanelResult) =>
+  written(result.cv) === null && written(result.letter) === null && written(result.text) === null;
+
+/** The parts the skill did not write because it stops when the job is not a fit. */
+function notWritten(result: PanelResult): string[] {
+  return [
+    ...(result.cv?.status === 'skipped' ? ['CV'] : []),
+    ...(result.letter?.status === 'skipped' ? ['cover letter'] : []),
+    ...(result.text?.status === 'skipped' ? ['text'] : []),
+  ];
+}
 
 /** The tokens of every stage of a run: the analysis, then the CV, the letter and the text when written. */
 function runUsage(result: PanelResult): StageUsage[] {
