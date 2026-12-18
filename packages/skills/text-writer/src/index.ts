@@ -52,3 +52,13 @@ export {
   formPrompt,
   parseFormAnswers,
 } from './answer-form';
+export {
+  buildRewriteRequest,
+  MAX_NOTE_FACT_LENGTH,
+  parseRewrite,
+  REWRITE_PROMPT_VERSION,
+  type RewriteInput,
+  type RewrittenAnswer,
+  rewriteAnswer,
+  rewritePrompt,
+} from './rewrite-answer';
