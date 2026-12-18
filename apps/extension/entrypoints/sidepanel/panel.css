@@ -471,23 +471,36 @@
   font-weight: 600;
 }
 
-/* Changes in the CV preview: changed in lime, added in grass, moved underlined, edited by the user in blue-grey; the text says it too. */
+/*
+ * Changes in the CV and letter previews: a solid bar on the left and a tint, both in the colour of
+ * the kind; changed in lime, added in green, moved in grey, edited by the user in blue. The text
+ * says it too. The bar sits in the margin, so the text of a marked line stays in place.
+ */
 .cv-mark {
-  border-radius: 4px;
-  padding: 0 3px;
-  margin-left: -3px;
+  --mark-bar: #8a8f98;
+  --mark-tint: #eceef1;
+  width: calc(100% + 11px);
+  margin-left: -8px;
+  padding-left: 5px;
+  border-left: 3px solid var(--mark-bar);
+  border-radius: 0 4px 4px 0;
+  background: var(--mark-tint);
 }
 .cv-changed {
-  background: #e6f5bf;
+  --mark-bar: #7fa61a;
+  --mark-tint: #e2f3a8;
 }
 .cv-added {
-  background: #cfe6b8;
+  --mark-bar: #3f8f2a;
+  --mark-tint: #c9e7ad;
 }
 .cv-edited {
-  background: #dde6f1;
+  --mark-bar: #4f6f99;
+  --mark-tint: #d6e2f1;
 }
 .cv-moved {
-  text-decoration: underline dotted;
+  --mark-bar: #8a8f98;
+  --mark-tint: #eceef1;
 }
 .cv-legend {
   display: flex;
@@ -509,15 +522,14 @@
   align-items: center;
   gap: 6px;
 }
-/* The colour of a mark in the document; a moved line has none, so its key is a dotted square. */
+/* The key of a mark: its tint with its bar, as in the preview. */
 .cv-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-.cv-swatch.cv-moved {
   box-sizing: border-box;
-  border: 1.5px dotted var(--muted);
+  width: 12px;
+  height: 12px;
+  border-left: 3px solid var(--mark-bar);
+  border-radius: 2px;
+  background: var(--mark-tint);
 }
 .cv-hint {
   color: var(--faint);
