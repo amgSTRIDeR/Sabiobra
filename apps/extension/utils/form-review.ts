@@ -20,6 +20,7 @@ export interface ReviewRow {
 const UNSUPPORTED_REASONS = {
   file: 'Attach the file yourself',
   sensitive: 'Not filled by the app: fill it on the page',
+  consent: 'Your consent: tick it yourself',
   widget: 'Needs clicks on the page: fill it there',
 } as const;
 

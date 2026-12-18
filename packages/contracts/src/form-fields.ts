@@ -17,11 +17,11 @@ export const formFieldKindSchema = z.enum([
 ]);
 
 /**
- * Why a field is left to the user (PROJECT.md §10.6): `sensitive` is a denylisted category (passwords,
- * payment, ID numbers, medical, demographic, legal consent), `file` an upload, `widget` a control
+ * Why a field is left to the user (PROJECT.md §10.6, ADR 0010): `sensitive` is a denylisted category
+ * (passwords, one-time codes, payment data, ID numbers), `consent` a legal consent the user gives, `file` an upload, `widget` a control
  * the engine cannot drive, such as a date picker or an input type it does not fill.
  */
-export const unsupportedReasonSchema = z.enum(['sensitive', 'file', 'widget']);
+export const unsupportedReasonSchema = z.enum(['sensitive', 'consent', 'file', 'widget']);
 
 export const MAX_FORM_FIELDS = 300;
 export const MAX_FIELD_OPTIONS = 200;

@@ -171,32 +171,47 @@ describe('inspectForm', () => {
     ]);
   });
 
-  it('marks denylisted fields as sensitive and does not read them', () => {
+  it('marks passwords, codes, payment data and ID numbers as sensitive and does not read them', () => {
     const result = fields(`
       <input type="password" name="pw">
       <label>One-time code <input name="code" autocomplete="one-time-code" value="123456"></label>
       <input name="cc" autocomplete="cc-number">
       <label>Social Security Number <input name="x1"></label>
       <input name="passportNumber" value="AB123">
+      <label>IBAN <input name="x2"></label>`);
+
+    expect(result).toHaveLength(6);
+    for (const field of result) expect(field).toMatchObject({ unsupported: 'sensitive', filled: null });
+  });
+
+  it('describes demographic questions like any other field (ADR 0010)', () => {
+    const result = fields(`
       <label>Date of birth <input type="date" name="x2"></label>
       <label>Gender <select name="x3"><option value="f">F</option></select></label>
       <fieldset><legend>Are you a protected veteran?</legend>
         <label><input type="radio" name="vet" value="y"> Yes</label>
       </fieldset>
-      <label><input type="checkbox" name="x4"> I agree to the Privacy Policy</label>
       <label>Do you have a disability? <input name="x5"></label>`);
 
-    expect(result).toHaveLength(10);
-    for (const field of result) expect(field).toMatchObject({ unsupported: 'sensitive', filled: null });
+    expect(result.map((field) => [field.kind, field.unsupported])).toEqual([
+      ['date', null],
+      ['select', null],
+      ['radio-group', null],
+      ['text', null],
+    ]);
   });
 
-  it('marks a group with a consent option as sensitive, also without a name', () => {
+  it('leaves consent to the user, as a checkbox or as a group with a consent option', () => {
     expect(
       fields(`
+        <label><input type="checkbox" name="x4"> I agree to the Privacy Policy</label>
         <fieldset><legend>Data processing</legend>
           <label><input type="radio"> I consent</label>
         </fieldset>`),
-    ).toEqual([expect.objectContaining({ kind: 'radio-group', unsupported: 'sensitive', filled: null, options: [] })]);
+    ).toEqual([
+      expect.objectContaining({ kind: 'checkbox', unsupported: 'consent', filled: null }),
+      expect.objectContaining({ kind: 'radio-group', unsupported: 'consent', filled: null, options: [] }),
+    ]);
   });
 
   it('does not take ordinary words for denylisted ones', () => {

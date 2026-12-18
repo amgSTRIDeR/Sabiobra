@@ -154,6 +154,23 @@ describe('planFill', () => {
     });
   });
 
+  it('marks a demographic question as sensitive even without a key', () => {
+    for (const label of [
+      'Gender',
+      'Are you a protected veteran?',
+      'Do you have a disability?',
+      'Race / Ethnicity',
+      'Date of birth',
+    ]) {
+      expect(planOf({ kind: 'select', label, options: [{ value: 'd', label: 'Decline to answer' }] })).toMatchObject({
+        key: null,
+        sensitive: true,
+        selected: false,
+      });
+    }
+    expect(planOf({ label: 'Agency name' })).toMatchObject({ sensitive: false });
+  });
+
   it('proposes sensitive keys without selecting them', () => {
     expect(planOf({ label: 'Notice period' })).toMatchObject({
       value: '1 month',

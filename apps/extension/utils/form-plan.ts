@@ -30,6 +30,45 @@ export const SENSITIVE_KEYS: ReadonlySet<FormKey> = new Set([
   'salaryExpectation',
 ]);
 
+// Questions about who the user is: never ticked for them, answered only as they say (ADR 0010, item 5).
+const SENSITIVE_QUESTION = new RegExp(
+  [
+    'date of birth',
+    'birth ?date',
+    'dob',
+    'age',
+    'gender',
+    'sex',
+    'pronouns?',
+    'race',
+    'racial',
+    'ethnicity',
+    'ethnic',
+    'hispanic',
+    'latin[oax]',
+    'veteran',
+    'military',
+    'disabilit(y|ies)',
+    'disabled',
+    'sexual orientation',
+    'transgender',
+    'religion',
+    'religious',
+    'marital',
+    'pregnan(t|cy)',
+    'medical',
+    'health',
+    'criminal',
+  ]
+    .map((word) => `\\b${word}\\b`)
+    .join('|'),
+);
+
+/** A question about the user's person: gender, ethnicity, veteran status, health and the like. */
+export function isSensitiveQuestion(field: FormField): boolean {
+  return SENSITIVE_QUESTION.test(words(`${field.label} ${field.name}`));
+}
+
 const YES_NO_KEYS: ReadonlySet<FormKey> = new Set(['needsSponsorship', 'willingToRelocate']);
 
 export interface FieldPlan {
@@ -111,7 +150,7 @@ export function planFill(inspection: FormInspection, card: FormCard): FieldPlan[
       return { fieldId: field.id, key: null, value: null, status: 'unsupported', sensitive: false, selected: false };
     }
     const key = keyOfField(field);
-    const sensitive = key !== null && SENSITIVE_KEYS.has(key);
+    const sensitive = (key !== null && SENSITIVE_KEYS.has(key)) || isSensitiveQuestion(field);
     const value = key === null ? null : valueForField(field, key, card);
     const status = value === null ? 'needs_input' : 'ready';
     return {

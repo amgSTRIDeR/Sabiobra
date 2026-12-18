@@ -19,8 +19,9 @@ export type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 const SKIPPED_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image']);
 const TEXT_KINDS = new Set<string>(['text', 'search', 'email', 'tel', 'url', 'number', 'date']);
 
-// Categories the engine never handles (PROJECT.md §10.6). Matched on words, so "agency" is not "age".
-const SENSITIVE_AUTOCOMPLETE = /^(current-password|new-password|one-time-code|cc-.*|bday.*|sex)$/;
+// What the engine never reads or writes, for security (ADR 0010): passwords, codes, payment data and ID numbers.
+// Matched on words, so "latin" is not "tin".
+const SENSITIVE_AUTOCOMPLETE = /^(current-password|new-password|one-time-code|cc-.*)$/;
 const SENSITIVE_WORDS = new RegExp(
   [
     'pass(word|code)',
@@ -42,31 +43,6 @@ const SENSITIVE_WORDS = new RegExp(
     'tax (id|number)',
     'tin',
     'driver s? licen[cs]e',
-    'date of birth',
-    'birth ?date',
-    'dob',
-    'age',
-    'gender',
-    'sex',
-    'pronouns?',
-    'race',
-    'racial',
-    'ethnicity',
-    'ethnic',
-    'hispanic',
-    'latin[oax]',
-    'veteran',
-    'disabilit(y|ies)',
-    'disabled',
-    'sexual orientation',
-    'transgender',
-    'religion',
-    'religious',
-    'marital',
-    'pregnan(t|cy)',
-    'medical (condition|history|information)',
-    'health condition',
-    'criminal',
   ]
     .map((word) => `\\b${word}\\b`)
     .join('|'),
@@ -161,7 +137,7 @@ export function inspectForm(document: Document): InspectedForm {
       field.unsupported === null &&
       CONSENT_WORDS.test(words(field.options.map((option) => option.label).join(' ')))
     ) {
-      Object.assign(field, { unsupported: 'sensitive', filled: null, options: [] });
+      Object.assign(field, { unsupported: 'consent', filled: null, options: [] });
     }
   }
 
@@ -201,13 +177,13 @@ function describeControl(control: Control, document: Document): Omit<FormField, 
 
 function describeCheckbox(control: HTMLInputElement, document: Document): Omit<FormField, 'id'> {
   const base = baseOf(control, labelOf(control, document));
-  const sensitive = isSensitive(base) || CONSENT_WORDS.test(words(base.label));
+  const unsupported = isSensitive(base) ? 'sensitive' : CONSENT_WORDS.test(words(base.label)) ? 'consent' : null;
   return {
     ...base,
     kind: 'checkbox',
     options: [],
-    filled: sensitive ? null : control.checked,
-    unsupported: sensitive ? 'sensitive' : null,
+    filled: unsupported === null ? control.checked : null,
+    unsupported,
   };
 }
 
