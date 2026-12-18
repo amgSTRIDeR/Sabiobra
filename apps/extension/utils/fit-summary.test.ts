@@ -96,6 +96,31 @@ describe('fitSummary', () => {
     expect(fitSummary({ ...report, criteriaResults: notChecked })).toMatchObject({ notMet: [], unclear: [], met: [] });
   });
 
+  it('names a criterion by its title when it has one, keeping its text for a closer look', () => {
+    const titled = {
+      ...report,
+      criteria: report.criteria.map((criterion, index) =>
+        index === 1 || index === 5 ? { ...criterion, title: index === 1 ? 'Salary' : 'English' } : criterion,
+      ),
+    };
+    const named = fitSummary(titled);
+
+    expect(named.notMet[1]).toEqual({
+      criterion: 'Salary',
+      text: 'Salary above $150k',
+      quote: '',
+      reason: 'Pay is $120k.',
+      dealbreaker: false,
+    });
+    expect(named.met).toEqual(['Remote from Uruguay', 'English']);
+    expect(checkPoints(named)[1]).toEqual({
+      tone: 'not_a_fit',
+      title: 'Salary',
+      detail: 'Pay is $120k.',
+      full: 'Salary above $150k',
+    });
+  });
+
   it('has no missing skills without a match', () => {
     expect(fitSummary({ ...report, matches: null, score: null }).missingRequired).toEqual([]);
   });

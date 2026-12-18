@@ -7,6 +7,7 @@ import {
   type RequirementImportance,
   type Verdict,
 } from '@sabiobra/job-analyzer';
+import { Tooltip } from '@/components/Tooltip';
 import type { FitReport } from '@/utils/check-fit';
 import { checkPoints, fitSummary } from '@/utils/fit-summary';
 import { ExtractionView, Sources } from './ExtractionView';
@@ -63,7 +64,11 @@ export function FitStep({ report, last }: { report: FitReport; last: boolean }) 
             <li key={`${point.title}|${point.detail}`} className="point">
               <span className={`lamp lamp-${point.tone === 'not_a_fit' ? 'not-fit' : 'check'}`} aria-hidden="true" />
               <span>
-                <strong>{point.title}</strong> {point.detail !== '' && <span className="muted">{point.detail}</span>}
+                {/* A criterion named by its title shows its full text on hover, and in the details. */}
+                <Tooltip text={point.full ?? null}>
+                  <strong>{point.title}</strong>
+                </Tooltip>{' '}
+                {point.detail !== '' && <span className="muted">{point.detail}</span>}
               </span>
             </li>
           ))}
@@ -148,7 +153,9 @@ function CriteriaDetails({ report }: { report: FitReport }) {
           const blocks = sourceBlockIdsOf(extraction, result.sources);
           return (
             <li key={result.id}>
-              <strong>{CRITERION_STATUS_TEXT[result.status]}</strong> <small>{criterion?.importance}</small> {criterion?.text}
+              <strong>{CRITERION_STATUS_TEXT[result.status]}</strong> <small>{criterion?.importance}</small>{' '}
+              {criterion?.title !== undefined && <strong>{criterion.title}: </strong>}
+              {criterion?.text}
               {result.quote !== '' && <> — “{result.quote}”</>}
               {result.reason !== '' && <> — {result.reason}</>} {blocks.length > 0 && <Sources ids={blocks} />}
             </li>

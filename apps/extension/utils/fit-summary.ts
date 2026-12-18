@@ -2,7 +2,10 @@ import { eligibilityRefs, type CriterionStatus, type EligibilityStatus, type Mat
 import type { FitReport } from './check-fit';
 
 export interface CriterionLine {
+  /** The criterion's title when it has one, else its text. */
   criterion: string;
+  /** The full text of a criterion named by its title, to show on a closer look. */
+  text?: string;
   /** The job's own words that decide the status, checked against the job; empty when there are none. */
   quote: string;
   /** The model's short reason, naming what exactly the job states. */
@@ -28,14 +31,16 @@ export function fitSummary(report: FitReport): FitSummary {
       .map((result, index) => ({ result, criterion: report.criteria[index] }))
       .filter(({ result, criterion }) => result.status === status && criterion !== undefined)
       .map(({ result, criterion }) => ({
-        criterion: criterion?.text ?? '',
+        criterion: criterion?.title ?? criterion?.text ?? '',
+        ...(criterion?.title !== undefined && { text: criterion.text }),
         quote: result.quote,
         reason: result.reason,
         dealbreaker: criterion?.importance === 'dealbreaker',
         importance: criterion?.importance,
       }));
-  const line = ({ criterion, quote, reason, dealbreaker }: CriterionLine): CriterionLine => ({
+  const line = ({ criterion, text, quote, reason, dealbreaker }: CriterionLine): CriterionLine => ({
     criterion,
+    ...(text !== undefined && { text }),
     quote,
     reason,
     dealbreaker,
@@ -87,11 +92,13 @@ export interface CheckPoint {
   tone: 'not_a_fit' | 'check_first';
   title: string;
   detail: string;
+  /** The full text of a criterion titled by its short name. */
+  full?: string;
 }
 
 /**
  * The few points under the verdict: what rules the job out, then what to check before applying.
- * A condition is titled by the job's words, a criterion by its text; the job's own words come
+ * A condition is titled by the job's words, a criterion by its title or text; the job's own words come
  * before the model's reason, since they were checked against the job.
  */
 export function checkPoints(summary: FitSummary): CheckPoint[] {
@@ -100,7 +107,12 @@ export function checkPoints(summary: FitSummary): CheckPoint[] {
     (line: CriterionLine): CheckPoint =>
       line.criterion === ELIGIBILITY_LINE && line.quote !== ''
         ? { tone, title: `“${line.quote}”`, detail: line.reason }
-        : { tone, title: line.criterion, detail: line.quote !== '' ? `“${line.quote}”` : line.reason };
+        : {
+            tone,
+            title: line.criterion,
+            detail: line.quote !== '' ? `“${line.quote}”` : line.reason,
+            ...(line.text !== undefined && { full: line.text }),
+          };
   return [
     ...summary.notMet.map(point('not_a_fit')),
     ...(summary.missingRequired.length > 0
