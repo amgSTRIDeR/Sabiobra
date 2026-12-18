@@ -1,0 +1,383 @@
+import { useEffect, useState } from 'react';
+import type { FieldOutcome, FormInspection } from '@sabiobra/contracts';
+import { ApprovalError, FillApprovals, type FillBinding } from '@/utils/fill-approval';
+import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm } from '@/utils/form-access';
+import { loadFormCard } from '@/utils/form-card';
+import { planFill } from '@/utils/form-plan';
+import {
+  editRow,
+  fieldName,
+  groupRows,
+  isEdited,
+  type ReviewRow,
+  reviewRows,
+  rowsToWrites,
+  selectRow,
+  shownValue,
+} from '@/utils/form-review';
+import { TimelineStep } from './Timeline';
+
+type FormState =
+  | { status: 'reading' }
+  | { status: 'failed'; message: string }
+  | { status: 'review'; binding: FillBinding; inspection: FormInspection; rows: ReviewRow[] }
+  | { status: 'filling'; binding: FillBinding; inspection: FormInspection; rows: ReviewRow[] }
+  | { status: 'done'; inspection: FormInspection; rows: ReviewRow[]; outcomes: Map<string, FieldOutcome> }
+  | { status: 'changed'; inspection: FormInspection };
+
+// One panel, one pending approval: a new review replaces the last (PROJECT.md §10.6).
+const approvals = new FillApprovals();
+
+const executeScript: FormExecuteScript = (injection) =>
+  browser.scripting.executeScript(
+    injection as Parameters<typeof browser.scripting.executeScript>[0],
+  ) as ReturnType<FormExecuteScript>;
+
+/**
+ * Autofill in the result (variant A of the canvas page "Autofill", ADR 0010): reads the form of the
+ * tab, lists its fields in groups with the proposed values, editable in place, and fills only the
+ * ticked ones after one click. Nothing is submitted.
+ */
+export function FormFill(props: { tabId: number; onReadAgain: () => void }) {
+  const { tabId, onReadAgain } = props;
+  const [state, setState] = useState<FormState>({ status: 'reading' });
+
+  useEffect(() => {
+    let current = true;
+    const read = async (): Promise<FormState> => {
+      const loaded = await loadFormCard(browser.storage.local);
+      if (loaded.status === 'unreadable') {
+        return { status: 'failed', message: 'Your form card could not be read. Open it in settings to fix it.' };
+      }
+      try {
+        const { binding, inspection } = await inspectTabForm(executeScript, tabId);
+        return { status: 'review', binding, inspection, rows: reviewRows(inspection, planFill(inspection, loaded.card)) };
+      } catch (error) {
+        if (!(error instanceof FormAccessError)) throw error;
+        // DevTools of this panel only; nothing is sent anywhere.
+        console.error(error);
+        return { status: 'failed', message: error.message };
+      }
+    };
+    void read().then((next) => {
+      if (current) setState(next);
+    });
+    return () => {
+      current = false;
+    };
+  }, [tabId]);
+
+  if (state.status === 'reading') {
+    return <TimelineStep mark="cue" title="Reading the form…" last />;
+  }
+  if (state.status === 'failed') {
+    return (
+      <TimelineStep mark="idle" title="Could not read the form" last>
+        <p className="note" role="alert">
+          {state.message}
+        </p>
+        <ReadAgain onClick={onReadAgain} />
+      </TimelineStep>
+    );
+  }
+
+  const read = <ReadForm inspection={state.inspection} />;
+  if (state.status === 'changed') {
+    return (
+      <>
+        {read}
+        <TimelineStep mark="idle" title="The form changed" last>
+          <p className="note" role="status">
+            Nothing was filled: the form changed after you reviewed it, so the review no longer matches it.
+          </p>
+          <ReadAgain onClick={onReadAgain} />
+        </TimelineStep>
+      </>
+    );
+  }
+  if (state.status === 'done') {
+    return (
+      <>
+        {read}
+        <Filled rows={state.rows} outcomes={state.outcomes} onReadAgain={onReadAgain} />
+      </>
+    );
+  }
+  if (state.inspection.fields.length === 0) {
+    return (
+      <>
+        {read}
+        <TimelineStep mark="idle" title="No fields to fill" last>
+          <p className="note">Open the form on the page first, then read it again.</p>
+          <ReadAgain onClick={onReadAgain} />
+        </TimelineStep>
+      </>
+    );
+  }
+
+  const { binding, rows } = state;
+  const writes = rowsToWrites(rows);
+  const busy = state.status === 'filling';
+  const update = (id: string, change: (row: ReviewRow) => ReviewRow) =>
+    setState((shown) =>
+      shown.status === 'review' ? { ...shown, rows: shown.rows.map((row) => (row.field.id === id ? change(row) : row)) } : shown,
+    );
+
+  const fill = async () => {
+    setState({ ...state, status: 'filling' });
+    try {
+      const id = approvals.approve(binding, writes);
+      const result = await fillTabForm(executeScript, approvals, id, binding);
+      if (result.status === 'done') {
+        setState({
+          status: 'done',
+          inspection: state.inspection,
+          rows,
+          outcomes: new Map(result.outcomes.map((each) => [each.fieldId, each.outcome])),
+        });
+      } else if (result.status === 'page_changed') {
+        setState({ status: 'changed', inspection: state.inspection });
+      } else {
+        setState({ status: 'failed', message: 'The page refused these values. Read the form again.' });
+      }
+    } catch (error) {
+      if (error instanceof ApprovalError) {
+        setState({ status: 'changed', inspection: state.inspection });
+      } else if (error instanceof FormAccessError) {
+        console.error(error);
+        setState({ status: 'failed', message: error.message });
+      } else {
+        throw error;
+      }
+    }
+  };
+
+  const groups = groupRows(rows);
+  return (
+    <>
+      {read}
+      <TimelineStep mark="cue" title="Fill" last>
+        <p className="note">Click a value to change it; a changed one has a blue bar.</p>
+        <FieldGroup title="Ready" rows={groups.ready} update={update} />
+        <FieldGroup
+          title="Check before filling"
+          hint="Answers a site may judge you by. Tick the ones to fill."
+          rows={groups.check}
+          update={update}
+        />
+        <FieldGroup title="Already filled" rows={groups.filled} update={update} replace />
+        <YoursGroup rows={groups.yours} />
+        <p className="form-warn">
+          <InfoIcon />
+          <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
+        </p>
+        <button type="button" className="form-go" disabled={busy || writes.length === 0} onClick={() => void fill()}>
+          {busy ? 'Filling…' : writes.length === 0 ? 'Tick a field to fill' : `Fill ${count(writes.length, 'field')}`}
+        </button>
+      </TimelineStep>
+    </>
+  );
+}
+
+function ReadForm(props: { inspection: FormInspection }) {
+  const { inspection } = props;
+  return (
+    <TimelineStep mark="fits" title="Read the form">
+      <p className="subject">
+        <strong>{count(inspection.fields.length, 'field')}</strong> · {hostOf(inspection.origin)}
+        {inspection.truncated && ', the first ones only'}
+      </p>
+    </TimelineStep>
+  );
+}
+
+function FieldGroup(props: {
+  title: string;
+  hint?: string;
+  rows: ReviewRow[];
+  update: (id: string, change: (row: ReviewRow) => ReviewRow) => void;
+  replace?: boolean;
+}) {
+  const { title, hint, rows, update, replace = false } = props;
+  if (rows.length === 0) return null;
+  return (
+    <div className="form-group">
+      <h4 className="form-group-label">
+        {title} · {rows.length}
+      </h4>
+      {hint !== undefined && <p className="form-group-hint">{hint}</p>}
+      <ul className="form-rows">
+        {rows.map((row) => {
+          const name = fieldName(row.field);
+          return (
+            <li key={row.field.id} className={isEdited(row) ? 'form-row form-row-edited' : 'form-row'}>
+              <input
+                type="checkbox"
+                checked={row.selected}
+                disabled={row.value.trim() === ''}
+                aria-label={`Fill ${name}`}
+                onChange={(event) => update(row.field.id, (shown) => selectRow(shown, event.target.checked))}
+              />
+              <span className="form-label">{name}</span>
+              {replace && <span className="form-replace">Replace with</span>}
+              <ValueEditor row={row} name={name} onChange={(value) => update(row.field.id, (shown) => editRow(shown, value))} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** The value in place: a choice from the form's own options, a text field, or Yes for a checkbox. */
+function ValueEditor(props: { row: ReviewRow; name: string; onChange: (value: string) => void }) {
+  const { row, name, onChange } = props;
+  const { field } = row;
+  if (field.kind === 'checkbox') return <span className="form-value form-value-fixed">{shownValue(row)}</span>;
+  if (field.kind === 'select' || field.kind === 'radio-group') {
+    return (
+      <select className="form-value" aria-label={name} value={row.value} onChange={(event) => onChange(event.target.value)}>
+        {field.options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  const limit = field.maxLength ?? undefined;
+  if (field.kind === 'textarea') {
+    return (
+      <textarea
+        className="form-value"
+        aria-label={name}
+        value={row.value}
+        maxLength={limit}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
+  return (
+    <input
+      className="form-value"
+      aria-label={name}
+      type={field.kind === 'date' ? 'date' : 'text'}
+      value={row.value}
+      maxLength={limit}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+function YoursGroup(props: { rows: ReviewRow[] }) {
+  const { rows } = props;
+  if (rows.length === 0) return null;
+  return (
+    <div className="form-group">
+      <h4 className="form-group-label">For you · {rows.length}</h4>
+      <ul className="form-rows">
+        {rows.map((row) => (
+          <li key={row.field.id} className="form-row">
+            <span className="status status-not-checked" aria-hidden="true" />
+            <span className="form-label">{fieldName(row.field)}</span>
+            <span className="form-reason">{row.reason}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** After the fill: each written field with a tick, or a grey question when the page did not keep it. */
+function Filled(props: { rows: ReviewRow[]; outcomes: Map<string, FieldOutcome>; onReadAgain: () => void }) {
+  const { rows, outcomes, onReadAgain } = props;
+  const written = rows.filter((row) => outcomes.has(row.field.id));
+  const toCheck = written.filter((row) => outcomes.get(row.field.id) === 'not_verified').length;
+  const yours = rows.filter((row) => row.group === 'yours');
+  return (
+    <TimelineStep mark="fits" title="Filled" last>
+      <p className="subject" role="status">
+        <strong>{written.length - toCheck} filled</strong>
+        {toCheck > 0 && `, ${toCheck} to check`} · nothing submitted
+      </p>
+      <ul className="form-rows">
+        {written.map((row) =>
+          outcomes.get(row.field.id) === 'filled' ? (
+            <li key={row.field.id} className="form-row">
+              <StatusMark status="met" label="filled" />
+              <span className="form-label">{fieldName(row.field)}</span>
+              <span className="form-value form-value-fixed">{shownValue(row)}</span>
+            </li>
+          ) : (
+            <li key={row.field.id} className="form-row">
+              <StatusMark status="unclear" label="not confirmed" />
+              <span className="form-label">{fieldName(row.field)}</span>
+              <span className="form-reason">The site changed it: check it on the page</span>
+            </li>
+          ),
+        )}
+      </ul>
+      <YoursGroup rows={yours} />
+      <p className="note">Check the form on the page and send it when you are ready.</p>
+      <ReadAgain onClick={onReadAgain} />
+    </TimelineStep>
+  );
+}
+
+function StatusMark(props: { status: 'met' | 'unclear'; label: string }) {
+  const { status, label } = props;
+  const path = status === 'met' ? 'M3.5 7.2l2.3 2.3 4.7-5' : 'M5.2 5.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4M7 10.6v.1';
+  return (
+    <span className={`status status-${status}`} role="img" aria-label={label}>
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 14 14"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={path} />
+      </svg>
+    </span>
+  );
+}
+
+function ReadAgain(props: { onClick: () => void }) {
+  return (
+    <button type="button" className="form-again" onClick={props.onClick}>
+      Read the form again
+    </button>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 7.5v.5" />
+    </svg>
+  );
+}
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+function hostOf(origin: string): string {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return origin;
+  }
+}

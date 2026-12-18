@@ -39,6 +39,7 @@ import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/provide
 import type { ReadyModels } from '@/hooks/use-ready-models';
 import { CvStep } from './CvStep';
 import { ExtractionView } from './ExtractionView';
+import { FormFill } from './FormFill';
 import { FitStep } from './FitStep';
 import { LetterStep } from './LetterStep';
 import { TextStep } from './TextStep';
@@ -101,6 +102,8 @@ export function JobAnalysis(props: {
 }) {
   const { tabId, selected, ready, userContext, skills, library, onOpenSettings } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
+  // Autofill shows in place of the result while open; each read of the form has its own number.
+  const [formRun, setFormRun] = useState<number | null>(null);
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const ownRunning = running !== null && running.meta.tabId === tabId ? running : null;
@@ -371,6 +374,7 @@ export function JobAnalysis(props: {
   const cannotStart = ready === null || tabId === null || busyElsewhere || working;
   /** Runs a skill; `again` is the text of the shown result, to tailor another CV for the same job. */
   const start = (skill: Skill, fileId: string | null = null, again: SkillInput | null = null) => {
+    setFormRun(null);
     if (ready !== null && tabId !== null) void run(ready, tabId, skill, fileId, again);
   };
   /** Why a skill cannot start: a CV or letter skill needs the library and its files in it; null when it can. */
@@ -450,6 +454,19 @@ export function JobAnalysis(props: {
           </strong>
           <span className="scope-hint">· {selected ? HINTS.selection : HINTS.page}</span>
         </p>
+        {/* Autofill is not a skill: no model, only the form card (PROJECT.md §10.6). */}
+        <div className="form-line">
+          <span className="note">A form on this page?</span>
+          <button
+            type="button"
+            className="site-button site-allow"
+            disabled={tabId === null || working || busyElsewhere}
+            onClick={() => setFormRun((run) => (run ?? 0) + 1)}
+          >
+            <FormIcon />
+            Fill form
+          </button>
+        </div>
         {!hasProfile && userContext !== null && (
           <p className="note">
             Without a background or criteria a skill only reads the job's requirements. Add them in settings to check fit.
@@ -465,7 +482,13 @@ export function JobAnalysis(props: {
         )}
       </section>
 
-      <section className="result" aria-label="Result">
+      {formRun !== null && tabId !== null && (
+        <section className="result" aria-label="Form">
+          <FormFill key={formRun} tabId={tabId} onReadAgain={() => setFormRun((run) => (run ?? 0) + 1)} />
+        </section>
+      )}
+      {/* Hidden while the form is shown; running a skill closes the form. */}
+      <section className="result" aria-label="Result" hidden={formRun !== null}>
         {state.status === 'idle' && (
           <TimelineStep mark="idle" title={<span className="placeholder">Results will appear here</span>} last />
         )}
@@ -654,6 +677,25 @@ function JobStep(props: { extraction: JobExtraction; last: boolean }) {
         <ExtractionView extraction={extraction} />
       </details>
     </TimelineStep>
+  );
+}
+
+function FormIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="4" y="3" width="16" height="18" rx="3" />
+      <path d="M8 8h8M8 12h8M8 16h5" />
+    </svg>
   );
 }
 

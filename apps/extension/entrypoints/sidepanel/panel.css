@@ -1061,3 +1061,182 @@
   background: var(--check);
   box-shadow: var(--glow-check);
 }
+
+/*
+ * Autofill (variant A of the canvas page "Autofill", ADR 0010): "Fill form" under the skills, then in
+ * the result the fields in groups, each a row of a tick, the field's name and its value in place.
+ */
+.form-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.form-line .site-button {
+  gap: 7px;
+}
+.form-line svg {
+  color: var(--cue);
+}
+.form-line .site-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.form-group-label {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.form-group-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.form-rows {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.form-row:last-child {
+  border-bottom: none;
+}
+.form-row > input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--lime);
+}
+/* A value the user changed: the blue bar of the CV editor, in the margin. */
+.form-row-edited {
+  box-shadow: inset 3px 0 0 #4f6f99;
+  padding-left: 8px;
+  margin-left: -8px;
+}
+.form-label {
+  width: 120px;
+  flex: none;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.form-replace {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+/* The value in place: quiet until hovered or focused, so the list reads as text. */
+.form-value {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 30px;
+  margin: 4px 0 4px -8px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+}
+.form-value:hover {
+  border-color: var(--line);
+}
+.form-value:focus {
+  outline: none;
+  border-color: var(--cue);
+  background: var(--surface);
+}
+select.form-value {
+  border-color: var(--line);
+  background: var(--surface);
+}
+textarea.form-value {
+  min-height: 60px;
+  resize: none;
+  field-sizing: content;
+  line-height: 1.45;
+}
+.form-value-fixed {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-value-fixed:hover {
+  border-color: transparent;
+}
+.form-reason {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.form-warn {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.form-warn svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--faint);
+}
+/* The one lime element of the step, like "Download PDF". */
+.form-go {
+  align-self: stretch;
+  min-height: 44px;
+  border: none;
+  border-radius: 14px;
+  background: var(--lime);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.form-go:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.form-again {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.form-again:hover {
+  border-color: var(--cue);
+}
