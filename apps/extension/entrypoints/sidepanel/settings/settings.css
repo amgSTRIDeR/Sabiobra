@@ -452,13 +452,24 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings .skill-card summary {
   padding-right: 40px;
 }
-.settings .card-remove {
+.settings .skill-card:where(.movable) summary {
+  padding-right: 80px;
+}
+/* The handle and the × sit at the right edge, on the middle of the closed card or of the open card's name. */
+.settings .card-remove,
+.settings .drag-handle {
   position: absolute;
-  top: 4px;
+  top: 9px;
+}
+.settings .skill-card:has(> details:not([open])) > :is(.card-remove, .drag-handle) {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.settings .card-remove {
   right: 4px;
 }
 
-/* The order of the skills: a list without markers; a card moves by the handle in its left corner. */
+/* The order of the skills: a list without markers; a card moves by the handle next to its ×. */
 .settings .skill-order {
   margin: 0;
   padding: 0;
@@ -469,13 +480,8 @@ html:root[data-view="settings"][data-theme="day"] {
   color: var(--faint);
   font-size: 12.5px;
 }
-.settings .skill-card.movable {
-  padding-left: 30px;
-}
 .settings .drag-handle {
-  position: absolute;
-  top: 8px;
-  left: 4px;
+  right: 40px;
   color: var(--faint);
   cursor: grab;
   touch-action: none;
@@ -492,6 +498,10 @@ html:root[data-view="settings"][data-theme="day"] {
 }
 .settings .skill-slot.drop-after > .skill-card {
   box-shadow: 0 3px 0 var(--cue);
+}
+/* While the card asks whether to delete it, its question takes the top line and the handle steps aside. */
+.settings .skill-card:has(> .card-remove.asking) > .drag-handle {
+  display: none;
 }
 .settings .card-remove.asking {
   position: static;
