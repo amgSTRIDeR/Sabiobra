@@ -17,7 +17,7 @@ import {
   selectRow,
   shownValue,
 } from '@/utils/form-review';
-import { TimelineStep } from './Timeline';
+import { RunStatus, TimelineStep } from './Timeline';
 
 /** Answers the form's questions with the user's model. */
 export type AnswerQuestions = (questions: FormQuestion[], signal: AbortSignal) => Promise<FormAnswer[]>;
@@ -101,7 +101,11 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
   }, [tabId, answerQuestions]);
 
   if (state.status === 'reading') {
-    return <TimelineStep mark="cue" title="Reading the form…" last />;
+    return (
+      <TimelineStep mark="cue" title="Reading the form" last>
+        <Loading done={0} text="reading the fields and their options…" />
+      </TimelineStep>
+    );
   }
   if (state.status === 'failed') {
     return (
@@ -119,7 +123,9 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
     return (
       <>
         {read}
-        <TimelineStep mark="cue" title={`Answering ${count(state.questions, 'question')}…`} last />
+        <TimelineStep mark="cue" title="Answering the questions" last>
+          <Loading done={1} text={`answering ${count(state.questions, 'question')}…`} />
+        </TimelineStep>
       </>
     );
   }
@@ -198,6 +204,16 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
     <>
       {read}
       <TimelineStep mark="cue" title="Fill" last>
+        <div className="form-actions">
+          <button type="button" className="form-go" disabled={busy || writes.length === 0} onClick={() => void fill()}>
+            {busy ? 'Filling…' : writes.length === 0 ? 'Tick a field to fill' : `Fill ${count(writes.length, 'field')}`}
+          </button>
+          <ReadAgain onClick={onReadAgain} disabled={busy} />
+        </div>
+        <p className="form-warn">
+          <InfoIcon />
+          <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
+        </p>
         <p className="note">
           Click a value to change it; a changed one has a blue bar. A guess is the model's best guess: check it.
         </p>
@@ -215,13 +231,6 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
         />
         <FieldGroup title="Already filled" rows={groups.filled} update={update} replace />
         <YoursGroup rows={groups.yours} />
-        <p className="form-warn">
-          <InfoIcon />
-          <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
-        </p>
-        <button type="button" className="form-go" disabled={busy || writes.length === 0} onClick={() => void fill()}>
-          {busy ? 'Filling…' : writes.length === 0 ? 'Tick a field to fill' : `Fill ${count(writes.length, 'field')}`}
-        </button>
       </TimelineStep>
     </>
   );
@@ -270,8 +279,10 @@ function FieldGroup(props: {
                 {name}
                 {row.guess && <span className="form-guess"> · guess</span>}
               </span>
-              {replace && <span className="form-replace">Replace with</span>}
-              <ValueEditor row={row} name={name} onChange={(value) => update(row.field.id, (shown) => editRow(shown, value))} />
+              <span className="form-cell">
+                {replace && <span className="form-replace">Replace with</span>}
+                <ValueEditor row={row} name={name} onChange={(value) => update(row.field.id, (shown) => editRow(shown, value))} />
+              </span>
             </li>
           );
         })}
@@ -331,7 +342,7 @@ function YoursGroup(props: { rows: ReviewRow[] }) {
           <li key={row.field.id} className="form-row">
             <span className="status status-not-checked" aria-hidden="true" />
             <span className="form-label">{fieldName(row.field)}</span>
-            <span className="form-reason">{row.reason}</span>
+            <span className="form-cell form-reason">{row.reason}</span>
           </li>
         ))}
       </ul>
@@ -351,26 +362,28 @@ function Filled(props: { rows: ReviewRow[]; outcomes: Map<string, FieldOutcome>;
         <strong>{written.length - toCheck} filled</strong>
         {toCheck > 0 && `, ${toCheck} to check`} · nothing submitted
       </p>
+      <div className="form-actions">
+        <ReadAgain onClick={onReadAgain} />
+      </div>
+      <p className="note">Check the form on the page and send it when you are ready.</p>
       <ul className="form-rows">
         {written.map((row) =>
           outcomes.get(row.field.id) === 'filled' ? (
             <li key={row.field.id} className="form-row">
               <StatusMark status="met" label="filled" />
               <span className="form-label">{fieldName(row.field)}</span>
-              <span className="form-value form-value-fixed">{shownValue(row)}</span>
+              <span className="form-cell form-value form-value-fixed">{shownValue(row)}</span>
             </li>
           ) : (
             <li key={row.field.id} className="form-row">
               <StatusMark status="unclear" label="not confirmed" />
               <span className="form-label">{fieldName(row.field)}</span>
-              <span className="form-reason">The site changed it: check it on the page</span>
+              <span className="form-cell form-reason">The site changed it: check it on the page</span>
             </li>
           ),
         )}
       </ul>
       <YoursGroup rows={yours} />
-      <p className="note">Check the form on the page and send it when you are ready.</p>
-      <ReadAgain onClick={onReadAgain} />
     </TimelineStep>
   );
 }
@@ -397,11 +410,29 @@ function StatusMark(props: { status: 'met' | 'unclear'; label: string }) {
   );
 }
 
-function ReadAgain(props: { onClick: () => void }) {
+function ReadAgain(props: { onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className="form-again" onClick={props.onClick}>
+    <button type="button" className="form-again" onClick={props.onClick} disabled={props.disabled}>
       Read the form again
     </button>
+  );
+}
+
+/** While the form is read and answered: the ring of the two steps and the outline of the rows to come. */
+function Loading(props: { done: number; text: string }) {
+  const { done, text } = props;
+  return (
+    <>
+      <RunStatus progress={{ done, total: 2, text }}>{text}</RunStatus>
+      <div className="form-wait" aria-hidden="true">
+        {[64, 48, 72, 56].map((width) => (
+          <div key={width} className="form-wait-row">
+            <span className="wait-bar form-wait-label" />
+            <span className="wait-bar form-wait-value" style={{ width: `${width}%` }} />
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 

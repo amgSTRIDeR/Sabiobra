@@ -1089,6 +1089,7 @@
   flex-direction: column;
   gap: 6px;
   width: 100%;
+  min-width: 0;
 }
 .form-group-label {
   margin: 6px 0 0;
@@ -1103,21 +1104,48 @@
   font-size: 12.5px;
   color: var(--faint);
 }
+/* The rows follow the width of the panel, not of the window: a narrow panel puts the value under its question. */
 .form-rows {
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  container-type: inline-size;
 }
 .form-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 38px;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: start;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
   font-size: 13.5px;
+}
+.form-row > :first-child {
+  margin-top: 2px;
+}
+.form-cell {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+@container (min-width: 460px) {
+  .form-row {
+    grid-template-columns: 16px minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+  }
+  .form-row > :first-child {
+    margin-top: 0;
+  }
+  .form-cell {
+    grid-column: 3;
+  }
 }
 .form-row:last-child {
   border-bottom: none;
@@ -1136,8 +1164,8 @@
   margin-left: -8px;
 }
 .form-label {
-  width: 120px;
-  flex: none;
+  grid-column: 2;
+  min-width: 0;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -1155,6 +1183,7 @@
 .form-value {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
   box-sizing: border-box;
   min-height: 30px;
   margin: 4px 0 4px -8px;
@@ -1175,6 +1204,8 @@
   background: var(--surface);
 }
 select.form-value {
+  width: 100%;
+  text-overflow: ellipsis;
   border-color: var(--line);
   background: var(--surface);
 }
@@ -1187,19 +1218,16 @@ textarea.form-value {
 .form-value-fixed {
   display: flex;
   align-items: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .form-value-fixed:hover {
   border-color: transparent;
 }
 .form-reason {
-  flex: 1;
   min-width: 0;
-  padding: 6px 0;
   font-size: 12.5px;
   color: var(--faint);
+  overflow-wrap: anywhere;
 }
 .form-warn {
   display: flex;
@@ -1213,9 +1241,21 @@ textarea.form-value {
   margin-top: 2px;
   color: var(--faint);
 }
+/* Fill and Read again stay in reach while a long form scrolls. */
+.form-actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 0;
+  background: var(--bg);
+}
 /* The one lime element of the step, like "Download PDF". */
 .form-go {
-  align-self: stretch;
+  flex: 1 1 180px;
   min-height: 44px;
   border: none;
   border-radius: 14px;
@@ -1231,6 +1271,7 @@ textarea.form-value {
   opacity: 0.45;
 }
 .form-again {
+  flex: none;
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--line);
@@ -1242,6 +1283,31 @@ textarea.form-value {
   font-weight: 600;
   cursor: pointer;
 }
+.form-again:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
 .form-again:hover {
   border-color: var(--cue);
+}
+
+/* The rows to come, while the form is read and answered. */
+.form-wait {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  animation: wait-in 0.2s ease-out both;
+}
+.form-wait-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.form-wait-label {
+  width: 40%;
+  height: 10px;
+}
+.form-wait-value {
+  height: 14px;
 }
