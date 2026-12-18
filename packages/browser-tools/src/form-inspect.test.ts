@@ -1,0 +1,232 @@
+// @vitest-environment jsdom
+import { formInspectionSchema } from '@sabiobra/contracts';
+import { describe, expect, it } from 'vitest';
+import { inspectForm } from './form-inspect';
+
+function inspect(html: string) {
+  document.body.innerHTML = html;
+  return inspectForm(document);
+}
+
+const fields = (html: string) => inspect(html).inspection.fields;
+
+describe('inspectForm', () => {
+  it('describes text fields with their label, attributes and constraints, valid by the schema', () => {
+    const { inspection } = inspect(`
+      <form>
+        <label for="name">Full name *</label>
+        <input id="name" name="full_name" autocomplete="name" required maxlength="80">
+        <label>Email <input type="email" name="email" placeholder="you@example.com"></label>
+        <input type="tel" aria-label="Phone">
+        <textarea name="cover" aria-labelledby="cover-q"></textarea>
+        <p id="cover-q">Why <b>us</b>?</p>
+      </form>`);
+
+    expect(formInspectionSchema.parse(inspection)).toEqual(inspection);
+    expect(inspection.origin).toBe(document.location.origin);
+    expect(inspection.truncated).toBe(false);
+    expect(inspection.fields).toEqual([
+      {
+        id: 'f1',
+        kind: 'text',
+        label: 'Full name',
+        name: 'full_name',
+        autocomplete: 'name',
+        placeholder: '',
+        required: true,
+        maxLength: 80,
+        options: [],
+        filled: false,
+        unsupported: null,
+      },
+      expect.objectContaining({ id: 'f2', kind: 'email', label: 'Email', placeholder: 'you@example.com' }),
+      expect.objectContaining({ id: 'f3', kind: 'tel', label: 'Phone', name: '' }),
+      expect.objectContaining({ id: 'f4', kind: 'textarea', label: 'Why us?', name: 'cover' }),
+    ]);
+  });
+
+  it('reports whether a field is filled, never its value', () => {
+    const [filled, empty] = fields(`
+      <input name="city" value="Montevideo">
+      <input name="country">`);
+
+    expect(filled).toMatchObject({ filled: true });
+    expect(empty).toMatchObject({ filled: false });
+    expect(JSON.stringify(filled)).not.toContain('Montevideo');
+  });
+
+  it('skips hidden, disabled, read-only and button inputs', () => {
+    expect(
+      fields(`
+        <input type="hidden" name="token">
+        <input name="a" hidden>
+        <div style="display: none"><input name="b"></div>
+        <div style="visibility: hidden"><input name="c"></div>
+        <input name="d" disabled>
+        <fieldset disabled><input name="e"></fieldset>
+        <input name="f" readonly>
+        <input type="submit" value="Apply"><input type="button"><input type="reset"><input type="image">
+        <button>Send</button>
+        <input name="kept">`).map((field) => field.name),
+    ).toEqual(['kept']);
+  });
+
+  it('lists select options without the empty placeholder', () => {
+    const [field] = fields(`
+      <label>Country <select name="country">
+        <option value="">Choose…</option>
+        <option value="uy">Uruguay</option>
+        <option value="ar" selected>Argentina</option>
+      </select></label>`);
+
+    expect(field).toMatchObject({
+      kind: 'select',
+      label: 'Country',
+      filled: true,
+      options: [
+        { value: 'uy', label: 'Uruguay' },
+        { value: 'ar', label: 'Argentina' },
+      ],
+    });
+  });
+
+  it('reports a select on its empty placeholder as not filled', () => {
+    expect(fields('<select name="s"><option value="">—</option><option value="a">A</option></select>')[0]).toMatchObject({
+      filled: false,
+    });
+  });
+
+  it('groups radios by name under the fieldset legend', () => {
+    const { inspection, elements } = inspect(`
+      <fieldset>
+        <legend>Do you need visa sponsorship?</legend>
+        <label><input type="radio" name="sponsor" value="yes" required> Yes</label>
+        <label><input type="radio" name="sponsor" value="no"> No</label>
+      </fieldset>`);
+
+    expect(inspection.fields).toEqual([
+      expect.objectContaining({
+        id: 'f1',
+        kind: 'radio-group',
+        label: 'Do you need visa sponsorship?',
+        name: 'sponsor',
+        required: true,
+        filled: false,
+        options: [
+          { value: 'yes', label: 'Yes' },
+          { value: 'no', label: 'No' },
+        ],
+      }),
+    ]);
+    expect(elements.get('f1')).toHaveLength(2);
+  });
+
+  it('labels a radio group from its role="radiogroup" container and reports a checked one as filled', () => {
+    const [field] = fields(`
+      <span id="q">Willing to relocate?</span>
+      <div role="radiogroup" aria-labelledby="q">
+        <input type="radio" name="relocate" value="1" id="r1" checked><label for="r1">Yes</label>
+        <input type="radio" name="relocate" value="0" id="r0"><label for="r0">No</label>
+      </div>`);
+
+    expect(field).toMatchObject({ kind: 'radio-group', label: 'Willing to relocate?', filled: true });
+  });
+
+  it('keeps a single checkbox on its own and groups checkboxes that share a name', () => {
+    expect(
+      fields(`
+        <label><input type="checkbox" name="remote"> Open to remote work</label>
+        <fieldset><legend>Languages</legend>
+          <label><input type="checkbox" name="lang" value="en" checked> English</label>
+          <label><input type="checkbox" name="lang" value="es"> Spanish</label>
+        </fieldset>`),
+    ).toEqual([
+      expect.objectContaining({ kind: 'checkbox', label: 'Open to remote work', options: [], filled: false }),
+      expect.objectContaining({ kind: 'checkbox-group', label: 'Languages', filled: true, options: expect.any(Array) }),
+    ]);
+  });
+
+  it('marks denylisted fields as sensitive and does not read them', () => {
+    const result = fields(`
+      <input type="password" name="pw">
+      <label>One-time code <input name="code" autocomplete="one-time-code" value="123456"></label>
+      <input name="cc" autocomplete="cc-number">
+      <label>Social Security Number <input name="x1"></label>
+      <input name="passportNumber" value="AB123">
+      <label>Date of birth <input type="date" name="x2"></label>
+      <label>Gender <select name="x3"><option value="f">F</option></select></label>
+      <fieldset><legend>Are you a protected veteran?</legend>
+        <label><input type="radio" name="vet" value="y"> Yes</label>
+      </fieldset>
+      <label><input type="checkbox" name="x4"> I agree to the Privacy Policy</label>
+      <label>Do you have a disability? <input name="x5"></label>`);
+
+    expect(result).toHaveLength(10);
+    for (const field of result) expect(field).toMatchObject({ unsupported: 'sensitive', filled: null });
+  });
+
+  it('marks a group with a consent option as sensitive, also without a name', () => {
+    expect(
+      fields(`
+        <fieldset><legend>Data processing</legend>
+          <label><input type="radio"> I consent</label>
+        </fieldset>`),
+    ).toEqual([expect.objectContaining({ kind: 'radio-group', unsupported: 'sensitive', filled: null, options: [] })]);
+  });
+
+  it('does not take ordinary words for denylisted ones', () => {
+    expect(
+      fields(`
+        <label>Agency name <input name="agency"></label>
+        <label>Notice period (short-term ok) <input name="notice"></label>
+        <label>Tracking source <input name="trace"></label>
+        <label>Years of Swift experience <input name="swift"></label>
+        <label>Medical device experience <input name="md"></label>`).map((field) => field.unsupported),
+    ).toEqual([null, null, null, null, null]);
+  });
+
+  it('marks file uploads and widgets that need clicks as unsupported', () => {
+    expect(
+      fields(`
+        <label>Resume <input type="file" name="resume"></label>
+        <input name="loc" role="combobox" aria-label="Location">
+        <input name="tz" aria-autocomplete="list" aria-label="Time zone">
+        <input type="color" name="c"><input type="range" name="r"><input type="time" name="t">`).map((field) => [
+        field.kind,
+        field.unsupported,
+        field.filled,
+      ]),
+    ).toEqual([
+      ['text', 'file', null],
+      ['text', 'widget', null],
+      ['text', 'widget', null],
+      ['text', 'widget', null],
+      ['text', 'widget', null],
+      ['text', 'widget', null],
+    ]);
+  });
+
+  it('keeps the element of every field for the later fill', () => {
+    const { inspection, elements } = inspect('<input name="a"><textarea name="b"></textarea>');
+
+    expect(inspection.fields.map((field) => field.id)).toEqual(['f1', 'f2']);
+    expect(elements.get('f1')?.[0]?.getAttribute('name')).toBe('a');
+    expect(elements.get('f2')?.[0]?.localName).toBe('textarea');
+  });
+
+  it('stops at the field limit and says so', () => {
+    const { inspection } = inspect('<input>'.repeat(305));
+
+    expect(inspection.fields).toHaveLength(300);
+    expect(inspection.truncated).toBe(true);
+  });
+
+  it('shortens long labels, names and options to the schema bounds', () => {
+    const long = 'x'.repeat(500);
+    const { inspection } = inspect(
+      `<label>${long} <select name="${long}"><option value="${long}">${long}</option></select></label>`,
+    );
+
+    expect(formInspectionSchema.safeParse(inspection).success).toBe(true);
+  });
+});

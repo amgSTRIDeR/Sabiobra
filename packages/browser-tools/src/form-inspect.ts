@@ -1,0 +1,348 @@
+import {
+  type FormField,
+  type FormFieldKind,
+  type FormFieldOption,
+  type FormInspection,
+  MAX_FIELD_OPTIONS,
+  MAX_FORM_FIELDS,
+  type UnsupportedReason,
+} from '@sabiobra/contracts';
+
+export interface InspectedForm {
+  inspection: FormInspection;
+  /** The elements behind each field ID, kept in the page for the fill; a group has several. */
+  elements: Map<string, HTMLElement[]>;
+}
+
+type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+const SKIPPED_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image']);
+const TEXT_KINDS = new Set<string>(['text', 'search', 'email', 'tel', 'url', 'number', 'date']);
+
+// Categories the engine never handles (PROJECT.md §10.6). Matched on words, so "agency" is not "age".
+const SENSITIVE_AUTOCOMPLETE = /^(current-password|new-password|one-time-code|cc-.*|bday.*|sex)$/;
+const SENSITIVE_WORDS = new RegExp(
+  [
+    'pass(word|code)',
+    'otp',
+    'one time (code|password)',
+    'verification code',
+    'security code',
+    'cvv',
+    'cvc',
+    '(credit|debit|card) (card )?number',
+    'credit card',
+    'iban',
+    'routing number',
+    '(bank )?account number',
+    'ssn',
+    'social (security|insurance)',
+    'national (id|identity|insurance)',
+    'passport',
+    'tax (id|number)',
+    'tin',
+    'driver s? licen[cs]e',
+    'date of birth',
+    'birth ?date',
+    'dob',
+    'age',
+    'gender',
+    'sex',
+    'pronouns?',
+    'race',
+    'racial',
+    'ethnicity',
+    'ethnic',
+    'hispanic',
+    'latin[oax]',
+    'veteran',
+    'disabilit(y|ies)',
+    'disabled',
+    'sexual orientation',
+    'transgender',
+    'religion',
+    'religious',
+    'marital',
+    'pregnan(t|cy)',
+    'medical (condition|history|information)',
+    'health condition',
+    'criminal',
+  ]
+    .map((word) => `\\b${word}\\b`)
+    .join('|'),
+);
+// A checkbox or radio with these words gives consent or makes a legal statement.
+const CONSENT_WORDS =
+  /\b(consent|i agree|agree to|terms( and conditions| of (use|service))?|privacy (policy|notice)|acknowledge|certify|attest|gdpr|i confirm|i understand)\b/;
+
+/**
+ * Describes the visible, enabled fields of the top document (PROJECT.md §10.6): never their values,
+ * only whether one is there, and not even that for an unsupported field. Runs in the page.
+ */
+export function inspectForm(document: Document): InspectedForm {
+  const view = document.defaultView;
+  if (!view) throw new Error('inspectForm needs a document attached to a window');
+
+  const fields: FormField[] = [];
+  const elements = new Map<string, HTMLElement[]>();
+  const groups = new Map<string, FormField>();
+  const formKeys = new Map<HTMLFormElement | null, number>();
+  let truncated = false;
+
+  const add = (field: Omit<FormField, 'id'>, members: HTMLElement[]): FormField | null => {
+    if (fields.length === MAX_FORM_FIELDS) {
+      truncated = true;
+      return null;
+    }
+    const id = `f${fields.length + 1}`;
+    const added = { id, ...field };
+    fields.push(added);
+    elements.set(id, members);
+    return added;
+  };
+
+  const controls = [...document.querySelectorAll<Control>('input, select, textarea')];
+  for (const control of controls) {
+    if (isInput(control) && SKIPPED_TYPES.has(control.type)) continue;
+    if (!isUsable(control, view)) continue;
+
+    if (isInput(control) && (control.type === 'radio' || control.type === 'checkbox')) {
+      const sameName =
+        control.name === ''
+          ? []
+          : controls.filter(
+              (other) =>
+                isInput(other) &&
+                other.type === control.type &&
+                other.name === control.name &&
+                other.form === control.form &&
+                isUsable(other, view),
+            );
+      const grouped = control.type === 'radio' || sameName.length > 1;
+      if (!grouped) {
+        add(describeCheckbox(control, document), [control]);
+        continue;
+      }
+      if (!formKeys.has(control.form)) formKeys.set(control.form, formKeys.size);
+      const key = `${formKeys.get(control.form)}\u0000${control.type}\u0000${control.name}`;
+      const existing = control.name === '' ? undefined : groups.get(key);
+      if (existing) {
+        addToGroup(existing, control, elements, document);
+      } else {
+        const group = add(startGroup(control, document), [control]);
+        if (group && control.name !== '') groups.set(key, group);
+      }
+      continue;
+    }
+
+    add(describeControl(control, document), [control]);
+  }
+
+  // A group is judged once all its options are known: a consent option makes it sensitive too.
+  for (const field of fields) {
+    const isGroup = field.kind === 'radio-group' || field.kind === 'checkbox-group';
+    if (
+      isGroup &&
+      field.unsupported === null &&
+      CONSENT_WORDS.test(words(field.options.map((option) => option.label).join(' ')))
+    ) {
+      Object.assign(field, { unsupported: 'sensitive', filled: null, options: [] });
+    }
+  }
+
+  return { inspection: { origin: document.location.origin, fields, truncated }, elements };
+}
+
+function describeControl(control: Control, document: Document): Omit<FormField, 'id'> {
+  const base = baseOf(control, labelOf(control, document));
+  let kind: FormFieldKind;
+  let unsupported: UnsupportedReason | null = null;
+
+  if (isSelect(control)) {
+    kind = 'select';
+  } else if (control.localName === 'textarea') {
+    kind = 'textarea';
+  } else if (control.type === 'password') {
+    kind = 'text';
+    unsupported = 'sensitive';
+  } else if (control.type === 'file') {
+    kind = 'text';
+    unsupported = 'file';
+  } else if (TEXT_KINDS.has(control.type)) {
+    kind = control.type === 'search' ? 'text' : (control.type as FormFieldKind);
+  } else {
+    kind = 'text';
+    unsupported = 'widget';
+  }
+
+  if (unsupported === null && isSensitive(base)) unsupported = 'sensitive';
+  if (unsupported === null && isWidget(control)) unsupported = 'widget';
+
+  if (unsupported !== null) return { ...base, kind, options: [], filled: null, unsupported };
+  const options = isSelect(control) ? selectOptions(control) : [];
+  const filled = isSelect(control) ? [...control.selectedOptions].some((option) => option.value !== '') : control.value !== '';
+  return { ...base, kind, options, filled, unsupported };
+}
+
+function describeCheckbox(control: HTMLInputElement, document: Document): Omit<FormField, 'id'> {
+  const base = baseOf(control, labelOf(control, document));
+  const sensitive = isSensitive(base) || CONSENT_WORDS.test(words(base.label));
+  return {
+    ...base,
+    kind: 'checkbox',
+    options: [],
+    filled: sensitive ? null : control.checked,
+    unsupported: sensitive ? 'sensitive' : null,
+  };
+}
+
+function startGroup(control: HTMLInputElement, document: Document): Omit<FormField, 'id'> {
+  const base = { ...baseOf(control, groupLabelOf(control, document)), maxLength: null };
+  const sensitive = isSensitive(base);
+  return {
+    ...base,
+    kind: control.type === 'radio' ? 'radio-group' : 'checkbox-group',
+    options: sensitive ? [] : [optionOf(control, document)],
+    filled: sensitive ? null : control.checked,
+    unsupported: sensitive ? 'sensitive' : null,
+  };
+}
+
+function addToGroup(group: FormField, control: HTMLInputElement, elements: Map<string, HTMLElement[]>, document: Document): void {
+  elements.get(group.id)?.push(control);
+  group.required ||= isRequired(control);
+  if (group.unsupported !== null) return;
+  if (group.options.length < MAX_FIELD_OPTIONS) group.options.push(optionOf(control, document));
+  group.filled ||= control.checked;
+}
+
+function baseOf(control: Control, label: string) {
+  return {
+    label: clip(label, 300),
+    name: clip(control.name, 200),
+    autocomplete: clip(control.getAttribute('autocomplete')?.trim() ?? '', 100),
+    placeholder: clip(control.getAttribute('placeholder')?.trim() ?? '', 200),
+    required: isRequired(control),
+    maxLength: 'maxLength' in control && control.maxLength > 0 ? control.maxLength : null,
+  };
+}
+
+function isRequired(control: Control): boolean {
+  return control.required || control.getAttribute('aria-required') === 'true';
+}
+
+function isSensitive(base: { label: string; name: string; autocomplete: string; placeholder: string }): boolean {
+  if (SENSITIVE_AUTOCOMPLETE.test(base.autocomplete.toLowerCase())) return true;
+  return SENSITIVE_WORDS.test(words([base.label, base.name, base.placeholder].join(' ')));
+}
+
+function isWidget(control: Control): boolean {
+  const popup = control.getAttribute('aria-haspopup');
+  const autocomplete = control.getAttribute('aria-autocomplete');
+  return (
+    control.getAttribute('role') === 'combobox' ||
+    autocomplete === 'list' ||
+    autocomplete === 'both' ||
+    (popup !== null && popup !== 'false')
+  );
+}
+
+/** Visible, enabled and writable: only such fields are described. */
+function isUsable(control: Control, view: Window): boolean {
+  if (control.disabled || control.matches(':disabled') || control.closest('fieldset[disabled]')) return false;
+  if ('readOnly' in control && control.readOnly) return false;
+  for (let element: Element | null = control; element; element = element.parentElement) {
+    if (element.hasAttribute('hidden')) return false;
+    const style = view.getComputedStyle(element);
+    if (style.display === 'none') return false;
+    if (element === control && (style.visibility === 'hidden' || style.visibility === 'collapse')) return false;
+  }
+  return true;
+}
+
+function labelOf(control: Control, document: Document): string {
+  const byIds = labelledBy(control, document);
+  if (byIds !== '') return byIds;
+  const aria = control.getAttribute('aria-label')?.trim();
+  if (aria) return cleanLabel(aria);
+  const labels = [...(control.labels ?? [])].map(textOf).filter((text) => text !== '');
+  if (labels.length > 0) return cleanLabel(labels.join(' '));
+  return cleanLabel(control.getAttribute('title') ?? '');
+}
+
+/** A group is named by its container: `role="radiogroup"` or `"group"`, else the fieldset legend. */
+function groupLabelOf(control: HTMLInputElement, document: Document): string {
+  const container = control.closest('[role="radiogroup"], [role="group"]');
+  if (container) {
+    const byIds = labelledBy(container, document);
+    if (byIds !== '') return byIds;
+    const aria = container.getAttribute('aria-label')?.trim();
+    if (aria) return cleanLabel(aria);
+  }
+  const legend = control.closest('fieldset')?.querySelector(':scope > legend');
+  return legend ? cleanLabel(textOf(legend)) : '';
+}
+
+function labelledBy(element: Element, document: Document): string {
+  const ids = element.getAttribute('aria-labelledby')?.split(/\s+/).filter(Boolean) ?? [];
+  const parts = ids.flatMap((id) => {
+    const target = document.getElementById(id);
+    return target ? [textOf(target)] : [];
+  });
+  return cleanLabel(parts.join(' '));
+}
+
+function optionOf(control: HTMLInputElement, document: Document): FormFieldOption {
+  return { value: clip(control.value, 200), label: clip(labelOf(control, document) || control.value, 200) };
+}
+
+function selectOptions(select: HTMLSelectElement): FormFieldOption[] {
+  return [...select.options]
+    .filter((option) => option.value !== '')
+    .slice(0, MAX_FIELD_OPTIONS)
+    .map((option) => ({ value: clip(option.value, 200), label: clip(cleanLabel(option.text), 200) }));
+}
+
+/** Text of a label, without the text of the controls inside it. */
+function textOf(element: Element): string {
+  let text = '';
+  for (const child of element.childNodes) {
+    if (child.nodeType === child.TEXT_NODE) text += child.nodeValue ?? '';
+    else if (child.nodeType === child.ELEMENT_NODE) {
+      const tag = (child as Element).localName;
+      if (!['input', 'select', 'textarea', 'script', 'style', 'button'].includes(tag)) text += textOf(child as Element);
+    }
+  }
+  return text;
+}
+
+/** Whitespace collapsed, a required mark and a trailing colon removed. */
+function cleanLabel(text: string): string {
+  return text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[\s*:]+$/, '')
+    .replace(/^\*\s*/, '');
+}
+
+/** Lower-case words, with camelCase and separators split: "passportNumber" → "passport number". */
+function words(text: string): string {
+  return text
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[^a-zA-Z0-9]+/g, ' ')
+    .toLowerCase()
+    .trim();
+}
+
+function clip(text: string, max: number): string {
+  return text.length <= max ? text : text.slice(0, max);
+}
+
+// Tag checks instead of `instanceof`: a field may come from another realm, such as a same-origin frame.
+function isInput(control: Control): control is HTMLInputElement {
+  return control.localName === 'input';
+}
+
+function isSelect(control: Control): control is HTMLSelectElement {
+  return control.localName === 'select';
+}

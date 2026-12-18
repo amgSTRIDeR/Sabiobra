@@ -65,3 +65,13 @@ export {
   skillsSchema,
 } from './skill';
 export type { Capability, RecommendedRules, Skill, Skills } from './skill';
+export {
+  formFieldKindSchema,
+  formFieldOptionSchema,
+  formFieldSchema,
+  formInspectionSchema,
+  MAX_FIELD_OPTIONS,
+  MAX_FORM_FIELDS,
+  unsupportedReasonSchema,
+} from './form-fields';
+export type { FormField, FormFieldKind, FormFieldOption, FormInspection, UnsupportedReason } from './form-fields';
