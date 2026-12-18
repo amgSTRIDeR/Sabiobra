@@ -13,6 +13,8 @@ export const ruleConditionSchema = z.enum(['citizenship', 'residency', 'security
 export const criterionRuleSchema = z.strictObject({ noConditions: z.array(ruleConditionSchema).min(1) });
 
 export const criterionSchema = z.strictObject({
+  /** A short name for the user, shown in results; the model never sees it. */
+  title: z.string().trim().min(1).max(60).optional(),
   text: z.string().trim().min(1).max(300),
   importance: criterionImportanceSchema,
   rule: criterionRuleSchema.optional(),
