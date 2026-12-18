@@ -96,7 +96,7 @@ Branch `feat/autofill`; the review screen is variant A of the canvas page "Autof
 - [x] Policy Engine: one-time approval bound to tab, frame, document, origin and revision (`FillApprovals`).
 - [x] `form.apply`: revalidate every field first, then native setter + events, then verify; no overwrite of a value without the user's choice (`fillForm`).
 - [ ] Review screen in the side panel: "Fill form" under the skills, groups Ready / Check before filling / Already filled / For you, values edited in place, "Fill N fields", the result per field, "The form changed".
-- [ ] Instruction for forms in Settings → Profile with its default text; answers to free-text and choice questions by the model, checked by code; the denylist narrowed to passwords, one-time codes, payment data and ID numbers (ADR 0010).
+- [x] Instruction for forms in Settings → Profile with its default text; best-guess answers by the model to every field the form card leaves empty, checked by code; the options of custom selects read with the form; the denylist narrowed to passwords, one-time codes, payment data and ID numbers (ADR 0010). The form page is not sent yet, and there is no form eval yet.
 - [ ] Rewrite an answer from a note, with "Use previous" and "Also add to background".
 - [ ] Own Autofill fields in the form card (a schema change).
 - [ ] Open Shadow DOM and same-origin frames; cross-origin frames after a per-origin `chrome.permissions.request`, granted origins with revoke in the settings.

@@ -92,6 +92,7 @@ const models = {
   'cv-builder.tailor': haiku,
   'text-writer.write': haiku,
   'text-writer.letter': haiku,
+  'text-writer.form': haiku,
 };
 const input = { capture, models, context, skillInstruction: 'Answer in Russian.' };
 

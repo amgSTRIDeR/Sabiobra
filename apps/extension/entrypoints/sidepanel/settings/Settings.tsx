@@ -3,6 +3,7 @@ import { useUserContext } from '@/hooks/use-user-context';
 import { SETTINGS_TABS, type SettingsTab } from '@/utils/settings-tab';
 import { AboutMeEditor } from './AboutMeEditor';
 import { FormCardEditor } from './FormCardEditor';
+import { FormInstructionEditor } from './FormInstructionEditor';
 import { LibraryPage } from './LibraryPage';
 import { ModelSettings } from './ModelSettings';
 import { SitesSettings } from './SitesSettings';
@@ -49,6 +50,7 @@ export function Settings(props: {
       <Panel id="profile" tab={tab}>
         <AboutMeEditor state={userContext.state} onSave={userContext.save} />
         <FormCardEditor />
+        <FormInstructionEditor />
       </Panel>
       <Panel id="skills" tab={tab}>
         <SkillsPage

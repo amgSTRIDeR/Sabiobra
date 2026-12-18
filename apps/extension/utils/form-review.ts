@@ -15,6 +15,8 @@ export interface ReviewRow {
   selected: boolean;
   /** Why the field is left to the user; null in the other groups. */
   reason: string | null;
+  /** The model's best guess rather than the form card, Background or the instruction for forms. */
+  guess: boolean;
 }
 
 const UNSUPPORTED_REASONS = {
@@ -29,7 +31,7 @@ export function reviewRows(inspection: FormInspection, plans: FieldPlan[]): Revi
   const byId = new Map(plans.map((plan) => [plan.fieldId, plan]));
   return inspection.fields.map((field) => {
     const plan = byId.get(field.id);
-    const base = { field, key: plan?.key ?? null, proposed: plan?.value ?? null, value: plan?.value ?? '' };
+    const base = { field, key: plan?.key ?? null, proposed: plan?.value ?? null, value: plan?.value ?? '', guess: false };
     if (!plan || plan.status !== 'ready' || plan.value === null) {
       return { ...base, group: 'yours', selected: false, reason: reasonFor(field, plan) };
     }

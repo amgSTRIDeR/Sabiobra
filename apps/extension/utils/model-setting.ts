@@ -14,6 +14,7 @@ export const ACTIONS = [
   'cv-builder.tailor',
   'text-writer.write',
   'text-writer.letter',
+  'text-writer.form',
 ] as const;
 export type ActionId = (typeof ACTIONS)[number];
 
@@ -32,6 +33,8 @@ const STEP_EFFORT: Record<ActionId, Effort | undefined> = {
   'text-writer.write': undefined,
   // The model's default until the letter eval shows that a lower effort holds.
   'text-writer.letter': undefined,
+  // The model's default until a form eval shows that a lower effort holds.
+  'text-writer.form': undefined,
 };
 
 export const MODELS_KEY = 'settings.models';

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import type { SettingsTab } from '@/utils/settings-tab';
 import {
@@ -35,11 +35,13 @@ import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv
 import { letterRunKey, letterSkipReason, localDate, writeJobLetter, type LetterResult } from '@/utils/write-letter';
 import { textRunKey, textSkipReason, writeJobText, type TextResult } from '@/utils/write-text';
 import { generateFor } from '@sabiobra/llm';
+import { answerForm } from '@sabiobra/text-writer';
+import { loadFormInstruction } from '@/utils/form-instruction';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from '@/hooks/use-ready-models';
 import { CvStep } from './CvStep';
 import { ExtractionView } from './ExtractionView';
-import { FormFill } from './FormFill';
+import { type AnswerQuestions, FormFill } from './FormFill';
 import { FitStep } from './FitStep';
 import { LetterStep } from './LetterStep';
 import { TextStep } from './TextStep';
@@ -104,6 +106,18 @@ export function JobAnalysis(props: {
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   // Autofill shows in place of the result while open; each read of the form has its own number.
   const [formRun, setFormRun] = useState<number | null>(null);
+  // The form's questions go to the user's model with Background and the instruction for forms (ADR 0010).
+  const aboutMe = userContext?.aboutMe ?? '';
+  const answerQuestions = useMemo<AnswerQuestions | null>(() => {
+    if (ready === null) return null;
+    const model = ready.models['text-writer.form'];
+    return async (questions, signal) => {
+      await checkProviderAccess([model], ready.providers, hasPermission);
+      const instruction = await loadFormInstruction(browser.storage.local);
+      const generate = generateFor(model, buildProviders(ready.providers));
+      return answerForm(generate, { questions, aboutMe, instruction, page: null }, model.model, signal);
+    };
+  }, [ready, aboutMe]);
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const ownRunning = running !== null && running.meta.tabId === tabId ? running : null;
@@ -484,7 +498,12 @@ export function JobAnalysis(props: {
 
       {formRun !== null && tabId !== null && (
         <section className="result" aria-label="Form">
-          <FormFill key={formRun} tabId={tabId} onReadAgain={() => setFormRun((run) => (run ?? 0) + 1)} />
+          <FormFill
+            key={formRun}
+            tabId={tabId}
+            answerQuestions={answerQuestions}
+            onReadAgain={() => setFormRun((run) => (run ?? 0) + 1)}
+          />
         </section>
       )}
       {/* Hidden while the form is shown; running a skill closes the form. */}

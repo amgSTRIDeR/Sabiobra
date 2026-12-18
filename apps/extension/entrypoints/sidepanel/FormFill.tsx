@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FieldOutcome, FormInspection } from '@sabiobra/contracts';
+import type { FormAnswer, FormQuestion } from '@sabiobra/text-writer';
 import { ApprovalError, FillApprovals, type FillBinding } from '@/utils/fill-approval';
+import { applyAnswers, formQuestions } from '@/utils/form-answers';
 import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm } from '@/utils/form-access';
 import { loadFormCard } from '@/utils/form-card';
 import { planFill } from '@/utils/form-plan';
@@ -17,10 +19,14 @@ import {
 } from '@/utils/form-review';
 import { TimelineStep } from './Timeline';
 
+/** Answers the form's questions with the user's model. */
+export type AnswerQuestions = (questions: FormQuestion[], signal: AbortSignal) => Promise<FormAnswer[]>;
+
 type FormState =
   | { status: 'reading' }
+  | { status: 'answering'; inspection: FormInspection; questions: number }
   | { status: 'failed'; message: string }
-  | { status: 'review'; binding: FillBinding; inspection: FormInspection; rows: ReviewRow[] }
+  | { status: 'review'; binding: FillBinding; inspection: FormInspection; rows: ReviewRow[]; note?: string }
   | { status: 'filling'; binding: FillBinding; inspection: FormInspection; rows: ReviewRow[] }
   | { status: 'done'; inspection: FormInspection; rows: ReviewRow[]; outcomes: Map<string, FieldOutcome> }
   | { status: 'changed'; inspection: FormInspection };
@@ -38,12 +44,16 @@ const executeScript: FormExecuteScript = (injection) =>
  * tab, lists its fields in groups with the proposed values, editable in place, and fills only the
  * ticked ones after one click. Nothing is submitted.
  */
-export function FormFill(props: { tabId: number; onReadAgain: () => void }) {
-  const { tabId, onReadAgain } = props;
+export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestions | null; onReadAgain: () => void }) {
+  const { tabId, answerQuestions, onReadAgain } = props;
   const [state, setState] = useState<FormState>({ status: 'reading' });
 
   useEffect(() => {
     let current = true;
+    const controller = new AbortController();
+    const show = (next: FormState) => {
+      if (current) setState(next);
+    };
     const read = async (): Promise<FormState> => {
       const loaded = await loadFormCard(browser.storage.local);
       if (loaded.status === 'unreadable') {
@@ -51,7 +61,29 @@ export function FormFill(props: { tabId: number; onReadAgain: () => void }) {
       }
       try {
         const { binding, inspection } = await inspectTabForm(executeScript, tabId);
-        return { status: 'review', binding, inspection, rows: reviewRows(inspection, planFill(inspection, loaded.card)) };
+        const rows = reviewRows(inspection, planFill(inspection, loaded.card));
+        const questions = formQuestions(rows);
+        if (questions.length === 0) return { status: 'review', binding, inspection, rows };
+        if (answerQuestions === null) {
+          return {
+            status: 'review',
+            binding,
+            inspection,
+            rows,
+            note: 'Choose a model in settings to answer the other questions.',
+          };
+        }
+        show({ status: 'answering', inspection, questions: questions.length });
+        try {
+          const answers = await answerQuestions(questions, controller.signal);
+          return { status: 'review', binding, inspection, rows: applyAnswers(rows, answers) };
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+          // DevTools of this panel only; the form card values are still offered.
+          console.error(error);
+          const reason = error instanceof Error ? error.message : String(error);
+          return { status: 'review', binding, inspection, rows, note: `The model did not answer the questions: ${reason}` };
+        }
       } catch (error) {
         if (!(error instanceof FormAccessError)) throw error;
         // DevTools of this panel only; nothing is sent anywhere.
@@ -59,13 +91,14 @@ export function FormFill(props: { tabId: number; onReadAgain: () => void }) {
         return { status: 'failed', message: error.message };
       }
     };
-    void read().then((next) => {
-      if (current) setState(next);
+    void read().then(show, (error: unknown) => {
+      if (!controller.signal.aborted) throw error;
     });
     return () => {
       current = false;
+      controller.abort();
     };
-  }, [tabId]);
+  }, [tabId, answerQuestions]);
 
   if (state.status === 'reading') {
     return <TimelineStep mark="cue" title="Reading the form…" last />;
@@ -82,6 +115,14 @@ export function FormFill(props: { tabId: number; onReadAgain: () => void }) {
   }
 
   const read = <ReadForm inspection={state.inspection} />;
+  if (state.status === 'answering') {
+    return (
+      <>
+        {read}
+        <TimelineStep mark="cue" title={`Answering ${count(state.questions, 'question')}…`} last />
+      </>
+    );
+  }
   if (state.status === 'changed') {
     return (
       <>
@@ -157,7 +198,14 @@ export function FormFill(props: { tabId: number; onReadAgain: () => void }) {
     <>
       {read}
       <TimelineStep mark="cue" title="Fill" last>
-        <p className="note">Click a value to change it; a changed one has a blue bar.</p>
+        <p className="note">
+          Click a value to change it; a changed one has a blue bar. A guess is the model's best guess: check it.
+        </p>
+        {state.status === 'review' && state.note !== undefined && (
+          <p className="note" role="status">
+            {state.note}
+          </p>
+        )}
         <FieldGroup title="Ready" rows={groups.ready} update={update} />
         <FieldGroup
           title="Check before filling"
@@ -218,7 +266,10 @@ function FieldGroup(props: {
                 aria-label={`Fill ${name}`}
                 onChange={(event) => update(row.field.id, (shown) => selectRow(shown, event.target.checked))}
               />
-              <span className="form-label">{name}</span>
+              <span className="form-label">
+                {name}
+                {row.guess && <span className="form-guess"> · guess</span>}
+              </span>
               {replace && <span className="form-replace">Replace with</span>}
               <ValueEditor row={row} name={name} onChange={(value) => update(row.field.id, (shown) => editRow(shown, value))} />
             </li>
