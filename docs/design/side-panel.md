@@ -4,7 +4,7 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 
 ## Principles
 
-- Calm and friendly: no red, no crosses, no alarm marks. A result that does not fit is shown in a muted colour, never as an error.
+- Calm and friendly: no alarm marks. A result that does not fit is shown in a soft clay red, never as an error (decided 2026-12-18).
 - Few frames and little text. Zones are set apart by background and spacing, not borders. Details go under "Details".
 - The block the user acts on stands out; the rest stays quiet.
 
@@ -13,7 +13,7 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 1. **Skills.** One button per skill of the active pack, with its name only, several in a row, all alike (what it does is in settings), with a hint line under them. A quiet round pencil shows at a button's top-right corner on hover or keyboard focus and opens the skill's card in Settings → Skills (decided 2026-12-17). A skill that cannot run (a missing file) has an ochre dot instead of its play mark and opens its card when clicked; its tooltip says what is missing. They stay above the result, so another skill runs with one click. The panel never names the subject before the page is read.
 2. **Result.** Whatever the skill made, read top-down as a timeline on a thin line:
    - "Read the whole page" or "Read the selection", with the subject "what · who" from the pack (ADR 0006); for jobs, job title · company, else the page title;
-   - Fit: the verdict as a small ring with the score, the points to check, "Fit details";
+   - Fit: the verdict with its lamp, then one line per check (Eligibility, Criteria, Skills) with a status mark (tick, question, cross, dash) and its counts, opening to its items; the line that decides the verdict is open, Skills when the job fits. The skills score is a neutral bar, never in the colour of the verdict (page "Fit result" of the canvas, variant B, 2026-12-18); then "Job details";
    - CV: the whole tailored CV (no scroll of its own: the panel scrolls) with its changes marked, each part, name and headings included, edited in place by a click (Done, Cancel, Use original, Add a line below, Delete; Enter applies, Escape cancels), and its download.
 
    A part the skill did not make is not shown: a skill may check fit without a CV, or write a CV without checking fit. Fit and CV are not separate steps.
@@ -54,7 +54,7 @@ Statuses:
 | --- | --- | --- |
 | fits | muted grass #8DB36B | #3B6420 |
 | check before applying | ochre #D4A84B | #7E5A0E |
-| not a fit | wet asphalt #4B5059 | — |
+| not a fit | soft clay red #D9837A (Graphite), #C2645A (Day) | #9A3C32 (Graphite text #E8A097) |
 
 ## Implementation notes
 
