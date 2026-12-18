@@ -5,18 +5,22 @@ import {
   type LetterStyle,
   modelChoiceKey,
   type ModelChoice,
+  type PageCapture,
   type Skill,
 } from '@sabiobra/contracts';
 import type { ResultCache } from '@sabiobra/core';
 import type { Generate, JobExtraction, Verdict } from '@sabiobra/job-analyzer';
 import { LETTER_PROMPT_VERSION, type LetterBase, type TextJob, type WrittenLetter, writeLetter } from '@sabiobra/text-writer';
 import { cardHeader } from './letter-header';
+import { skillPage } from './skill-page';
 import { meter, type StageUsage } from './usage';
 
 export interface LetterRunInput {
   skill: Skill;
   library: DocumentLibrary;
   extraction: JobExtraction;
+  /** The page the job was read from; sent only while the skill reads it. */
+  capture: PageCapture;
   /** About me with the skill's materials. */
   aboutMe: string;
   model: ModelChoice;
@@ -84,6 +88,7 @@ export function letterKey(input: LetterRunInput): string {
     input.skill.instruction.trim(),
     input.skill.rules.onlySupported,
     input.skill.rules.keepLength,
+    skillPage(input.skill, input.capture),
   ]);
 }
 
@@ -91,7 +96,7 @@ export function letterKey(input: LetterRunInput): string {
  * The key of a skill run that writes a letter, known before the job is read: the key before it
  * stands for the page, the analysis and any CV, the rest for what the letter adds to them.
  */
-export function letterRunKey(previousKey: string, run: Omit<LetterRunInput, 'extraction'>): string {
+export function letterRunKey(previousKey: string, run: Omit<LetterRunInput, 'extraction' | 'capture'>): string {
   return JSON.stringify([
     previousKey,
     LETTER_PROMPT_VERSION,
@@ -103,6 +108,7 @@ export function letterRunKey(previousKey: string, run: Omit<LetterRunInput, 'ext
     run.skill.stopWhenNotFit,
     run.skill.rules.onlySupported,
     run.skill.rules.keepLength,
+    run.skill.readPage,
   ]);
 }
 
@@ -135,6 +141,7 @@ export async function writeJobLetter(
         today: input.today,
         skillInstruction: input.skill.instruction,
         rules: input.skill.rules,
+        page: skillPage(input.skill, input.capture),
       },
       input.model.model,
       signal,

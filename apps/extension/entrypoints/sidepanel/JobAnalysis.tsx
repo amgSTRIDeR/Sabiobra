@@ -323,7 +323,7 @@ export function JobAnalysis(props: {
       const { outcome, usage } = await writeJobLetter(
         generator(letterModel),
         writtenLetters,
-        { skill, library, extraction, aboutMe: context?.aboutMe ?? '', model: letterModel, today, card },
+        { skill, library, extraction, capture, aboutMe: context?.aboutMe ?? '', model: letterModel, today, card },
         signal,
       );
       return { ...outcome, usage };
@@ -343,7 +343,7 @@ export function JobAnalysis(props: {
       const { written, usage, factsOpen } = await writeJobText(
         generator(textModel),
         writtenTexts,
-        { skill, extraction, aboutMe: context?.aboutMe ?? '', model: textModel },
+        { skill, extraction, capture, aboutMe: context?.aboutMe ?? '', model: textModel },
         signal,
       );
       return { status: 'written', written, usage, factsOpen };

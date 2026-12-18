@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RECOMMENDED_RULES } from '@sabiobra/contracts';
-import type { GenerateRequest, GenerateResult, ModelChoice, Skill } from '@sabiobra/contracts';
+import type { GenerateRequest, GenerateResult, ModelChoice, PageCapture, Skill } from '@sabiobra/contracts';
 import { ResultCache } from '@sabiobra/core';
 import type { JobExtraction } from '@sabiobra/job-analyzer';
 import type { WrittenText } from '@sabiobra/text-writer';
@@ -34,7 +34,19 @@ const extraction: JobExtraction = {
   requirements: [{ text: 'React', importance: 'required', category: 'skill', sourceBlockIds: ['b2'] }],
 };
 
-const input: TextRunInput = { skill, extraction, aboutMe: 'Built React apps.\nLives in Lisbon.', model: haiku };
+const capture: PageCapture = {
+  url: 'https://jobs.example.com/1',
+  title: 'Frontend Engineer',
+  language: 'en',
+  blocks: [
+    { id: 'b1', kind: 'heading', text: 'Frontend Engineer at Brightloop' },
+    { id: 'b2', kind: 'text', text: 'Brightloop makes budgeting tools for students.' },
+  ],
+  truncated: false,
+  selectedBlockIds: [],
+};
+
+const input: TextRunInput = { skill, extraction, capture, aboutMe: 'Built React apps.\nLives in Lisbon.', model: haiku };
 
 function answering(content: unknown) {
   return vi.fn(
@@ -97,6 +109,12 @@ describe('textKey', () => {
     expect(textKey({ ...input, skill: { ...skill, rules: { ...RECOMMENDED_RULES, onlySupported: false } } })).not.toBe(key);
     expect(textKey({ ...input, model: { ...haiku, effort: 'low' } })).not.toBe(key);
     expect(textKey({ ...input, extraction: { ...extraction, requirements: [] } })).not.toBe(key);
+    // The page counts only while the skill reads it.
+    const other = { ...capture, blocks: [capture.blocks[0]!] };
+    expect(textKey({ ...input, capture: other })).toBe(key);
+    const reading = { ...input, skill: { ...skill, readPage: true } };
+    expect(textKey(reading)).not.toBe(key);
+    expect(textKey({ ...reading, capture: other })).not.toBe(textKey(reading));
   });
 });
 
@@ -111,6 +129,7 @@ describe('textRunKey', () => {
     expect(textRunKey('fit-key', { ...run, skill: { ...skill, instruction: 'Other' } })).not.toBe(key);
     expect(textRunKey('fit-key', { ...run, aboutMe: 'Other' })).not.toBe(key);
     expect(textRunKey('fit-key', { ...run, model: { ...haiku, effort: 'low' } })).not.toBe(key);
+    expect(textRunKey('fit-key', { ...run, skill: { ...skill, readPage: true } })).not.toBe(key);
   });
 });
 
@@ -133,5 +152,23 @@ describe('writeJobText with the facts open', () => {
     const loose = await writeJobText(answering({ text: 'Hi.', factIds: [] }), new ResultCache<WrittenText>(5), open, signal);
     expect(kept.factsOpen).toBe(false);
     expect(loose.factsOpen).toBe(true);
+  });
+});
+
+describe('writeJobText with the page', () => {
+  it('sends the page only while the skill reads it, and returns the quotes', async () => {
+    const quiet = answering({ text: 'Hello.', factIds: [] });
+    await writeJobText(quiet, new ResultCache<WrittenText>(5), input, signal);
+    expect(sent(quiet)).not.toContain('budgeting tools');
+
+    const generate = answering({
+      text: 'Hello.',
+      factIds: [],
+      pageQuotes: [{ blockId: 'b2', quote: 'budgeting tools for students' }],
+    });
+    const reading = { ...input, skill: { ...skill, readPage: true } };
+    const { written } = await writeJobText(generate, new ResultCache<WrittenText>(5), reading, signal);
+    expect(sent(generate)).toContain('Brightloop makes budgeting tools for students.');
+    expect(written.pageQuotes).toEqual([{ blockId: 'b2', quote: 'budgeting tools for students' }]);
   });
 });

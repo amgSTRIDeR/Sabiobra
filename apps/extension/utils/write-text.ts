@@ -1,12 +1,15 @@
-import { modelChoiceKey, type ModelChoice, type Skill } from '@sabiobra/contracts';
+import { modelChoiceKey, type ModelChoice, type PageCapture, type Skill } from '@sabiobra/contracts';
 import type { ResultCache } from '@sabiobra/core';
 import type { Generate, JobExtraction, Verdict } from '@sabiobra/job-analyzer';
 import { TEXT_PROMPT_VERSION, type TextJob, type WrittenText, writeText } from '@sabiobra/text-writer';
+import { skillPage } from './skill-page';
 import { meter, type StageUsage } from './usage';
 
 export interface TextRunInput {
   skill: Skill;
   extraction: JobExtraction;
+  /** The page the job was read from; sent only while the skill reads it. */
+  capture: PageCapture;
   /** About me with the skill's materials. */
   aboutMe: string;
   model: ModelChoice;
@@ -35,6 +38,7 @@ export function textKey(input: TextRunInput): string {
     input.aboutMe.trim(),
     input.skill.instruction.trim(),
     input.skill.rules.onlySupported,
+    skillPage(input.skill, input.capture),
   ]);
 }
 
@@ -42,7 +46,7 @@ export function textKey(input: TextRunInput): string {
  * The key of a skill run that writes a text, known before the job is read: the key before it
  * stands for the page, the analysis and any CV, the rest for what the text adds to them.
  */
-export function textRunKey(previousKey: string, run: Omit<TextRunInput, 'extraction'>): string {
+export function textRunKey(previousKey: string, run: Omit<TextRunInput, 'extraction' | 'capture'>): string {
   return JSON.stringify([
     previousKey,
     TEXT_PROMPT_VERSION,
@@ -51,6 +55,7 @@ export function textRunKey(previousKey: string, run: Omit<TextRunInput, 'extract
     run.skill.instruction.trim(),
     run.skill.stopWhenNotFit,
     run.skill.rules.onlySupported,
+    run.skill.readPage,
   ]);
 }
 
@@ -77,6 +82,7 @@ export async function writeJobText(
         aboutMe: input.aboutMe,
         skillInstruction: input.skill.instruction,
         rules: input.skill.rules,
+        page: skillPage(input.skill, input.capture),
       },
       input.model.model,
       signal,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { TextFact } from '@sabiobra/text-writer';
+import type { PageQuote, TextFact } from '@sabiobra/text-writer';
 
 /** Copies a text the user prepared to the clipboard; nothing is sent. Says so when the copy fails. */
 export function CopyButton(props: { text: string; label?: string }) {
@@ -102,5 +102,23 @@ export function FactsOpenNote(props: { open: boolean; what: string }) {
       This skill lets the {props.what} say what your background does not show, such as a reason to join. Check it before you send
       it.
     </p>
+  );
+}
+
+/**
+ * What the writing took from the job page: the quotes code found on it, to check that the use of
+ * them is fair (PROJECT.md §10.3). Nothing when the skill did not read the page or used nothing.
+ */
+export function PageQuotesNote(props: { quotes: readonly PageQuote[] }) {
+  if (props.quotes.length === 0) return null;
+  return (
+    <div className="cv-note cv-note-check" role="note">
+      From the page — check:
+      <ul>
+        {props.quotes.map((quote) => (
+          <li key={`${quote.blockId}\n${quote.quote}`}>“{quote.quote}”</li>
+        ))}
+      </ul>
+    </div>
   );
 }

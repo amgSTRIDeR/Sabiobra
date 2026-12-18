@@ -19,7 +19,7 @@ import { tailoredFileName } from '@/utils/cv-file-name';
 import type { LetterResult, LetterSource } from '@/utils/write-letter';
 import { DownloadIcon, Line, LineEditor, Runs, savePdf } from './DocumentLines';
 import { TimelineStep } from './Timeline';
-import { BasedOn, CopyButton, FactsOpenNote, PlaceholderNote } from './WrittenParts';
+import { BasedOn, CopyButton, FactsOpenNote, PageQuotesNote, PlaceholderNote } from './WrittenParts';
 
 /** The part whose editor is open: an edit of a part, or a new part after one. */
 type OpenEditor = { mode: 'edit'; line: LetterLine } | { mode: 'add'; after: LetterPart };
@@ -88,6 +88,7 @@ export function LetterStep(props: {
         />
         <FactsOpenNote open={letter.factsOpen} what="letter" />
         <BasedOn facts={letter.written.facts} />
+        <PageQuotesNote quotes={letter.written.pageQuotes} />
       </section>
     </TimelineStep>
   );

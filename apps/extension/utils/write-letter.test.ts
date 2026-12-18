@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_FORM_CARD, RECOMMENDED_RULES } from '@sabiobra/contracts';
-import type { DocumentLibrary, GenerateRequest, GenerateResult, LibraryFile, ModelChoice, Skill } from '@sabiobra/contracts';
+import type {
+  DocumentLibrary,
+  GenerateRequest,
+  GenerateResult,
+  LibraryFile,
+  ModelChoice,
+  PageCapture,
+  Skill,
+} from '@sabiobra/contracts';
 import { ResultCache } from '@sabiobra/core';
 import type { JobExtraction } from '@sabiobra/job-analyzer';
 import type { WrittenLetter } from '@sabiobra/text-writer';
@@ -55,10 +63,20 @@ const extraction: JobExtraction = {
   requirements: [{ text: 'React', importance: 'required', category: 'skill', sourceBlockIds: ['b2'] }],
 };
 
+const capture: PageCapture = {
+  url: 'https://jobs.example.com/1',
+  title: 'Frontend Engineer',
+  language: 'en',
+  blocks: [{ id: 'b2', kind: 'text', text: 'Brightloop makes budgeting tools for students.' }],
+  truncated: false,
+  selectedBlockIds: [],
+};
+
 const input: LetterRunInput = {
   skill,
   library,
   extraction,
+  capture,
   aboutMe: 'Built React apps.\nLives in Lisbon.',
   model: haiku,
   today: '2026-12-17',
@@ -154,7 +172,7 @@ describe('letterKey', () => {
 });
 
 describe('letterRunKey', () => {
-  const { extraction: _extraction, ...run } = input;
+  const { extraction: _extraction, capture: _capture, ...run } = input;
 
   it('extends the key of what runs before it with what the letter depends on besides the job', () => {
     const key = letterRunKey('fit-key', run);
@@ -163,6 +181,7 @@ describe('letterRunKey', () => {
     expect(letterRunKey('fit-key', { ...run, skill: { ...skill, stopWhenNotFit: false } })).not.toBe(key);
     expect(letterRunKey('fit-key', { ...run, skill: { ...skill, fileIds: [second.id] } })).not.toBe(key);
     expect(letterRunKey('fit-key', { ...run, today: '2026-12-18' })).not.toBe(key);
+    expect(letterRunKey('fit-key', { ...run, skill: { ...skill, readPage: !skill.readPage } })).not.toBe(key);
   });
 });
 
@@ -196,5 +215,24 @@ describe('letterKey with the base', () => {
     const key = letterKey(fromText);
     expect(letterKey({ ...fromText, card: { ...EMPTY_FORM_CARD, fullName: 'Sam Okafor' } })).not.toBe(key);
     expect(letterKey({ ...fromText, skill: { ...fromText.skill, letterTextId: null } })).not.toBe(key);
+  });
+});
+
+describe('writeJobLetter with the page', () => {
+  it('sends the page only while the skill reads it, keys on it, and returns the quotes', async () => {
+    const quiet = answering({ paragraphs: [['Hi.']], factIds: [] });
+    await writeJobLetter(quiet, new ResultCache<WrittenLetter>(5), input, signal);
+    expect(sent(quiet)).not.toContain('budgeting tools');
+
+    const reading = { ...input, skill: { ...skill, readPage: true } };
+    const other = { ...capture, blocks: [{ id: 'b2', kind: 'text' as const, text: 'Other.' }] };
+    expect(letterKey(reading)).not.toBe(letterKey(input));
+    expect(letterKey({ ...reading, capture: other })).not.toBe(letterKey(reading));
+    expect(letterKey({ ...input, capture: other })).toBe(letterKey(input));
+
+    const generate = answering({ paragraphs: [['Hi.']], factIds: [], pageQuotes: [{ blockId: 'b2', quote: 'budgeting tools' }] });
+    const { outcome } = await writeJobLetter(generate, new ResultCache<WrittenLetter>(5), reading, signal);
+    expect(sent(generate)).toContain('Brightloop makes budgeting tools for students.');
+    expect(outcome.written.pageQuotes).toEqual([{ blockId: 'b2', quote: 'budgeting tools' }]);
   });
 });

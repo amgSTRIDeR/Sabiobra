@@ -299,6 +299,24 @@ function SkillCard(props: {
               />{' '}
               Stop when the job is not a fit
             </label>
+            {(draft.capabilities.includes('cover-letter') || draft.capabilities.includes('text')) && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.readPage}
+                    onChange={(event) => change({ ...draft, readPage: event.target.checked })}
+                  />{' '}
+                  Read the page for the letter and text
+                </label>
+                <p>
+                  <small>
+                    The letter and text can then use what the page says about the company and answer its questions, such as why
+                    you want to join; the panel shows the quotes to check. About 2–6k more input tokens a request.
+                  </small>
+                </p>
+              </>
+            )}
           </fieldset>
 
           {draft.capabilities.includes('cv') && (
