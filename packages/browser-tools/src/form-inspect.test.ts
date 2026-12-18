@@ -210,12 +210,11 @@ describe('inspectForm', () => {
     ).toEqual([null, null, null, null, null]);
   });
 
-  it('marks file uploads and widgets that need clicks as unsupported', () => {
+  it('marks file uploads and widgets it cannot drive as unsupported', () => {
     expect(
       fields(`
         <label>Resume <input type="file" name="resume"></label>
-        <input name="loc" role="combobox" aria-label="Location">
-        <input name="tz" aria-autocomplete="list" aria-label="Time zone">
+        <input name="day" aria-haspopup="dialog" aria-label="Start date">
         <input type="color" name="c"><input type="range" name="r"><input type="time" name="t">`).map((field) => [
         field.kind,
         field.unsupported,
@@ -227,8 +226,40 @@ describe('inspectForm', () => {
       ['text', 'widget', null],
       ['text', 'widget', null],
       ['text', 'widget', null],
-      ['text', 'widget', null],
     ]);
+  });
+
+  it('describes autocompletes as comboboxes', () => {
+    expect(
+      fields(`
+        <input name="loc" role="combobox" aria-label="Location" value="Montevideo">
+        <input name="tz" aria-autocomplete="list" aria-label="Time zone">
+        <input name="lang" aria-haspopup="listbox" aria-label="Language">`),
+    ).toEqual([
+      expect.objectContaining({ kind: 'combobox', label: 'Location', filled: true, unsupported: null, options: [] }),
+      expect.objectContaining({ kind: 'combobox', label: 'Time zone', filled: false }),
+      expect.objectContaining({ kind: 'combobox', label: 'Language', filled: false }),
+    ]);
+  });
+
+  it('describes a Material UI select by the text before it, without its hidden input or its value', () => {
+    const { inspection, elements } = inspect(`
+      <div><p>Country*</p><div class="MuiFormControl-root"><label id="country-label"></label>
+        <div class="MuiInputBase-root"><div role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="country-label country" id="country" tabindex="0"><span class="notranslate">​</span></div><input aria-hidden="true" tabindex="-1" class="MuiSelect-nativeInput" value=""></div></div></div>
+      <div><p>Seniority</p><div><div role="combobox" aria-haspopup="listbox" aria-labelledby="seniority" id="seniority" tabindex="0">Senior</div><input aria-hidden="true" tabindex="-1" value="senior"></div></div>
+      <div><p>Team</p><div role="button" aria-haspopup="listbox" aria-disabled="true" tabindex="0"></div></div>`);
+
+    expect(inspection.fields).toEqual([
+      expect.objectContaining({ id: 'f1', kind: 'combobox', label: 'Country', filled: false, required: false }),
+      expect.objectContaining({ id: 'f2', kind: 'combobox', label: 'Seniority', filled: true }),
+    ]);
+    expect(elements.get('f1')?.[0]?.id).toBe('country');
+  });
+
+  it('keeps one field for a combobox wrapper with an input inside', () => {
+    expect(
+      fields('<div role="combobox" aria-haspopup="listbox"><input aria-autocomplete="list" aria-label="City"></div>'),
+    ).toEqual([expect.objectContaining({ kind: 'combobox', label: 'City' })]);
   });
 
   it('keeps the element of every field for the later fill', () => {

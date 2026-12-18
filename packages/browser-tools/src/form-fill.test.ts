@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 describe('fillForm', () => {
-  it('fills text, textarea, select, radio and checkbox fields, firing the events the page listens to', () => {
+  it('fills text, textarea, select, radio and checkbox fields, firing the events the page listens to', async () => {
     setForm(`
       <input name="email">
       <textarea name="about"></textarea>
@@ -44,7 +44,7 @@ describe('fillForm', () => {
       <label><input type="checkbox" name="relocate"> Willing to relocate</label>`);
     const events = recordEvents();
 
-    const result = fill(
+    const result = await fill(
       write('f1', 'jordan@example.com'),
       write('f2', 'Hello'),
       write('f3', 'UY'),
@@ -77,7 +77,7 @@ describe('fillForm', () => {
     ]);
   });
 
-  it('sets a controlled input through the native setter, past a value property of its own', () => {
+  it('sets a controlled input through the native setter, past a value property of its own', async () => {
     setForm('<input name="city">');
     const input = $<HTMLInputElement>('[name=city]');
     // Like React's value tracker: a setter on the element itself that swallows the change.
@@ -88,29 +88,32 @@ describe('fillForm', () => {
       set: (value: string) => swallowed.push(value),
     });
 
-    expect(fill(write('f1', 'Montevideo'))).toMatchObject({ status: 'done' });
+    expect(await fill(write('f1', 'Montevideo'))).toMatchObject({ status: 'done' });
     expect(input.value).toBe('Montevideo');
     expect(swallowed).toEqual([]);
   });
 
-  it('leaves a checkbox that is already checked alone', () => {
+  it('leaves a checkbox that is already checked alone', async () => {
     setForm('<label><input type="checkbox" name="remote" checked> Remote</label>');
     registry = registerForm(inspectForm(document), REVISION);
     const events = recordEvents();
 
-    expect(fill(write('f1', 'checked', true))).toMatchObject({ status: 'done' });
+    expect(await fill(write('f1', 'checked', true))).toMatchObject({ status: 'done' });
     expect($<HTMLInputElement>('[name=remote]').checked).toBe(true);
     expect(events).toEqual([]);
   });
 
-  it('reports a value the page changed back as not verified', () => {
+  it('reports a value the page changed back as not verified', async () => {
     setForm('<input name="phone">');
     const input = $<HTMLInputElement>('[name=phone]');
     input.addEventListener('input', () => {
       input.value = input.value.replace(/\D/g, '');
     });
 
-    expect(fill(write('f1', '+598 99'))).toEqual({ status: 'done', outcomes: [{ fieldId: 'f1', outcome: 'not_verified' }] });
+    expect(await fill(write('f1', '+598 99'))).toEqual({
+      status: 'done',
+      outcomes: [{ fieldId: 'f1', outcome: 'not_verified' }],
+    });
   });
 
   describe('writes nothing when the page is not as inspected', () => {
@@ -122,34 +125,34 @@ describe('fillForm', () => {
       ['a field changed its type', () => $<HTMLInputElement>('[name=b]').setAttribute('type', 'password')],
     ];
 
-    it.each(cases)('%s', (_name, change) => {
+    it.each(cases)('%s', async (_name, change) => {
       setForm('<input name="a"><input name="b">');
       change();
 
-      expect(fill(write('f1', 'one'), write('f2', 'two'))).toEqual({ status: 'page_changed' });
+      expect(await fill(write('f1', 'one'), write('f2', 'two'))).toEqual({ status: 'page_changed' });
       expect($<HTMLInputElement>('[name=a]').value).toBe('');
     });
 
-    it('another revision', () => {
+    it('another revision', async () => {
       setForm('<input name="a">');
 
-      expect(fillForm(registry, { revision: '00000000-0000-4000-8000-000000000002', writes: [write('f1', 'x')] })).toEqual({
+      expect(await fillForm(registry, { revision: '00000000-0000-4000-8000-000000000002', writes: [write('f1', 'x')] })).toEqual({
         status: 'page_changed',
       });
       expect($<HTMLInputElement>('[name=a]').value).toBe('');
     });
 
-    it('no inspection in this document', () => {
-      expect(fillForm(undefined, { revision: REVISION, writes: [write('f1', 'x')] })).toEqual({ status: 'page_changed' });
+    it('no inspection in this document', async () => {
+      expect(await fillForm(undefined, { revision: REVISION, writes: [write('f1', 'x')] })).toEqual({ status: 'page_changed' });
     });
   });
 
-  it('replaces a value that was there at inspection only when the user chose to', () => {
+  it('replaces a value that was there at inspection only when the user chose to', async () => {
     setForm('<input name="city" value="Buenos Aires">');
 
-    expect(fill(write('f1', 'Montevideo'))).toEqual({ status: 'invalid' });
+    expect(await fill(write('f1', 'Montevideo'))).toEqual({ status: 'invalid' });
     expect($<HTMLInputElement>('[name=city]').value).toBe('Buenos Aires');
-    expect(fill(write('f1', 'Montevideo', true))).toMatchObject({ status: 'done' });
+    expect(await fill(write('f1', 'Montevideo', true))).toMatchObject({ status: 'done' });
     expect($<HTMLInputElement>('[name=city]').value).toBe('Montevideo');
   });
 
@@ -164,12 +167,153 @@ describe('fillForm', () => {
       '<input type="checkbox" name="g" value="1"><input type="checkbox" name="g" value="2">',
       write('f1', '1'),
     ],
-  ])('rejects %s and writes nothing', (_name, html, bad) => {
+  ])('rejects %s and writes nothing', async (_name, html, bad) => {
     setForm(`<input name="ok">${html}`);
     const ok = write('f1', 'fine');
     const writes = bad.fieldId === 'f1' ? [{ ...bad, fieldId: 'f2' }, { ...ok }] : [ok, bad];
 
-    expect(fill(...writes)).toEqual({ status: 'invalid' });
+    expect(await fill(...writes)).toEqual({ status: 'invalid' });
     expect($<HTMLInputElement>('[name=ok]').value).toBe('');
+  });
+});
+
+/**
+ * A Material UI style select: a div that opens on mousedown, its options in a list added to the end
+ * of the body; a click on an option shows it in the div and closes the list.
+ */
+function customSelect(label: string, options: string[]): HTMLElement {
+  const host = document.createElement('div');
+  host.innerHTML = `<p>${label}</p><div><div role="combobox" aria-haspopup="listbox" tabindex="0"><span>\u200b</span></div><input aria-hidden="true" tabindex="-1" value=""></div>`;
+  document.body.append(host);
+  const select = host.querySelector<HTMLElement>('[role=combobox]') as HTMLElement;
+  const stored = host.querySelector<HTMLInputElement>('input') as HTMLInputElement;
+  select.addEventListener('mousedown', () => {
+    // Opens a moment later, as a framework would after a render.
+    setTimeout(() => {
+      const list = document.createElement('ul');
+      list.setAttribute('role', 'listbox');
+      for (const text of options) {
+        const option = document.createElement('li');
+        option.setAttribute('role', 'option');
+        option.textContent = text;
+        option.addEventListener('click', () => {
+          select.textContent = text;
+          stored.value = text.toLowerCase();
+          list.remove();
+        });
+        list.append(option);
+      }
+      document.body.append(list);
+    }, 20);
+  });
+  return select;
+}
+
+/** An autocomplete: typing shows the options that contain the text; a click puts the option in the input. */
+function autocomplete(label: string, options: string[]): HTMLInputElement {
+  const host = document.createElement('div');
+  host.innerHTML = `<label>${label} <input role="combobox" aria-autocomplete="list" aria-controls="ac-list" name="ac"></label>`;
+  document.body.append(host);
+  const input = host.querySelector('input') as HTMLInputElement;
+  input.addEventListener('input', () => {
+    document.getElementById('ac-list')?.remove();
+    const list = document.createElement('ul');
+    list.id = 'ac-list';
+    list.setAttribute('role', 'listbox');
+    for (const text of options.filter((each) => each.toLowerCase().includes(input.value.toLowerCase()))) {
+      const option = document.createElement('li');
+      option.setAttribute('role', 'option');
+      option.textContent = text;
+      option.addEventListener('click', () => {
+        input.value = text;
+        // What the site keeps: only a chosen option counts, not typed text.
+        input.dataset.chosen = text;
+        list.remove();
+      });
+      list.append(option);
+    }
+    document.body.append(list);
+  });
+  return input;
+}
+
+describe('fillForm with custom selects', () => {
+  const register = () => {
+    registry = registerForm(inspectForm(document), REVISION);
+  };
+
+  it('opens a custom select and picks the option with the text, ignoring case', async () => {
+    const select = customSelect('Country', ['Argentina', 'Uruguay', 'Uruguay (other)']);
+    register();
+
+    expect(await fill(write('f1', 'uruguay'))).toEqual({ status: 'done', outcomes: [{ fieldId: 'f1', outcome: 'filled' }] });
+    expect(select.textContent).toBe('Uruguay');
+    expect(document.querySelector('[role=listbox]')).toBeNull();
+  });
+
+  it('picks the one option that starts with the text when none matches it whole', async () => {
+    const select = customSelect('Visa sponsorship', ['Yes, I will need it', 'No, I will not']);
+    register();
+
+    expect(await fill(write('f1', 'No'))).toMatchObject({ status: 'done', outcomes: [{ outcome: 'filled' }] });
+    expect(select.textContent).toBe('No, I will not');
+  });
+
+  it('types into an autocomplete and picks the matching option', async () => {
+    const input = autocomplete('City', ['Montevideo', 'Monterrey', 'Madrid']);
+    register();
+
+    expect(await fill(write('f1', 'Montevideo'))).toMatchObject({ status: 'done', outcomes: [{ outcome: 'filled' }] });
+    expect(input.value).toBe('Montevideo');
+    expect(input.dataset.chosen).toBe('Montevideo');
+  });
+
+  it('leaves the field as it was when no option fits, and closes the list', async () => {
+    const select = customSelect('Country', ['Argentina', 'Brazil']);
+    const input = autocomplete('City', ['Madrid', 'Monterrey', 'Montevideo']);
+    register();
+    const closed: string[] = [];
+    document.addEventListener('keydown', (event) => closed.push(event.key));
+
+    expect(await fill(write('f1', 'Uruguay'), write('f2', 'Mont'))).toEqual({
+      status: 'done',
+      outcomes: [
+        { fieldId: 'f1', outcome: 'not_verified' },
+        { fieldId: 'f2', outcome: 'not_verified' },
+      ],
+    });
+    expect(select.textContent).toBe('\u200b');
+    expect(input.value).toBe('');
+    expect(closed).toContain('Escape');
+  });
+
+  it('gives up on a select that never opens', async () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<p>Team</p><div role="combobox" aria-haspopup="listbox" tabindex="0"></div>';
+    document.body.append(host);
+    register();
+
+    expect(await fill(write('f1', 'Platform'))).toEqual({
+      status: 'done',
+      outcomes: [{ fieldId: 'f1', outcome: 'not_verified' }],
+    });
+  });
+
+  it('does not click an option of a list that was open before', async () => {
+    const other = document.createElement('ul');
+    other.setAttribute('role', 'listbox');
+    other.innerHTML = '<li role="option">Uruguay</li>';
+    let clicked = false;
+    other.querySelector('li')?.addEventListener('click', () => {
+      clicked = true;
+    });
+    document.body.append(other);
+    const host = document.createElement('div');
+    host.innerHTML = '<p>Country</p><div role="combobox" aria-haspopup="listbox" tabindex="0"></div>';
+    document.body.append(host);
+    register();
+
+    expect(await fill(write('f1', 'Uruguay'))).toMatchObject({ outcomes: [{ outcome: 'not_verified' }] });
+    expect(clicked).toBe(false);
   });
 });

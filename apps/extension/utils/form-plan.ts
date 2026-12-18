@@ -147,6 +147,7 @@ function valueForField(field: FormField, key: FormKey, card: FormCard): string |
       return key === 'availableFrom' ? value : null;
     case 'number':
       return onlyNumber(value);
+    case 'combobox':
     case 'text':
     case 'textarea':
       return fitting(field, YES_NO_KEYS.has(key) ? (value === 'yes' ? 'Yes' : 'No') : value);

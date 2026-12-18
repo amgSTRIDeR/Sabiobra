@@ -101,8 +101,23 @@ export function inspectForm(document: Document): InspectedForm {
     return added;
   };
 
-  const controls = [...document.querySelectorAll<Control>('input, select, textarea')];
-  for (const control of controls) {
+  const found = [
+    ...document.querySelectorAll<HTMLElement>('input, select, textarea, [role="combobox"], [aria-haspopup="listbox"]'),
+  ];
+  // A hidden input that only stores a custom widget's value, as Material UI keeps one, is not a field.
+  const controls = found.filter(
+    (element): element is Control => isControl(element) && element.getAttribute('aria-hidden') !== 'true',
+  );
+  for (const element of found) {
+    if (!isControl(element)) {
+      // A custom select drawn without a native control; a wrapper around an input is described by that input.
+      if (element.querySelector(FIELD_SELECTOR) === null && isUsable(element, view)) {
+        add(describeCombobox(element, document), [element]);
+      }
+      continue;
+    }
+    const control = element;
+    if (control.getAttribute('aria-hidden') === 'true') continue;
     if (isInput(control) && SKIPPED_TYPES.has(control.type)) continue;
     if (!isUsable(control, view)) continue;
 
@@ -169,7 +184,7 @@ function describeControl(control: Control, document: Document): Omit<FormField, 
     kind = 'text';
     unsupported = 'file';
   } else if (TEXT_KINDS.has(control.type)) {
-    kind = control.type === 'search' ? 'text' : (control.type as FormFieldKind);
+    kind = isCombobox(control) ? 'combobox' : control.type === 'search' ? 'text' : (control.type as FormFieldKind);
   } else {
     kind = 'text';
     unsupported = 'widget';
@@ -236,21 +251,60 @@ function isSensitive(base: { label: string; name: string; autocomplete: string; 
   return SENSITIVE_WORDS.test(words([base.label, base.name, base.placeholder].join(' ')));
 }
 
-function isWidget(control: Control): boolean {
-  const popup = control.getAttribute('aria-haspopup');
+/** An input that opens a list of options to choose from: an autocomplete or a custom select. */
+function isCombobox(control: Control): boolean {
   const autocomplete = control.getAttribute('aria-autocomplete');
   return (
     control.getAttribute('role') === 'combobox' ||
     autocomplete === 'list' ||
     autocomplete === 'both' ||
-    (popup !== null && popup !== 'false')
+    control.getAttribute('aria-haspopup') === 'listbox'
   );
 }
 
+/** A control that opens something else, such as a date picker dialog, which the engine does not drive. */
+function isWidget(control: Control): boolean {
+  const popup = control.getAttribute('aria-haspopup');
+  return !isCombobox(control) && popup !== null && popup !== 'false';
+}
+
+/**
+ * A custom select without a native control (Material UI, for one): named by its label or the text
+ * before it, never by its own text, which is the value chosen.
+ */
+function describeCombobox(element: HTMLElement, document: Document): Omit<FormField, 'id'> {
+  const aria = cleanLabel(element.getAttribute('aria-label') ?? '');
+  const label = labelledBy(element, document, element.id) || aria || textBefore(element);
+  const base = {
+    label: clip(label, 300),
+    name: clip(element.getAttribute('name') ?? '', 200),
+    autocomplete: '',
+    placeholder: '',
+    required: element.getAttribute('aria-required') === 'true',
+    maxLength: null,
+  };
+  const sensitive = isSensitive(base);
+  return {
+    ...base,
+    kind: 'combobox',
+    options: [],
+    filled: sensitive ? null : comboboxFilled(element),
+    unsupported: sensitive ? 'sensitive' : null,
+  };
+}
+
+/** Whether a custom select shows a choice: by the hidden input that keeps its value, else by its own text. */
+function comboboxFilled(element: HTMLElement): boolean {
+  const stored = element.parentElement?.querySelector<HTMLInputElement>('input[aria-hidden="true"]');
+  if (stored) return stored.value !== '';
+  return (element.textContent ?? '').replace(/[\s\u200b]+/g, '') !== '';
+}
+
 /** Visible, enabled and writable: only such fields are described. */
-export function isUsable(control: Control, view: Window): boolean {
-  if (control.disabled || control.matches(':disabled') || control.closest('fieldset[disabled]')) return false;
-  if ('readOnly' in control && control.readOnly) return false;
+export function isUsable(control: Element, view: Window): boolean {
+  if ((control as Partial<HTMLInputElement>).disabled === true || control.matches(':disabled')) return false;
+  if (control.closest('fieldset[disabled]') || control.getAttribute('aria-disabled') === 'true') return false;
+  if ((control as Partial<HTMLInputElement>).readOnly === true) return false;
   for (let element: Element | null = control; element; element = element.parentElement) {
     if (element.hasAttribute('hidden')) return false;
     const style = view.getComputedStyle(element);
@@ -306,8 +360,13 @@ function groupLabelOf(control: HTMLInputElement, document: Document): string {
   return byLegend !== '' ? byLegend : textBefore(container ?? control);
 }
 
-function labelledBy(element: Element, document: Document): string {
-  const ids = element.getAttribute('aria-labelledby')?.split(/\s+/).filter(Boolean) ?? [];
+/** The text of the elements `aria-labelledby` names, leaving out `self`: a custom select names itself for its value. */
+function labelledBy(element: Element, document: Document, self = ''): string {
+  const ids =
+    element
+      .getAttribute('aria-labelledby')
+      ?.split(/\s+/)
+      .filter((id) => id !== '' && id !== self) ?? [];
   const parts = ids.flatMap((id) => {
     const target = document.getElementById(id);
     return target ? [textOf(target)] : [];
@@ -364,6 +423,10 @@ function clip(text: string, max: number): string {
 // Tag checks instead of `instanceof`: a field may come from another realm, such as a same-origin frame.
 function isInput(control: Control): control is HTMLInputElement {
   return control.localName === 'input';
+}
+
+function isControl(element: Element): element is Control {
+  return element.localName === 'input' || element.localName === 'select' || element.localName === 'textarea';
 }
 
 function isSelect(control: Control): control is HTMLSelectElement {

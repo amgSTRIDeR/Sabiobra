@@ -194,6 +194,12 @@ describe('planFill', () => {
     ).toMatchObject({ value: 'UY', selected: true });
   });
 
+  it('proposes the text of the option to choose for a custom select', () => {
+    expect(planOf({ kind: 'combobox', label: 'Country' })).toMatchObject({ value: 'Uruguay', status: 'ready' });
+    expect(planOf({ kind: 'combobox', label: 'Do you require sponsorship?' })).toMatchObject({ value: 'No' });
+    expect(planOf({ kind: 'combobox', label: 'Location' })).toMatchObject({ value: 'Montevideo, Uruguay' });
+  });
+
   it('marks a choice needs_input when no option matches the card', () => {
     expect(planOf({ kind: 'select', label: 'Country', options: [{ value: 'AR', label: 'Argentina' }] })).toMatchObject({
       value: null,

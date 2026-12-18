@@ -70,7 +70,7 @@ Local models and runtimes (ADR 0004), automatic form submission, bulk or autonom
 | Facts from the user's own documents and About me (ADR 0003) | The user's CVs already hold the facts and the design |
 | Only security rules locked; fact, claim and length rules recommended and switchable per skill (ADR 0007) | The user decides what their documents say; the app protects them from others |
 | DOM-first field mapping; LLM only for ambiguous fields | Cheaper, faster and more reliable than model-driven page control |
-| No automatic Submit; no `click` or `navigate` | Limits the consequences of errors |
+| No automatic Submit; no `navigate`; clicks only to open an approved custom select and choose its option (ADR 0010) | Limits the consequences of errors |
 | PDFs read with pdf.js and rendered with pdf-lib from measured values (ADR 0003) | Keeps the user's format and design |
 | Cross-origin form frames via `optional_host_permissions` per exact origin | Many forms are embedded iframes; narrow, user-approved access instead of `<all_urls>` |
 | FSL-1.1-MIT license (ADR 0004) | Open source code for reading and use; no competing copies for two years per version |
@@ -321,7 +321,7 @@ One request with About me, the criteria, the job (the extraction when one exists
 
 A separate button outside skills. **Goal:** propose and safely fill an application form on any site from the form card, with answers to its questions written under the instruction for forms.
 
-**Field discovery.** The engine describes only visible, enabled fields (`input`, `textarea`, `select`, radio and checkbox groups): label, `autocomplete`, name, type, options, required flag, constraints and local opaque IDs. Current values are never read, only whether a field holds one. Mapping to form card keys uses a dictionary and standard HTML attributes, without the model. Passwords, one-time codes, payment data and ID numbers are never read or written; legal consents are left to the user (ADR 0010).
+**Field discovery.** The engine describes only visible, enabled fields (`input`, `textarea`, `select`, radio and checkbox groups, custom selects and autocompletes): label (else the text shown before the field), `autocomplete`, name, type, options, required flag, constraints and local opaque IDs. Current values are never read, only whether a field holds one. Mapping to form card keys uses a dictionary and standard HTML attributes, without the model. Passwords, one-time codes, payment data and ID numbers are never read or written; legal consents are left to the user (ADR 0010).
 
 **Answers.** Free-text questions, and choice questions the form card does not answer, go to the model in one request with their labels and options, the page text as data, Background and the instruction for forms (§9.1); never the form card. Each answer is a text, an option value of the form, or left to the user; code checks the option, the length and the cited facts. Under a written answer the user can say what to change, and one request rewrites that answer only; the note counts as a source of facts for it (ADR 0010).
 
@@ -330,7 +330,7 @@ A separate button outside skills. **Goal:** propose and safely fill an applicati
 | Supported | Not supported (marked `unsupported`, filled manually) |
 | --- | --- |
 | Standard HTML forms; React/Vue/Angular controlled inputs | Closed Shadow DOM, canvas-based widgets |
-| Native `select`, radio and checkbox groups | Custom comboboxes, date pickers and autocompletes that need clicks |
+| Native `select`, radio and checkbox groups; custom selects and autocompletes, by the text of their option (ADR 0010) | Date pickers and other widgets that open a dialog |
 | Open Shadow DOM | File upload — the user attaches the CV |
 | Same-origin iframes | Multi-step navigation — the user moves on and runs Autofill again |
 | Cross-origin iframes after a per-origin grant | CAPTCHA and anti-bot challenges |

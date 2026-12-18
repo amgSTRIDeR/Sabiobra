@@ -12,12 +12,14 @@ export const formFieldKindSchema = z.enum([
   'checkbox',
   'radio-group',
   'checkbox-group',
+  /** A custom select or autocomplete: its options show only once it is opened, so the value is the option's text. */
+  'combobox',
 ]);
 
 /**
  * Why a field is left to the user (PROJECT.md §10.6): `sensitive` is a denylisted category (passwords,
  * payment, ID numbers, medical, demographic, legal consent), `file` an upload, `widget` a control
- * that needs clicks or an input type the engine does not fill.
+ * the engine cannot drive, such as a date picker or an input type it does not fill.
  */
 export const unsupportedReasonSchema = z.enum(['sensitive', 'file', 'widget']);
 
