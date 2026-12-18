@@ -115,7 +115,8 @@ const KEY_PATTERNS: Array<[FormKey, RegExp]> = [
   ['needsSponsorship', /\bsponsor(ship)?\b|\bvisa\b/],
   ['willingToRelocate', /\breloca(te|tion)\b/],
   ['noticePeriod', /\bnotice\b/],
-  ['availableFrom', /\bstart date\b|\bavailab(le|ility)\b|\bwhen can you start\b|\bearliest start\b/],
+  // "Available" alone also asks about travel or overtime: only with "start" or "from" is it a date.
+  ['availableFrom', /\bstart date\b|\bavailability\b|\bavailable (to start|from)\b|\bwhen can you start\b|\bearliest start\b/],
   ['salaryExpectation', /\bsalary\b|\bcompensation\b|\b(desired|expected) pay\b/],
 ];
 
@@ -125,7 +126,7 @@ const OTHER_PARTY =
 
 /**
  * The form key a field asks for, from its `autocomplete` token, else the words of its label, name or
- * placeholder. Words that point to two keys, such as "available to relocate", leave it unmapped.
+ * placeholder. Words that point to two keys leave it unmapped.
  */
 export function keyOfField(field: FormField): FormKey | null {
   const tokens = field.autocomplete.toLowerCase().split(/\s+/);

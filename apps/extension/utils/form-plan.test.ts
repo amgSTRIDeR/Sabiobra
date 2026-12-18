@@ -70,8 +70,11 @@ describe('keyOfField', () => {
     [{ label: 'Are you legally authorized to work in the US?' }, 'workAuthorization'],
     [{ label: 'Will you now or in the future require visa sponsorship?' }, 'needsSponsorship'],
     [{ label: 'Are you willing to relocate?' }, 'willingToRelocate'],
+    [{ label: 'Are you available to relocate?' }, 'willingToRelocate'],
     [{ label: 'Notice period' }, 'noticePeriod'],
     [{ label: 'Earliest start date' }, 'availableFrom'],
+    [{ label: 'Availability' }, 'availableFrom'],
+    [{ label: 'When are you available to start?' }, 'availableFrom'],
     [{ label: 'Desired salary' }, 'salaryExpectation'],
     [{ label: '', name: 'candidate_email', placeholder: 'Email' }, 'email'],
   ])('maps %o to %s', (overrides, key) => {
@@ -84,7 +87,8 @@ describe('keyOfField', () => {
     [{ label: 'Emergency contact phone' }],
     [{ label: 'Hiring manager name' }],
     [{ label: 'Country of citizenship' }],
-    [{ label: 'Are you available to relocate?' }],
+    [{ label: 'Are you available for occasional travel to client sites as needed?' }],
+    [{ label: 'Are you available to work overtime?' }],
     [{ label: 'Why do you want to work here?' }],
     [{ autocomplete: 'off', label: 'Anything else?' }],
   ])('leaves %o unmapped', (overrides) => {
