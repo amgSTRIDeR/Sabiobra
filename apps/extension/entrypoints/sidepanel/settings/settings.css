@@ -318,14 +318,17 @@ html:root[data-view="settings"][data-theme="day"] {
   border-radius: 12px;
   background: var(--field);
 }
-.settings .critbox > input {
+.settings .critbox > textarea.criterion-input {
   flex: 1;
   min-width: 0;
   border: none;
   background: transparent;
+  field-sizing: content;
+  resize: none;
+  line-height: 1.45;
 }
 /* A criterion turned off stays in the list, faded, until it is turned on again. */
-.settings .off-row > input {
+.settings .off-row > textarea {
   color: var(--muted);
   opacity: 0.6;
 }

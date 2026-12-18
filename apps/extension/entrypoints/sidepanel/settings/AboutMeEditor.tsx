@@ -101,15 +101,20 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         {rows.length === 0 && <p>No criteria yet. Add your own, or a ready one below.</p>}
         {rows.map((row) => (
           <div key={row.key} className={row.importance === 'off' ? 'critbox off-row' : 'critbox'}>
-            <input
-              type="text"
+            {/* One line of text that wraps, so a long criterion shows in full; Enter adds no line break. */}
+            <textarea
+              className="criterion-input"
+              rows={1}
               value={row.text}
-              onChange={(event) => updateRow(row.key, { text: event.target.value })}
+              onChange={(event) => updateRow(row.key, { text: event.target.value.replace(/\s*\n\s*/g, ' ') })}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.preventDefault();
+              }}
               maxLength={MAX_CRITERION}
               placeholder="Remote work from Uruguay is allowed"
               aria-label="Criterion"
               readOnly={row.rule !== undefined}
-              title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : row.text}
+              title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : undefined}
             />
             <button
               type="button"
