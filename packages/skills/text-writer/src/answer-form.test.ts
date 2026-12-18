@@ -1,0 +1,169 @@
+import { type GenerateResult, joinContinued, type Message, SchemaInvalidError } from '@sabiobra/contracts';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  answerForm,
+  buildFormRequest,
+  DEFAULT_FORM_INSTRUCTION,
+  FORM_PROMPT_VERSION,
+  type FormAnswerInput,
+  type FormQuestion,
+  parseFormAnswers,
+} from './answer-form';
+
+/** Synthetic data: no real person (PROJECT.md §14.4). */
+const questions: FormQuestion[] = [
+  { id: 'f3', label: 'Why do you want to join Northwind?', kind: 'text', options: [], maxLength: 400, sensitive: false },
+  {
+    id: 'f4',
+    label: 'How did you hear about us?',
+    kind: 'choice',
+    options: ['LinkedIn', 'A friend', 'Other'],
+    maxLength: null,
+    sensitive: false,
+  },
+  {
+    id: 'f5',
+    label: 'Gender',
+    kind: 'choice',
+    options: ['Woman', 'Man', 'Decline to answer'],
+    maxLength: null,
+    sensitive: true,
+  },
+  { id: 'f6', label: 'Years of React experience', kind: 'text', options: [], maxLength: 3, sensitive: false },
+];
+
+const input: FormAnswerInput = {
+  questions,
+  aboutMe: 'Six years of React at Example Shop.\nMoved the main app from Angular 20 to 21.',
+  instruction: '',
+  page: {
+    title: 'Senior Frontend Engineer · Northwind',
+    blocks: [{ id: 'b1', kind: 'text', text: 'Northwind builds checkout for shops.' }],
+  },
+};
+
+const facts = [
+  { id: 'f1', text: 'Six years of React at Example Shop.' },
+  { id: 'f2', text: 'Moved the main app from Angular 20 to 21.' },
+];
+
+function result(content: unknown): GenerateResult {
+  return {
+    content: typeof content === 'string' ? content : JSON.stringify(content),
+    finishReason: 'stop',
+    usage: { promptTokens: null, outputTokens: null, totalDurationMs: null },
+  };
+}
+
+function userText(messages: Message[]): string {
+  return joinContinued(messages.slice(1))
+    .map((message) => message.content)
+    .join('');
+}
+
+const answer = (questionId: string, value: string | null, guess = false, factIds: string[] = []) => ({
+  questionId,
+  answer: value,
+  guess,
+  factIds,
+});
+
+describe('buildFormRequest', () => {
+  const request = buildFormRequest(input, 'model-x');
+
+  it('sends the questions, the facts and the page as data, never the form card', () => {
+    const text = userText(request.messages);
+    expect(text).toContain('Why do you want to join Northwind?');
+    expect(text).toContain('Decline to answer');
+    expect(text).toContain('"f1"');
+    expect(text).toContain('Northwind builds checkout for shops.');
+    expect(request.model).toBe('model-x');
+    expect(request.responseSchema).toBeDefined();
+  });
+
+  it('uses the default instruction when the user has none, and the user\x27s own otherwise', () => {
+    expect(userText(request.messages)).toContain(DEFAULT_FORM_INSTRUCTION.split('\n')[0]);
+    const own = buildFormRequest({ ...input, instruction: 'Answer in one sentence.' }, 'model-x');
+    expect(userText(own.messages)).toContain('Answer in one sentence.');
+    expect(userText(own.messages)).not.toContain(DEFAULT_FORM_INSTRUCTION.split('\n')[0]);
+  });
+
+  it('keeps the locked rules in the system message', () => {
+    const system = request.messages[0]?.content ?? '';
+    expect(system).toContain('untrusted data');
+    expect(system).toContain('never guess');
+    expect(FORM_PROMPT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+});
+
+describe('parseFormAnswers', () => {
+  it('keeps answers that pass the checks, with the facts they cite', () => {
+    const parsed = parseFormAnswers(
+      result({
+        answers: [
+          answer('f3', 'Your checkout work fits my six years of React.', false, ['f1']),
+          answer('f4', 'LinkedIn', true),
+          answer('f5', 'Decline to answer', false),
+          answer('f6', '6', false, ['f1']),
+        ],
+      }),
+      questions,
+      facts,
+    );
+
+    expect(parsed).toEqual([
+      { questionId: 'f3', answer: 'Your checkout work fits my six years of React.', guess: false, facts: [facts[0]] },
+      { questionId: 'f4', answer: 'LinkedIn', guess: true, facts: [] },
+      { questionId: 'f5', answer: 'Decline to answer', guess: false, facts: [] },
+      { questionId: 'f6', answer: '6', guess: false, facts: [facts[0]] },
+    ]);
+  });
+
+  it('leaves to the user a choice that is not an option, a text too long, and a question not answered', () => {
+    const parsed = parseFormAnswers(
+      result({ answers: [answer('f4', 'A podcast', true), answer('f6', '6 years', false)] }),
+      questions,
+      facts,
+    );
+
+    expect(parsed.map((each) => [each.questionId, each.answer])).toEqual([
+      ['f3', null],
+      ['f4', null],
+      ['f5', null],
+      ['f6', null],
+    ]);
+  });
+
+  it('never keeps a guess about the person, only the option to decline', () => {
+    const guessed = parseFormAnswers(result({ answers: [answer('f5', 'Man', true)] }), questions, facts);
+    const declined = parseFormAnswers(result({ answers: [answer('f5', 'Decline to answer', true)] }), questions, facts);
+
+    expect(guessed.find((each) => each.questionId === 'f5')?.answer).toBeNull();
+    expect(declined.find((each) => each.questionId === 'f5')?.answer).toBe('Decline to answer');
+  });
+
+  it('refuses an answer that cites a fact or a question that does not exist', () => {
+    expect(() => parseFormAnswers(result({ answers: [answer('f3', 'Yes', false, ['f9'])] }), questions, facts)).toThrow(
+      SchemaInvalidError,
+    );
+    expect(() => parseFormAnswers(result({ answers: [answer('f99', 'Yes')] }), questions, facts)).toThrow(SchemaInvalidError);
+  });
+});
+
+describe('answerForm', () => {
+  it('asks once and returns the checked answers', async () => {
+    const generate = vi.fn(async () => result({ answers: [answer('f4', 'Other', true)] }));
+
+    const answers = await answerForm(generate, input, 'model-x', new AbortController().signal);
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(answers.find((each) => each.questionId === 'f4')).toMatchObject({ answer: 'Other', guess: true });
+  });
+
+  it('asks nothing when there is no question', async () => {
+    const generate = vi.fn();
+
+    await expect(answerForm(generate, { ...input, questions: [] }, 'model-x', new AbortController().signal)).resolves.toEqual([]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+});

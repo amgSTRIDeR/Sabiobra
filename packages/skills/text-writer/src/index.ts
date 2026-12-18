@@ -41,3 +41,14 @@ export {
   restoreLetterLine,
   startLetterDraft,
 } from './letter-draft';
+export {
+  answerForm,
+  buildFormRequest,
+  DEFAULT_FORM_INSTRUCTION,
+  FORM_PROMPT_VERSION,
+  type FormAnswer,
+  type FormAnswerInput,
+  type FormQuestion,
+  formPrompt,
+  parseFormAnswers,
+} from './answer-form';
