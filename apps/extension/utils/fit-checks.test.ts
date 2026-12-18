@@ -70,28 +70,80 @@ describe('fitChecks', () => {
     });
   });
 
-  it('names criteria by their titles, keeps their text, and takes the section status from dealbreakers only', () => {
+  it('names criteria by their titles and levels, worst first, the line marked by the worst of them all', () => {
+    // A nice-to-have not met does not change the verdict, but the line still shows it.
     expect(checks.criteria).toMatchObject({
-      status: 'unclear',
+      status: 'not_met',
       summary: '1 not met · 1 unclear · 1 met',
       items: [
+        { id: 'c3', status: 'not_met', title: 'Salary stated', quote: 'Remote, LATAM', tag: 'Nice to have' },
         {
           id: 'c1',
           status: 'unclear',
           title: 'Contractor or B2B',
           full: 'Contractor or B2B engagement is possible',
           detail: 'Contract type not stated.',
-          importance: 'dealbreaker',
+          tag: 'Dealbreaker',
         },
-        { id: 'c2', status: 'met', title: 'No relocation', detail: 'No such condition.' },
-        { id: 'c3', status: 'not_met', title: 'Salary stated', quote: 'Remote, LATAM', importance: 'nice_to_have' },
+        { id: 'c2', status: 'met', title: 'No relocation', detail: 'No such condition.', tag: 'Dealbreaker' },
       ],
     });
-    expect(checks.criteria?.items[1]).not.toHaveProperty('full');
+    expect(checks.criteria?.items[2]).not.toHaveProperty('full');
   });
 
-  it('sums up the skills by score and the required ones the Background does not show', () => {
-    expect(checks.skills).toEqual({ score: 50, missing: ['Kafka'], skipped: false });
+  it('lists the requirements as items, gaps first and required before preferred, with the Background behind each', () => {
+    expect(checks.skills).toEqual({
+      score: 50,
+      coverage: 1,
+      missing: ['Kafka'],
+      skipped: false,
+      items: [
+        {
+          id: 'r2',
+          status: 'not_met',
+          title: 'Kafka',
+          quote: '',
+          detail: 'Not in your background',
+          tag: 'Required',
+          sourceBlockIds: ['b3'],
+        },
+        {
+          id: 'r3',
+          status: 'not_met',
+          title: 'Go',
+          quote: '',
+          detail: 'Not in your background',
+          tag: 'Preferred',
+          sourceBlockIds: ['b3'],
+        },
+        {
+          id: 'r1',
+          status: 'met',
+          title: 'TypeScript',
+          quote: '',
+          detail: 'Background: TypeScript, 6 years',
+          tag: 'Required',
+          sourceBlockIds: ['b3'],
+        },
+      ],
+    });
+  });
+
+  it('marks a partly shown requirement and one the Background cannot tell as unclear, each with its reason', () => {
+    const partly = fitChecks({
+      ...report,
+      matches: [
+        { id: 'r1', status: 'partial', factIds: ['f2'] },
+        { id: 'r2', status: 'unknown', factIds: [] },
+        { id: 'r3', status: 'matched', factIds: ['f2'] },
+      ],
+    });
+
+    expect(partly.skills?.items).toMatchObject([
+      { id: 'r1', status: 'unclear', detail: 'Partly · Background: TypeScript, 6 years' },
+      { id: 'r2', status: 'unclear', detail: 'Your background does not tell' },
+      { id: 'r3', status: 'met' },
+    ]);
   });
 
   it('opens the check that decides the verdict', () => {
@@ -141,6 +193,6 @@ describe('fitChecks', () => {
     const skipped = fitChecks({ ...report, matches: null, score: null, matchSkipped: true });
 
     expect(bare).toMatchObject({ criteria: null, skills: null });
-    expect(skipped.skills).toEqual({ score: null, missing: [], skipped: true });
+    expect(skipped.skills).toEqual({ score: null, coverage: 0, missing: [], skipped: true, items: [] });
   });
 });

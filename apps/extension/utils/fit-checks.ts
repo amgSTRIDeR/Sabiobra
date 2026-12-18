@@ -1,10 +1,16 @@
-import type { CriterionImportance } from '@sabiobra/contracts';
-import { eligibilityRefs, sourceBlockIdsOf, type CriterionStatus, type EligibilityStatus } from '@sabiobra/job-analyzer';
+import {
+  eligibilityRefs,
+  sourceBlockIdsOf,
+  type CriterionStatus,
+  type EligibilityStatus,
+  type RequirementImportance,
+} from '@sabiobra/job-analyzer';
 import type { FitReport } from './check-fit';
+import { IMPORTANCE_MARK } from './criterion-importance';
 
 export type CheckStatus = 'met' | 'unclear' | 'not_met' | 'not_checked';
 
-/** One condition or criterion inside its check. */
+/** One condition, criterion or requirement inside its check. */
 export interface CheckItem {
   id: string;
   status: CheckStatus;
@@ -14,9 +20,10 @@ export interface CheckItem {
   full?: string;
   /** The job's own words that decide the status, checked against the job; empty when there are none. */
   quote: string;
-  /** The model's reason, or the Background facts behind a condition. */
+  /** The model's reason, or the Background facts behind a condition or requirement. */
   detail: string;
-  importance?: CriterionImportance;
+  /** How much it weighs: a criterion's level, or whether a requirement is required. */
+  tag?: string;
   sourceBlockIds: string[];
 }
 
@@ -30,10 +37,14 @@ export interface CheckSection {
 export interface SkillsCheck {
   /** 0–100, or null when there is too little to score or matching was skipped. */
   score: number | null;
+  /** The share of the requirements by weight the score assessed, 0–1. */
+  coverage: number;
   /** Required skills the Background does not show. */
   missing: string[];
   /** Matching was skipped because the job is ruled out. */
   skipped: boolean;
+  /** The requirements, gaps first. */
+  items: CheckItem[];
 }
 
 /** The Fit step as one line per check: each null when the run did not have it. */
@@ -69,7 +80,12 @@ function summary(statuses: CheckStatus[]): string {
     .join(' · ');
 }
 
-/** The worst status among those that decide the verdict. */
+const STATUS_ORDER: Record<CheckStatus, number> = { not_met: 0, unclear: 1, met: 2, not_checked: 3 };
+
+/** Worst first, so what needs a look comes first; the order is kept within a status. */
+const worstFirst = (items: CheckItem[]) => [...items].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
+
+/** The worst status of a line. */
 function worst(statuses: CheckStatus[]): CheckStatus {
   if (statuses.includes('not_met')) return 'not_met';
   if (statuses.includes('unclear')) return 'unclear';
@@ -103,7 +119,7 @@ function eligibilitySection(report: FitReport): CheckSection | null {
     }),
   );
   const statuses = items.map((item) => item.status);
-  return { status: worst(statuses), summary: summary(statuses), items };
+  return { status: worst(statuses), summary: summary(statuses), items: worstFirst(items) };
 }
 
 function criteriaSection(report: FitReport): CheckSection | null {
@@ -117,24 +133,65 @@ function criteriaSection(report: FitReport): CheckSection | null {
       ...(criterion?.title !== undefined && { full: criterion.text }),
       quote: result.quote,
       detail: result.reason,
-      ...(criterion && { importance: criterion.importance }),
+      ...(criterion && { tag: IMPORTANCE_MARK[criterion.importance].label }),
       sourceBlockIds: sourceBlockIdsOf(report.extraction, result.sources),
     };
   });
-  // Only dealbreakers change the verdict, so only they colour the line; the counts tell the rest.
-  const deciding = items.filter((item) => item.importance === 'dealbreaker').map((item) => item.status);
+  // The line shows the worst of all; each item's level tells whether it changes the verdict.
   const statuses = items.map((item) => item.status);
-  const status = statuses.every((each) => each === 'not_checked') ? 'not_checked' : worst(deciding);
-  return { status, summary: summary(statuses), items };
+  return { status: worst(statuses), summary: summary(statuses), items: worstFirst(items) };
 }
 
+const MATCH_STATUS = { matched: 'met', partial: 'unclear', unknown: 'unclear', not_evidenced: 'not_met' } as const;
+const REQUIREMENT_TAG: Record<RequirementImportance, string | undefined> = {
+  required: 'Required',
+  preferred: 'Preferred',
+  unclear: undefined,
+};
+const IMPORTANCE_ORDER: Record<RequirementImportance, number> = { required: 0, preferred: 1, unclear: 2 };
+
 function skillsCheck(report: FitReport): SkillsCheck | null {
-  if (report.matchSkipped) return { score: null, missing: [], skipped: true };
-  if (report.matches === null) return null;
-  const missing = report.extraction.requirements
-    .filter((requirement, index) => requirement.importance === 'required' && report.matches?.[index]?.status === 'not_evidenced')
-    .map((requirement) => requirement.text);
-  return { score: report.score?.score ?? null, missing, skipped: false };
+  if (report.matchSkipped) return { score: null, coverage: 0, missing: [], skipped: true, items: [] };
+  const { matches } = report;
+  if (matches === null) return null;
+  const factTexts = new Map(report.facts.map((fact) => [fact.id, fact.text]));
+  const background = (factIds: string[]) => `Background: ${factIds.map((id) => factTexts.get(id) ?? '').join(' · ')}`;
+  const requirements = report.extraction.requirements
+    .map((requirement, index) => ({ requirement, match: matches[index] }))
+    .sort((a, b) => IMPORTANCE_ORDER[a.requirement.importance] - IMPORTANCE_ORDER[b.requirement.importance]);
+  const items = requirements.flatMap(({ requirement, match }): CheckItem[] => {
+    if (match === undefined) return [];
+    const tag = REQUIREMENT_TAG[requirement.importance];
+    const detail =
+      match.status === 'not_evidenced'
+        ? 'Not in your background'
+        : match.status === 'unknown'
+          ? 'Your background does not tell'
+          : match.status === 'partial'
+            ? `Partly · ${background(match.factIds)}`
+            : background(match.factIds);
+    return [
+      {
+        id: match.id,
+        status: MATCH_STATUS[match.status],
+        title: requirement.text,
+        quote: '',
+        detail,
+        ...(tag !== undefined && { tag }),
+        sourceBlockIds: requirement.sourceBlockIds,
+      },
+    ];
+  });
+  const missing = requirements
+    .filter(({ requirement, match }) => requirement.importance === 'required' && match?.status === 'not_evidenced')
+    .map(({ requirement }) => requirement.text);
+  return {
+    score: report.score?.score ?? null,
+    coverage: report.score?.coverage ?? 0,
+    missing,
+    skipped: false,
+    items: worstFirst(items),
+  };
 }
 
 export function fitChecks(report: FitReport): FitChecks {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { MatchStatus, RequirementImportance, Verdict } from '@sabiobra/job-analyzer';
+import type { Verdict } from '@sabiobra/job-analyzer';
 import { Tooltip } from '@/components/Tooltip';
 import type { FitReport } from '@/utils/check-fit';
 import { type CheckItem, type CheckSection, type CheckStatus, fitChecks, type SkillsCheck } from '@/utils/fit-checks';
@@ -18,16 +18,6 @@ const STATUS_TEXT: Record<CheckStatus, string> = {
   unclear: 'unclear',
   not_checked: 'not checked',
 };
-
-// Groups in the order the user acts on them: gaps first.
-const MATCH_GROUPS: { status: MatchStatus; heading: string }[] = [
-  { status: 'not_evidenced', heading: 'Not shown in your background' },
-  { status: 'partial', heading: 'Partly shown' },
-  { status: 'matched', heading: 'Shown in your background' },
-  { status: 'unknown', heading: 'Cannot tell from your background' },
-];
-
-const IMPORTANCE_ORDER: Record<RequirementImportance, number> = { required: 0, preferred: 1, unclear: 2 };
 
 /**
  * The Fit step: the verdict, then one line per check (eligibility, criteria, skills) with its
@@ -62,7 +52,7 @@ export function FitStep({ report, last }: { report: FitReport; last: boolean }) 
           )}
           {checks.skills !== null && (
             <SkillsLine skills={checks.skills} open={checks.open === 'skills'}>
-              <SkillsMatch report={report} />
+              <SkillsBody skills={checks.skills} />
             </SkillsLine>
           )}
         </div>
@@ -132,7 +122,7 @@ function Items({ items, quoted = false }: { items: CheckItem[]; quoted?: boolean
             <Tooltip text={item.full ?? null}>
               <strong>{quoted ? `“${item.title}”` : item.title}</strong>
             </Tooltip>
-            {item.importance === 'dealbreaker' && <small className="check-tag"> dealbreaker</small>}
+            {item.tag !== undefined && <small className="check-tag"> · {item.tag}</small>}
             {(item.quote !== '' || item.detail !== '') && (
               <span className="check-detail">
                 {item.quote !== '' && <>“{item.quote}”</>}
@@ -194,53 +184,19 @@ function Chevron() {
   );
 }
 
-/** The requirements grouped by how far the Background shows them, gaps first. */
-function SkillsMatch({ report }: { report: FitReport }) {
-  const { extraction, facts, matches, score } = report;
-  if (matches === null || score === null) {
-    return (
-      <p className="check-note">
-        {report.matchSkipped
-          ? 'Not matched: an eligibility condition or a dealbreaker is not met.'
-          : 'Fill in your background in settings to match the requirements.'}
-      </p>
-    );
+/** The requirements as items, gaps first, and what the score means. */
+function SkillsBody({ skills }: { skills: SkillsCheck }) {
+  if (skills.skipped) {
+    return <p className="check-note">Not matched: an eligibility condition or a dealbreaker is not met.</p>;
   }
-  const factText = new Map(facts.map((fact) => [fact.id, fact.text]));
-  const items = extraction.requirements
-    .map((requirement, index) => ({ requirement, match: matches[index] }))
-    .sort((a, b) => IMPORTANCE_ORDER[a.requirement.importance] - IMPORTANCE_ORDER[b.requirement.importance]);
   return (
     <>
+      <Items items={skills.items} />
       <p className="check-note">
-        {score.score === null ? 'Not enough data for a score' : `${score.score} / 100`} · assessed{' '}
-        {Math.round(score.coverage * 100)}% of the requirements by weight. An index of how much of the job your background shows,
-        not a hiring probability.
+        {skills.score === null ? 'Not enough data for a score' : `Score ${skills.score} / 100`}, assessed on{' '}
+        {Math.round(skills.coverage * 100)}% of the requirements by weight: how much of the job your background shows, not a
+        hiring probability.
       </p>
-      {MATCH_GROUPS.map(({ status, heading }) => {
-        const group = items.filter((item) => item.match?.status === status);
-        if (group.length === 0) return null;
-        return (
-          <div key={status} className="skill-group">
-            <h4>
-              {heading} ({group.length})
-            </h4>
-            <ul>
-              {group.map(({ requirement, match }) => (
-                <li key={match?.id}>
-                  <strong>{requirement.importance}</strong> {requirement.text} <Sources ids={requirement.sourceBlockIds} />
-                  {match && match.factIds.length > 0 && (
-                    <>
-                      <br />
-                      <small>Background: {match.factIds.map((id) => factText.get(id)).join(' · ')}</small>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
     </>
   );
 }

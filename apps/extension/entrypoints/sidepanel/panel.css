@@ -285,20 +285,10 @@
 .check-body > * {
   margin: 0;
 }
-.check-body h4 {
-  margin: 0 0 4px;
-  font-size: 13px;
-}
-.check-body ul {
-  margin: 0;
-  padding-left: 18px;
-}
 .check-items {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-.check-body .check-items {
   padding: 0;
   list-style: none;
 }
@@ -337,17 +327,18 @@
   background: var(--fits);
   color: #13260a;
 }
+/* Unclear is grey: only the verdict says "check before applying" in ochre. */
 .status-unclear {
-  background: var(--check);
-  color: #2b1e02;
+  background: var(--muted);
+  color: var(--bg);
 }
 .status-not-met {
   background: var(--not-fit-mark);
   color: #2a0e0a;
 }
 .status-not-checked {
-  background: var(--line);
-  color: var(--muted);
+  border: 1.5px dashed var(--faint);
+  color: var(--faint);
 }
 .status-neutral {
   border: 2px solid var(--faint);
