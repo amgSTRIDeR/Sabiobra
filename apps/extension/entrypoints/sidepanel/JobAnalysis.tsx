@@ -386,7 +386,14 @@ export function JobAnalysis(props: {
       <section className="skills" aria-label="Run a skill">
         {/* The action first: the label sits close to its buttons. */}
         <div className="skills-main">
-          <h2 className="zone-label">Run a skill</h2>
+          <div className="zone-head">
+            <h2 className="zone-label">Run a skill</h2>
+            {skills !== null && skills.length > 0 && (
+              <button type="button" className="link zone-link" onClick={() => onOpenSettings('skills')}>
+                Edit skills
+              </button>
+            )}
+          </div>
           {skills?.length === 0 && (
             <p>
               No skills yet.{' '}

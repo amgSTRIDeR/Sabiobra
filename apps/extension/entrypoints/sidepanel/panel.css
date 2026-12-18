@@ -29,6 +29,16 @@
   text-transform: uppercase;
   color: var(--faint);
 }
+/* The zone label and a quiet way to its settings, on one line. */
+.zone-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zone-head .zone-link {
+  font-size: 12.5px;
+}
 /*
  * What a skill will read, said as one quiet sentence under the buttons: plain text with no surface of
  * a control, so it does not look like a switch. The value sits in a dashed frame; the selection
