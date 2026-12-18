@@ -1,3 +1,4 @@
+export { checkPageQuotes, MAX_PAGE_QUOTES, type PageQuote, type TextPage } from './page';
 export {
   buildTextRequest,
   MAX_TEXT_LENGTH,

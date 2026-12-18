@@ -59,6 +59,7 @@ describe('writeJobText', () => {
       text: 'Hello, I build React apps. [[link]]',
       facts: [{ id: 'f1', text: 'Built React apps.' }],
       placeholders: ['link'],
+      pageQuotes: [],
     });
     expect(sent(generate)).toContain('At most 600 characters.');
     expect(sent(generate)).toContain('Frontend Engineer');

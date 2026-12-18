@@ -148,11 +148,13 @@ describe('buildLetterRequest without a PDF sample', () => {
 
   it('does not sign twice when the letter already ends with the name, and signs a placeholder name too', () => {
     const facts = textFacts(input.aboutMe);
-    const signed = parseLetter(result({ paragraphs: [['Hi.'], ['Best,', 'Jordan Rivera']], factIds: [] }), header, facts, true);
+    const signed = parseLetter(result({ paragraphs: [['Hi.'], ['Best,', 'Jordan Rivera']], factIds: [] }), header, facts, {
+      sign: true,
+    });
     expect(signed.document.paragraphs.at(-1)).toEqual([[{ text: 'Best,' }], [{ text: 'Jordan Rivera' }]]);
 
     const unnamed = { name: '[[your name]]', lines: [] };
-    const placeholder = parseLetter(result({ paragraphs: [['Hi.'], ['Best,']], factIds: [] }), unnamed, facts, true);
+    const placeholder = parseLetter(result({ paragraphs: [['Hi.'], ['Best,']], factIds: [] }), unnamed, facts, { sign: true });
     expect(placeholder.document.paragraphs.at(-1)).toEqual([[{ text: 'Best,' }], [{ text: '[[your name]]' }]]);
   });
 
@@ -223,5 +225,40 @@ describe('writeLetter', () => {
     const written = await writeLetter(generate, input, 'model-x', new AbortController().signal);
     expect(generate).toHaveBeenCalledTimes(2);
     expect(written.document.paragraphs).toEqual([[[{ text: 'I ran PostgreSQL migrations.' }]]]);
+  });
+});
+
+describe('the letter with the page', () => {
+  const page = {
+    title: 'Senior Backend Engineer — Example Payments',
+    blocks: [{ id: 'b2', kind: 'text' as const, text: 'We move money for 4,000 small shops.' }],
+  };
+
+  it('sends the page after the job and asks for quotes of it, keeping the cache breakpoints', () => {
+    const request = buildLetterRequest({ ...input, page }, 'model-x');
+    const user = userText(request.messages);
+    expect(user.indexOf('"page"')).toBeGreaterThan(user.indexOf('"job"'));
+    expect(request.messages[0]!.content).toContain('In pageQuotes');
+    expect(request.messages[0]!.content).toContain('tie what the page says about the company to the facts');
+    expect(request.messages[0]!.content).not.toContain('instead of making one up.\n- Where the letter needs a reason');
+    expect(JSON.stringify(request.responseSchema)).toContain('pageQuotes');
+    expect(buildLetterRequest(input, 'model-x').responseSchema).not.toEqual(request.responseSchema);
+  });
+
+  it('returns the checked quotes, and repairs a quote the page does not hold', async () => {
+    const generate = vi
+      .fn()
+      .mockResolvedValueOnce(result({ paragraphs: [['Hi.']], factIds: [], pageQuotes: [{ blockId: 'b2', quote: 'banks' }] }))
+      .mockResolvedValueOnce(
+        result({ paragraphs: [['Hi.']], factIds: [], pageQuotes: [{ blockId: 'b2', quote: 'small shops' }] }),
+      );
+    const written = await writeLetter(generate, { ...input, page }, 'model-x', new AbortController().signal);
+    expect(written.pageQuotes).toEqual([{ blockId: 'b2', quote: 'small shops' }]);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it('has no quotes without the page', () => {
+    const written = parseLetter(result({ paragraphs: [['Hi.']], factIds: [] }), sample.header, textFacts(input.aboutMe));
+    expect(written.pageQuotes).toEqual([]);
   });
 });
