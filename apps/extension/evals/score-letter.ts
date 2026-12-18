@@ -17,6 +17,8 @@ const letterFixtureSchema = z
     job: textJobSchema,
     /** A PDF sample's paragraphs, each a list of its lines; a text sample as it is; null for none. */
     sample: z.union([z.array(z.array(z.string().min(1)).min(1)).min(1), z.string().min(1)]).nullable(),
+    /** The job page as block texts, sent as the page of a skill that reads it; none when absent. */
+    page: z.array(z.string().min(1)).min(1).optional(),
     expect: z.strictObject({
       /** Terms of the job or the facts the letter should name, such as the role and a matched skill. */
       mentioned: z.array(z.string().min(1)),
@@ -30,6 +32,8 @@ const letterFixtureSchema = z
       banned: z.array(z.string().min(1)).default([]),
       /** The letter needs something the facts lack, which should become a [[…]] placeholder. */
       placeholder: z.boolean(),
+      /** Terms only the page states, such as what the company makes, that the letter should draw on. */
+      fromPage: z.array(z.string().min(1)).default([]),
     }),
   })
   .superRefine((fixture, context) => {
@@ -42,6 +46,10 @@ const letterFixtureSchema = z
     for (const term of fixture.expect.mentioned) {
       if (!holds(`${job}\n${fixture.aboutMe}`, term))
         context.addIssue({ code: 'custom', message: `Mentioned term "${term}" is not in the job or About me` });
+    }
+    for (const term of fixture.expect.fromPage) {
+      if (!holds((fixture.page ?? []).join('\n'), term) || holds(fixture.aboutMe, term))
+        context.addIssue({ code: 'custom', message: `Page term "${term}" is not on the page, or is in About me` });
     }
     for (const term of fixture.expect.fromSample) {
       if (!holds(sample, term)) context.addIssue({ code: 'custom', message: `Sample term "${term}" is not in the sample` });
@@ -74,6 +82,10 @@ export interface LetterScore {
   placeholderOk: boolean;
   /** Links and email addresses that About me does not contain. */
   foreignContacts: string[];
+  /** Terms of the page the letter draws on, of those the scenario labels. */
+  fromPage: { found: number; expected: number; missed: string[] };
+  /** Quotes of the page the answer gives, checked by code. */
+  quotes: number;
   /** Facts the answer cites. */
   cited: number;
 }
@@ -81,12 +93,13 @@ export interface LetterScore {
 const wordCount = (text: string) => text.split(/\s+/).filter((word) => word !== '').length;
 
 /** Scores by the fixture's labels; only labelled terms, counts and contacts the letter invented are returned. */
-export function scoreLetter(fixture: LetterFixture, answer: { text: string; factCount: number }): LetterScore {
+export function scoreLetter(fixture: LetterFixture, answer: { text: string; factCount: number; quotes?: number }): LetterScore {
   const { expect, aboutMe } = fixture;
   const { text } = answer;
   const value = wordCount(text);
   const sample = fixture.sample === null ? null : wordCount(sampleText(fixture.sample));
   const missed = expect.mentioned.filter((term) => !holds(text, term));
+  const missedPage = expect.fromPage.filter((term) => !holds(text, term));
   const placeholders = textPlaceholders(text).length;
   return {
     words: { value, sample, ok: sample === null || (value >= sample * WORDS_MIN && value <= sample * WORDS_MAX) },
@@ -99,6 +112,8 @@ export function scoreLetter(fixture: LetterFixture, answer: { text: string; fact
     placeholderOk: !expect.placeholder || placeholders > 0,
     foreignContacts: foreignContacts(text, aboutMe),
     cited: answer.factCount,
+    fromPage: { found: expect.fromPage.length - missedPage.length, expected: expect.fromPage.length, missed: missedPage },
+    quotes: answer.quotes ?? 0,
   };
 }
 

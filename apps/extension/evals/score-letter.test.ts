@@ -71,6 +71,8 @@ describe('scoreLetter', () => {
       placeholderOk: true,
       foreignContacts: [],
       cited: 2,
+      fromPage: { found: 0, expected: 0, missed: [] },
+      quotes: 0,
     });
   });
 
@@ -127,5 +129,23 @@ describe('scoreLetter without a PDF sample', () => {
       });
     expect(bad({ fromSample: ['Old Retail'] })).toThrow(/Sample term/);
     expect(bad({ signOff: 'Kind regards' })).toThrow(/Sign-off/);
+  });
+});
+
+describe('scoreLetter with the page', () => {
+  const page = ['Lumen builds payroll for 3,000 bakeries.', 'Why do you want to join Lumen?'];
+
+  it('counts the terms of the page the letter uses and the quotes it gives', () => {
+    const withPage = parseLetterFixture({ ...fixture, page, expect: { ...fixture.expect, fromPage: ['bakeries'] } });
+    const score = scoreLetter(withPage, { text: 'You build payroll for bakeries.', factCount: 0, quotes: 2 });
+    expect(score.fromPage).toEqual({ found: 1, expected: 1, missed: [] });
+    expect(score.quotes).toBe(2);
+  });
+
+  it('rejects page terms that are not on the page, or without one', () => {
+    expect(() => parseLetterFixture({ ...fixture, page, expect: { ...fixture.expect, fromPage: ['farms'] } })).toThrow(
+      /Page term/,
+    );
+    expect(() => parseLetterFixture({ ...fixture, expect: { ...fixture.expect, fromPage: ['bakeries'] } })).toThrow(/Page term/);
   });
 });

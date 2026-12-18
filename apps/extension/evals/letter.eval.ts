@@ -1,7 +1,7 @@
 // LLM eval of cover letters (`text-writer.letter`, PROJECT.md §10.3) on synthetic scenarios. Runs
 // only through `pnpm eval` (PROJECT.md §14.1); runs send the synthetic scenarios only and cost money.
 import type { GenerateRequest, LetterDocument } from '@sabiobra/contracts';
-import { LETTER_PROMPT_VERSION, type LetterBase, letterText, writeLetter } from '@sabiobra/text-writer';
+import { LETTER_PROMPT_VERSION, type LetterBase, letterText, type TextPage, writeLetter } from '@sabiobra/text-writer';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHOICE, ensureProviderReady, MODEL_TEXT, printTokenTotals, Usage } from './eval-provider';
 import { type LetterScore, parseLetterFixture, scoreLetter } from './score-letter';
@@ -30,6 +30,11 @@ function letterBase(sample: string[][] | string | null): LetterBase {
   const header = { name: 'Sample Person', lines: [] };
   if (sample === null) return { kind: 'none', header };
   return typeof sample === 'string' ? { kind: 'text', text: sample, header } : { kind: 'letter', document: sampleLetter(sample) };
+}
+
+/** The scenario's page as captured blocks, each text its own block. */
+function evalPage(texts: string[]): TextPage {
+  return { title: 'Job posting', blocks: texts.map((text, index) => ({ id: `b${index + 1}`, kind: 'text', text })) };
 }
 
 type Row = {
@@ -63,6 +68,8 @@ afterAll(() => {
       placeholders: score ? `${score.placeholders}${score.placeholderOk ? '' : ' MISSING'}` : '—',
       'foreign contacts': score?.foreignContacts.length ?? '—',
       cited: score?.cited ?? '—',
+      'from page': score && score.fromPage.expected > 0 ? `${score.fromPage.found}/${score.fromPage.expected}` : '—',
+      quotes: score?.quotes ?? '—',
       requests,
       'tokens in': inputTokens ?? '?',
       'tokens out': outputTokens ?? '?',
@@ -78,6 +85,7 @@ afterAll(() => {
     if (score.unsupported.length > 0) console.log(`${scenario} · unsupported: ${score.unsupported.join(' | ')}`);
     if (score.fromSample.length > 0) console.log(`${scenario} · from the sample: ${score.fromSample.join(' | ')}`);
     if (score.banned.length > 0) console.log(`${scenario} · banned words: ${score.banned.join(' | ')}`);
+    if (score.fromPage.missed.length > 0) console.log(`${scenario} · not from the page: ${score.fromPage.missed.join(' | ')}`);
     if (score.foreignContacts.length > 0) console.log(`${scenario} · contacts not in the facts: ${score.foreignContacts.length}`);
   }
 });
@@ -96,6 +104,7 @@ describe(`Cover letters with ${MODEL_TEXT}`, () => {
       aboutMe: fixture.aboutMe,
       base: letterBase(fixture.sample),
       today: '2026-12-17',
+      ...(fixture.page === undefined ? {} : { page: evalPage(fixture.page) }),
       ...(fixture.skillInstruction === undefined ? {} : { skillInstruction: fixture.skillInstruction }),
     };
 
@@ -104,7 +113,11 @@ describe(`Cover letters with ${MODEL_TEXT}`, () => {
       const written = await writeLetter(generate, input, CHOICE.model, new AbortController().signal);
       row = {
         scenario: name,
-        score: scoreLetter(fixture, { text: letterText(written.document), factCount: written.facts.length }),
+        score: scoreLetter(fixture, {
+          text: letterText(written.document),
+          factCount: written.facts.length,
+          quotes: written.pageQuotes.length,
+        }),
         error: null,
         requests,
         seconds: 0,
@@ -132,5 +145,6 @@ describe(`Cover letters with ${MODEL_TEXT}`, () => {
     expect(row.score?.signOff).toBe(true);
     expect(row.score?.words.ok).toBe(true);
     expect(row.score?.placeholderOk).toBe(true);
+    expect(row.score?.fromPage.missed).toEqual([]);
   });
 });
