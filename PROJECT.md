@@ -243,7 +243,7 @@ Decided in ADR 0002 (cloud providers) and ADR 0004 (cloud only, one model).
 | Part | Contents | Used by |
 | --- | --- | --- |
 | About me (shown as "Background" in the UI, 2026-12-17) | Free text, one fact per line, up to 4,000 characters | Analyse, CV, letter, text, suggestions |
-| Criteria | Up to 20 criteria for a suitable job, each with importance (`dealbreaker`, `important`, `nice_to_have`, or `off` to keep it without checking) and an optional rule (§10.1) | Analyse, suggestions |
+| Criteria | Up to 20 criteria for a suitable job, each with importance (`dealbreaker`, `important`, `nice_to_have`, or `off` to keep it without checking), an optional rule (§10.1) and an optional title: a short name shown in results, with the full text on hover and in the details; the model never sees it, and changing it reruns nothing | Analyse, suggestions |
 | Form card | Name, email, phone, links, city and country, work authorization, visa sponsorship, relocation, notice period, availability date, salary expectation | Autofill; the header of a letter without a PDF sample (§10.3) |
 
 Criteria are not facts about the user: they are never cited as evidence in a CV or letter. The form card is inserted into forms and letter headers by code, never sent to the model. The profile is user-authored but still treated as data in prompts, separated from instructions.
