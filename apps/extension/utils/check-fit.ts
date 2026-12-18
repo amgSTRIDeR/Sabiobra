@@ -75,8 +75,14 @@ const STEP_MODEL = {
   'matching your background': 'job-analyzer.match',
 } as const satisfies Record<string, keyof ActionModels>;
 
+/** The profile as the check sees it: criteria turned off are neither checked nor reported. */
+export function checkedContext(context: UserContext): UserContext {
+  return { ...context, criteria: context.criteria.filter((criterion) => criterion.importance !== 'off') };
+}
+
 /** The steps the check runs for this profile; a ruled-out job skips the last ones. */
-function fitSteps(context: UserContext): (keyof typeof STEP_MODEL)[] {
+function fitSteps(profile: UserContext): (keyof typeof STEP_MODEL)[] {
+  const context = checkedContext(profile);
   const facts = aboutMeFacts(context.aboutMe).length > 0;
   return [
     'reading the job',
@@ -99,7 +105,7 @@ export function fitKey(input: FitInput): string {
     modelChoiceKey(input.models['job-analyzer.match']),
     modelChoiceKey(input.models['job-analyzer.criteria']),
     aboutMeFacts(input.context.aboutMe),
-    input.context.criteria,
+    checkedContext(input.context).criteria,
     input.skillInstruction.trim(),
   ]);
 }
@@ -116,7 +122,8 @@ export async function checkFit(
   signal: AbortSignal,
   setProgress: (progress: FitProgress) => void,
 ): Promise<FitReport> {
-  const { capture, models, context } = input;
+  const { capture, models } = input;
+  const context = checkedContext(input.context);
   const extract = models['job-analyzer.extract'];
   const match = models['job-analyzer.match'];
   const criteria = models['job-analyzer.criteria'];

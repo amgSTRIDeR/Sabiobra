@@ -323,6 +323,27 @@ describe('checkFit', () => {
     expect(report).toMatchObject({ eligibility: [], matches: null, matchSkipped: false, score: null });
   });
 
+  it('leaves criteria turned off out of the check and the report', async () => {
+    const generate = fakeModel();
+    const progress: string[] = [];
+    const criteria: UserContext['criteria'] = [
+      { text: 'Remote work from Uruguay', importance: 'off' },
+      { text: 'No security clearance', importance: 'dealbreaker' },
+    ];
+
+    const report = await checkFit(
+      () => generate,
+      stages(),
+      { ...input, context: { ...context, criteria } },
+      new AbortController().signal,
+      (step) => progress.push(`${step.step + 1}/${step.steps} ${step.text}`),
+    );
+
+    expect(progress).toContain('3/4 checking your criteria (1/1)');
+    expect(report).toMatchObject({ criteria: [criteria[1]], criteriaResults: [{ id: 'c1', status: 'met' }] });
+    expect(generate).toHaveBeenCalledTimes(4);
+  });
+
   it('gives a verdict from the eligibility check alone without criteria', async () => {
     const generate = fakeModel();
 
@@ -370,6 +391,11 @@ describe('fitStepCount', () => {
     ['About me and criteria', context, 4],
     ['About me alone', { ...context, criteria: [] }, 3],
     ['criteria alone', { ...context, aboutMe: '  \n' }, 2],
+    [
+      'About me and criteria all turned off',
+      { ...context, criteria: context.criteria.map((criterion) => ({ ...criterion, importance: 'off' as const })) },
+      3,
+    ],
   ])('counts the steps the check runs with %s', (_case, user, count) => {
     expect(fitStepCount(user)).toBe(count);
   });

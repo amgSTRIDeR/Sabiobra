@@ -26,7 +26,7 @@ import {
 } from '@/utils/analysis-cache';
 import { analysisFailure } from '@/utils/analysis-failure';
 import { loadFormCard } from '@/utils/form-card';
-import { checkFit, fitKey, fitStepCount } from '@/utils/check-fit';
+import { checkedContext, checkFit, fitKey, fitStepCount } from '@/utils/check-fit';
 import { runProgress, type RunPlan, type RunProgress } from '@/utils/run-progress';
 import { skillLine } from '@/utils/skill-line';
 import { skillProblems } from '@/utils/skills';
@@ -143,7 +143,8 @@ export function JobAnalysis(props: {
     }
   };
 
-  const hasProfile = userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || userContext.criteria.length > 0);
+  const hasProfile =
+    userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || checkedContext(userContext).criteria.length > 0);
 
   /** The user's context for a skill: About me with the lines of the skill's materials after it (ADR 0009). */
   const contextFor = (skill: Skill): UserContext | null =>
@@ -157,7 +158,7 @@ export function JobAnalysis(props: {
   // Without facts or criteria, or without `analyze`, there is nothing to check: read the requirements.
   const kindOf = (skill: Skill): Kind => {
     const context = contextFor(skill);
-    const profile = context !== null && (aboutMeFacts(context.aboutMe).length > 0 || context.criteria.length > 0);
+    const profile = context !== null && (aboutMeFacts(context.aboutMe).length > 0 || checkedContext(context).criteria.length > 0);
     return profile && skill.capabilities.includes('analyze') ? 'fit' : 'extraction';
   };
 
