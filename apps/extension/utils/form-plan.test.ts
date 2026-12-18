@@ -1,0 +1,233 @@
+import { EMPTY_FORM_CARD, type FormCard, type FormField, type FormInspection } from '@sabiobra/contracts';
+import { describe, expect, it } from 'vitest';
+import { keyOfField, planFill } from './form-plan';
+
+const card: FormCard = {
+  fullName: 'Jordan Alex Rivera',
+  email: 'jordan@example.com',
+  phone: '+598 99 123 456',
+  links: [
+    { label: 'LinkedIn', url: 'https://www.linkedin.com/in/example' },
+    { label: 'Code', url: 'https://github.com/example' },
+    { label: 'Portfolio', url: 'https://example.dev' },
+  ],
+  city: 'Montevideo',
+  country: 'Uruguay',
+  workAuthorization: 'Uruguayan citizen',
+  needsSponsorship: 'no',
+  willingToRelocate: 'yes',
+  noticePeriod: '1 month',
+  availableFrom: '2027-02-01',
+  salaryExpectation: 'USD 5,000 per month',
+};
+
+let next = 0;
+function field(overrides: Partial<FormField>): FormField {
+  next += 1;
+  return {
+    id: `f${next}`,
+    kind: 'text',
+    label: '',
+    name: '',
+    autocomplete: '',
+    placeholder: '',
+    required: false,
+    maxLength: null,
+    options: [],
+    filled: false,
+    unsupported: null,
+    ...overrides,
+  };
+}
+
+const inspection = (fields: FormField[]): FormInspection => ({ origin: 'https://jobs.example.com', fields, truncated: false });
+const planOf = (overrides: Partial<FormField>, from: FormCard = card) => planFill(inspection([field(overrides)]), from)[0];
+const yesNo = [
+  { value: 'Y', label: 'Yes' },
+  { value: 'N', label: 'No' },
+];
+
+describe('keyOfField', () => {
+  it.each([
+    [{ autocomplete: 'given-name' }, 'firstName'],
+    [{ autocomplete: 'section-a billing family-name' }, 'lastName'],
+    [{ autocomplete: 'name', label: 'Company name' }, 'fullName'],
+    [{ autocomplete: 'tel-national' }, 'phone'],
+    [{ autocomplete: 'address-level2' }, 'city'],
+    [{ autocomplete: 'country-name' }, 'country'],
+    [{ label: 'First name' }, 'firstName'],
+    [{ label: 'Surname' }, 'lastName'],
+    [{ label: 'Full legal name' }, 'fullName'],
+    [{ label: 'Name' }, 'fullName'],
+    [{ label: 'E-mail address' }, 'email'],
+    [{ label: 'Mobile number' }, 'phone'],
+    [{ label: 'LinkedIn profile' }, 'linkedin'],
+    [{ name: 'githubUrl' }, 'github'],
+    [{ label: 'Portfolio or personal website' }, 'website'],
+    [{ label: 'City' }, 'city'],
+    [{ label: 'Country of residence' }, 'country'],
+    [{ label: 'Current location' }, 'location'],
+    [{ label: 'Are you legally authorized to work in the US?' }, 'workAuthorization'],
+    [{ label: 'Will you now or in the future require visa sponsorship?' }, 'needsSponsorship'],
+    [{ label: 'Are you willing to relocate?' }, 'willingToRelocate'],
+    [{ label: 'Notice period' }, 'noticePeriod'],
+    [{ label: 'Earliest start date' }, 'availableFrom'],
+    [{ label: 'Desired salary' }, 'salaryExpectation'],
+    [{ label: '', name: 'candidate_email', placeholder: 'Email' }, 'email'],
+  ])('maps %o to %s', (overrides, key) => {
+    expect(keyOfField(field(overrides))).toBe(key);
+  });
+
+  it.each([
+    [{ label: 'Company name' }],
+    [{ label: 'Referrer email' }],
+    [{ label: 'Emergency contact phone' }],
+    [{ label: 'Hiring manager name' }],
+    [{ label: 'Country of citizenship' }],
+    [{ label: 'Are you available to relocate?' }],
+    [{ label: 'Why do you want to work here?' }],
+    [{ autocomplete: 'off', label: 'Anything else?' }],
+  ])('leaves %o unmapped', (overrides) => {
+    expect(keyOfField(field(overrides))).toBeNull();
+  });
+});
+
+describe('planFill', () => {
+  it('proposes card values for text fields and selects them', () => {
+    expect(planOf({ kind: 'email', label: 'Email' })).toEqual({
+      fieldId: expect.any(String),
+      key: 'email',
+      value: 'jordan@example.com',
+      status: 'ready',
+      sensitive: false,
+      selected: true,
+    });
+  });
+
+  it('derives first and last names, links and the location', () => {
+    const plans = planFill(
+      inspection([
+        field({ label: 'First name' }),
+        field({ label: 'Last name' }),
+        field({ kind: 'url', label: 'LinkedIn' }),
+        field({ kind: 'url', label: 'GitHub' }),
+        field({ kind: 'url', label: 'Website' }),
+        field({ label: 'Location' }),
+      ]),
+      card,
+    );
+
+    expect(plans.map((plan) => plan.value)).toEqual([
+      'Jordan',
+      'Alex Rivera',
+      'https://www.linkedin.com/in/example',
+      'https://github.com/example',
+      'https://example.dev',
+      'Montevideo, Uruguay',
+    ]);
+  });
+
+  it('marks a field needs_input when the card has no value for it', () => {
+    expect(planOf({ label: 'Phone' }, EMPTY_FORM_CARD)).toMatchObject({
+      key: 'phone',
+      value: null,
+      status: 'needs_input',
+      selected: false,
+    });
+    expect(planOf({ label: 'Website' }, { ...card, links: [] })).toMatchObject({ status: 'needs_input' });
+  });
+
+  it('marks free-text questions needs_input', () => {
+    expect(planOf({ kind: 'textarea', label: 'Why do you want to join?' })).toMatchObject({
+      key: null,
+      status: 'needs_input',
+      selected: false,
+    });
+  });
+
+  it('passes unsupported fields through without a value', () => {
+    expect(planOf({ label: 'Password', unsupported: 'sensitive', filled: null })).toMatchObject({
+      key: null,
+      value: null,
+      status: 'unsupported',
+      selected: false,
+    });
+  });
+
+  it('proposes sensitive keys without selecting them', () => {
+    expect(planOf({ label: 'Notice period' })).toMatchObject({
+      value: '1 month',
+      status: 'ready',
+      sensitive: true,
+      selected: false,
+    });
+  });
+
+  it('proposes a value for a filled field without selecting it', () => {
+    expect(planOf({ label: 'City', filled: true })).toMatchObject({ value: 'Montevideo', status: 'ready', selected: false });
+  });
+
+  it('picks the matching option of a select or radio group by its label or value', () => {
+    expect(planOf({ kind: 'radio-group', label: 'Do you require sponsorship?', options: yesNo })).toMatchObject({
+      value: 'N',
+      status: 'ready',
+    });
+    expect(
+      planOf({
+        kind: 'select',
+        label: 'Willing to relocate',
+        options: [
+          { value: 'true', label: 'Yes, I am' },
+          { value: 'false', label: 'No' },
+        ],
+      }),
+    ).toMatchObject({ value: 'true' });
+    expect(
+      planOf({
+        kind: 'select',
+        label: 'Country',
+        options: [
+          { value: 'AR', label: 'Argentina' },
+          { value: 'UY', label: 'uruguay' },
+        ],
+      }),
+    ).toMatchObject({ value: 'UY', selected: true });
+  });
+
+  it('marks a choice needs_input when no option matches the card', () => {
+    expect(planOf({ kind: 'select', label: 'Country', options: [{ value: 'AR', label: 'Argentina' }] })).toMatchObject({
+      value: null,
+      status: 'needs_input',
+    });
+    // Free text in the card cannot answer a yes or no question.
+    expect(planOf({ kind: 'radio-group', label: 'Are you authorized to work in Canada?', options: yesNo })).toMatchObject({
+      status: 'needs_input',
+    });
+  });
+
+  it('checks a single checkbox for a yes and leaves it for a no', () => {
+    expect(planOf({ kind: 'checkbox', label: 'I am willing to relocate' })).toMatchObject({ value: 'checked', status: 'ready' });
+    expect(planOf({ kind: 'checkbox', label: 'I require visa sponsorship' })).toMatchObject({
+      value: null,
+      status: 'needs_input',
+    });
+  });
+
+  it('fills a date field only from a date and a number field only from a number', () => {
+    expect(planOf({ kind: 'date', label: 'Available from' })).toMatchObject({ value: '2027-02-01', status: 'ready' });
+    expect(planOf({ kind: 'number', label: 'Expected salary' })).toMatchObject({ value: null, status: 'needs_input' });
+    expect(planOf({ kind: 'number', label: 'Expected salary' }, { ...card, salaryExpectation: '60000' })).toMatchObject({
+      value: '60000',
+    });
+    expect(planOf({ kind: 'email', label: 'Phone' })).toMatchObject({ status: 'needs_input' });
+  });
+
+  it('marks a value longer than the field allows needs_input', () => {
+    expect(planOf({ label: 'Email', maxLength: 10 })).toMatchObject({ value: null, status: 'needs_input' });
+  });
+
+  it('keeps the order of the inspection', () => {
+    const fields = [field({ label: 'Email' }), field({ label: 'Cover letter', kind: 'textarea' })];
+    expect(planFill(inspection(fields), card).map((plan) => plan.fieldId)).toEqual(fields.map((each) => each.id));
+  });
+});

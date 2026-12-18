@@ -1,0 +1,216 @@
+import type { FormCard, FormField, FormFieldOption, FormInspection } from '@sabiobra/contracts';
+
+/** What a field asks for: a form card value or one derived from it, such as the first name. */
+export type FormKey =
+  | 'fullName'
+  | 'firstName'
+  | 'lastName'
+  | 'email'
+  | 'phone'
+  | 'linkedin'
+  | 'github'
+  | 'website'
+  | 'city'
+  | 'country'
+  | 'location'
+  | 'workAuthorization'
+  | 'needsSponsorship'
+  | 'willingToRelocate'
+  | 'noticePeriod'
+  | 'availableFrom'
+  | 'salaryExpectation';
+
+/** Always shown for the user's own choice and never selected for them (PROJECT.md §10.6). */
+export const SENSITIVE_KEYS: ReadonlySet<FormKey> = new Set([
+  'workAuthorization',
+  'needsSponsorship',
+  'willingToRelocate',
+  'noticePeriod',
+  'availableFrom',
+  'salaryExpectation',
+]);
+
+const YES_NO_KEYS: ReadonlySet<FormKey> = new Set(['needsSponsorship', 'willingToRelocate']);
+
+export interface FieldPlan {
+  fieldId: string;
+  key: FormKey | null;
+  /** The text to type, or for a choice the option value, or `checked` for a checkbox. */
+  value: string | null;
+  status: 'ready' | 'needs_input' | 'unsupported';
+  sensitive: boolean;
+  /** Ticked in the review at first: a ready value for an empty field that is not sensitive. */
+  selected: boolean;
+}
+
+const AUTOCOMPLETE_KEYS: Record<string, FormKey> = {
+  name: 'fullName',
+  'given-name': 'firstName',
+  'family-name': 'lastName',
+  email: 'email',
+  tel: 'phone',
+  'tel-national': 'phone',
+  'address-level2': 'city',
+  country: 'country',
+  'country-name': 'country',
+  url: 'website',
+};
+
+// Words of a label in order of trust. Each pattern runs on lower-case words (see `words`).
+const KEY_PATTERNS: Array<[FormKey, RegExp]> = [
+  ['firstName', /\b(first|given) name\b|\bfname\b|\bforename\b/],
+  ['lastName', /\b(last|family) name\b|\bsurname\b|\blname\b/],
+  ['fullName', /^((your|full|legal|candidate) )*name$|\bfull name\b/],
+  ['email', /\be ?mail\b/],
+  ['phone', /\b(phone|mobile|cell|telephone|tel)\b/],
+  ['linkedin', /\blinked ?in\b/],
+  ['github', /\bgit ?hub\b/],
+  ['website', /\b(website|portfolio|personal site|homepage|blog)\b/],
+  ['city', /\b(city|town)\b/],
+  ['country', /\bcountry\b/],
+  ['location', /\blocation\b|\bwhere are you (based|located)\b/],
+  [
+    'workAuthorization',
+    /\bauthori[sz](ed|ation)\b|\bright to work\b|\beligible to work\b|\blegally (able|permitted) to work\b|\bwork permit\b/,
+  ],
+  ['needsSponsorship', /\bsponsor(ship)?\b|\bvisa\b/],
+  ['willingToRelocate', /\breloca(te|tion)\b/],
+  ['noticePeriod', /\bnotice\b/],
+  ['availableFrom', /\bstart date\b|\bavailab(le|ility)\b|\bwhen can you start\b|\bearliest start\b/],
+  ['salaryExpectation', /\bsalary\b|\bcompensation\b|\b(desired|expected) pay\b/],
+];
+
+// A field about someone or something else: a referrer's email is not the user's.
+const OTHER_PARTY =
+  /\b(company|employer|school|university|college|referr(er|al)|reference|emergency|manager|recruiter|hiring|citizenship|nationality)\b/;
+
+/**
+ * The form key a field asks for, from its `autocomplete` token, else the words of its label, name or
+ * placeholder. Words that point to two keys, such as "available to relocate", leave it unmapped.
+ */
+export function keyOfField(field: FormField): FormKey | null {
+  const tokens = field.autocomplete.toLowerCase().split(/\s+/);
+  const byAutocomplete = AUTOCOMPLETE_KEYS[tokens.at(-1) ?? ''];
+  if (byAutocomplete) return byAutocomplete;
+
+  for (const source of [field.label, field.name, field.placeholder]) {
+    const text = words(source);
+    if (text === '') continue;
+    if (OTHER_PARTY.test(text)) return null;
+    const keys = new Set(KEY_PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([key]) => key));
+    if (keys.size === 1) return [...keys][0] ?? null;
+    if (keys.size > 1) return null;
+  }
+  return null;
+}
+
+/** A proposal for every field of the inspection, in its order. Code only: no model, no page access. */
+export function planFill(inspection: FormInspection, card: FormCard): FieldPlan[] {
+  return inspection.fields.map((field) => {
+    if (field.unsupported !== null) {
+      return { fieldId: field.id, key: null, value: null, status: 'unsupported', sensitive: false, selected: false };
+    }
+    const key = keyOfField(field);
+    const sensitive = key !== null && SENSITIVE_KEYS.has(key);
+    const value = key === null ? null : valueForField(field, key, card);
+    const status = value === null ? 'needs_input' : 'ready';
+    return {
+      fieldId: field.id,
+      key,
+      value,
+      status,
+      sensitive,
+      selected: status === 'ready' && !sensitive && field.filled === false,
+    };
+  });
+}
+
+function valueForField(field: FormField, key: FormKey, card: FormCard): string | null {
+  const value = cardValue(key, card);
+  if (value === null || value === '') return null;
+
+  switch (field.kind) {
+    case 'select':
+    case 'radio-group':
+      return optionFor(field.options, key, value);
+    case 'checkbox':
+      return YES_NO_KEYS.has(key) && value === 'yes' ? 'checked' : null;
+    case 'checkbox-group':
+      return null;
+    case 'email':
+      return key === 'email' ? fitting(field, value) : null;
+    case 'tel':
+      return key === 'phone' ? fitting(field, value) : null;
+    case 'url':
+      return key === 'linkedin' || key === 'github' || key === 'website' ? fitting(field, value) : null;
+    case 'date':
+      return key === 'availableFrom' ? value : null;
+    case 'number':
+      return /^\d+(\.\d+)?$/.test(value) ? value : null;
+    case 'text':
+    case 'textarea':
+      return fitting(field, YES_NO_KEYS.has(key) ? (value === 'yes' ? 'Yes' : 'No') : value);
+  }
+}
+
+function cardValue(key: FormKey, card: FormCard): string | null {
+  const [first = '', ...rest] = card.fullName.split(/\s+/).filter(Boolean);
+  switch (key) {
+    case 'firstName':
+      return first;
+    case 'lastName':
+      return rest.join(' ');
+    case 'linkedin':
+      return linkMatching(card, /\blinked ?in\b/, 'linkedin.com');
+    case 'github':
+      return linkMatching(card, /\bgit ?hub\b/, 'github.com');
+    case 'website':
+      return linkMatching(card, /\b(website|portfolio|site|personal|homepage|blog)\b/, null);
+    case 'location':
+      return [card.city, card.country].filter((part) => part !== '').join(', ');
+    default:
+      return card[key];
+  }
+}
+
+function linkMatching(card: FormCard, label: RegExp, host: string | null): string | null {
+  const link = card.links.find((each) => {
+    if (label.test(words(each.label))) return true;
+    if (host === null) return false;
+    const { hostname } = new URL(each.url);
+    return hostname === host || hostname.endsWith(`.${host}`);
+  });
+  return link?.url ?? null;
+}
+
+/** The one option that says the card's value; none or several leave the choice to the user. */
+function optionFor(options: FormFieldOption[], key: FormKey, value: string): string | null {
+  const matches = YES_NO_KEYS.has(key)
+    ? options.filter((option) => answers(option) === value)
+    : options.filter((option) => same(option.label, value) || same(option.value, value));
+  return matches.length === 1 ? (matches[0]?.value ?? null) : null;
+}
+
+function answers(option: FormFieldOption): 'yes' | 'no' | null {
+  const label = words(option.label).split(' ')[0];
+  if (label === 'yes' || label === 'no') return label;
+  const value = option.value.trim().toLowerCase();
+  if (value === 'yes' || value === 'true') return 'yes';
+  if (value === 'no' || value === 'false') return 'no';
+  return null;
+}
+
+function fitting(field: FormField, value: string): string | null {
+  return field.maxLength !== null && value.length > field.maxLength ? null : value;
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Lower-case words, with camelCase and separators split: "githubUrl" → "github url". */
+function words(text: string): string {
+  return text
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[^a-zA-Z0-9]+/g, ' ')
+    .toLowerCase()
+    .trim();
+}
