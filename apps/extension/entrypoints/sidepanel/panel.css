@@ -1241,16 +1241,17 @@ textarea.form-value {
   margin-top: 2px;
   color: var(--faint);
 }
-/* Fill and Read again stay in reach while a long form scrolls. */
+/* The footer of the step: Fill and Read again stay at the bottom of the panel while a long form scrolls. */
 .form-actions {
   position: sticky;
-  top: 0;
+  bottom: 0;
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   width: 100%;
-  padding: 8px 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
   background: var(--bg);
 }
 /* The one lime element of the step, like "Download PDF". */

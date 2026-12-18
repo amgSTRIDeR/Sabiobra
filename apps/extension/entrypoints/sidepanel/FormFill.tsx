@@ -204,12 +204,6 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
     <>
       {read}
       <TimelineStep mark="cue" title="Fill" last>
-        <div className="form-actions">
-          <button type="button" className="form-go" disabled={busy || writes.length === 0} onClick={() => void fill()}>
-            {busy ? 'Filling…' : writes.length === 0 ? 'Tick a field to fill' : `Fill ${count(writes.length, 'field')}`}
-          </button>
-          <ReadAgain onClick={onReadAgain} disabled={busy} />
-        </div>
         <p className="form-warn">
           <InfoIcon />
           <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
@@ -231,6 +225,12 @@ export function FormFill(props: { tabId: number; answerQuestions: AnswerQuestion
         />
         <FieldGroup title="Already filled" rows={groups.filled} update={update} replace />
         <YoursGroup rows={groups.yours} />
+        <div className="form-actions">
+          <button type="button" className="form-go" disabled={busy || writes.length === 0} onClick={() => void fill()}>
+            {busy ? 'Filling…' : writes.length === 0 ? 'Tick a field to fill' : `Fill ${count(writes.length, 'field')}`}
+          </button>
+          <ReadAgain onClick={onReadAgain} disabled={busy} />
+        </div>
       </TimelineStep>
     </>
   );
@@ -362,9 +362,6 @@ function Filled(props: { rows: ReviewRow[]; outcomes: Map<string, FieldOutcome>;
         <strong>{written.length - toCheck} filled</strong>
         {toCheck > 0 && `, ${toCheck} to check`} · nothing submitted
       </p>
-      <div className="form-actions">
-        <ReadAgain onClick={onReadAgain} />
-      </div>
       <p className="note">Check the form on the page and send it when you are ready.</p>
       <ul className="form-rows">
         {written.map((row) =>
@@ -384,6 +381,9 @@ function Filled(props: { rows: ReviewRow[]; outcomes: Map<string, FieldOutcome>;
         )}
       </ul>
       <YoursGroup rows={yours} />
+      <div className="form-actions">
+        <ReadAgain onClick={onReadAgain} />
+      </div>
     </TimelineStep>
   );
 }
