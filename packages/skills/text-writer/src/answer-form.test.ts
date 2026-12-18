@@ -142,6 +142,40 @@ describe('parseFormAnswers', () => {
     expect(declined.find((each) => each.questionId === 'f5')?.answer).toBe('Decline to answer');
   });
 
+  it('never keeps a guessed person, such as a referrer, but keeps one the facts give and a guessed Yes or No', () => {
+    const referral: FormQuestion[] = [
+      {
+        id: 'f7',
+        label: 'Were you referred by a FullStack team member?',
+        kind: 'choice',
+        options: ['Yes', 'No'],
+        maxLength: null,
+        sensitive: false,
+      },
+      {
+        id: 'f8',
+        label: 'Which FullStack team member referred you?',
+        kind: 'text',
+        options: [],
+        maxLength: null,
+        sensitive: false,
+      },
+      { id: 'f9', label: 'Name of your reference', kind: 'text', options: [], maxLength: null, sensitive: false },
+    ];
+    const guessed = parseFormAnswers(
+      result({ answers: [answer('f7', 'No', true), answer('f8', 'Alex Smith', true), answer('f9', 'Jamie Doe', false, ['f1'])] }),
+      referral,
+      facts,
+    );
+
+    expect(guessed.map((each) => [each.questionId, each.answer])).toEqual([
+      ['f7', 'No'],
+      ['f8', null],
+      ['f9', 'Jamie Doe'],
+    ]);
+    expect(buildFormRequest(input, 'model-x').messages[0]?.content).toContain('never invent a person');
+  });
+
   it('refuses an answer that cites a fact or a question that does not exist', () => {
     expect(() => parseFormAnswers(result({ answers: [answer('f3', 'Yes', false, ['f9'])] }), questions, facts)).toThrow(
       SchemaInvalidError,
