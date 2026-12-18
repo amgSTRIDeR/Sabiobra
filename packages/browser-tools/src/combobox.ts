@@ -70,15 +70,17 @@ const MAX_OPTIONS = 200;
 /**
  * Reads the options of each custom select drawn without a native control (ADR 0010): opens it with a
  * press, as a person would, copies the text of its options and closes it with Escape, or with a
- * second press when Escape does not close it. Nothing is chosen. An autocomplete is not typed into:
- * its options depend on the text.
+ * second press when Escape does not close it. Nothing is chosen and nothing is typed. An autocomplete
+ * input (Material UI Autocomplete) is opened the same way, since many show their whole list so; one
+ * whose list is longer than can be read, or does not open, is left for typing.
  */
 export async function readComboboxOptions(inspected: InspectedForm, { waitMs = 800 } = {}): Promise<void> {
   for (const field of inspected.inspection.fields) {
     if (field.kind !== 'combobox' || field.unsupported !== null) continue;
     const element = inspected.elements.get(field.id)?.[0];
     const view = element?.ownerDocument.defaultView;
-    if (!element || !view || element.localName === 'input') continue;
+    if (!element || !view) continue;
+    const typed = element.localName === 'input';
     const document = element.ownerDocument;
     const before = new Set(shownLists(document));
 
@@ -88,10 +90,11 @@ export async function readComboboxOptions(inspected: InspectedForm, { waitMs = 8
     const texts = [...list.querySelectorAll('[role="option"]')]
       .filter(isShown)
       .map((option) => (option.textContent ?? '').replace(/[\s\u200b]+/g, ' ').trim())
-      .filter((text) => text !== '')
-      .slice(0, MAX_OPTIONS)
-      .map((text) => text.slice(0, 200));
-    field.options = texts.map((text) => ({ value: text, label: text }));
+      .filter((text) => text !== '');
+    // An input finds any option by typing, so a part of its list would only narrow the choice.
+    if (!typed || texts.length <= MAX_OPTIONS) {
+      field.options = texts.slice(0, MAX_OPTIONS).map((text) => ({ value: text.slice(0, 200), label: text.slice(0, 200) }));
+    }
 
     await closeList(element, list, view);
   }

@@ -46,6 +46,40 @@ function customSelect(label: string, options: string[], { ignoresEscape = false 
   return select;
 }
 
+/** A Material UI Autocomplete as on the owner's form: an input that opens its whole list on mousedown. */
+function autocomplete(label: string, options: string[]): HTMLInputElement {
+  const host = document.createElement('div');
+  host.innerHTML = `<p>${label}</p><div class="MuiAutocomplete-root"><input role="combobox" aria-autocomplete="list" aria-expanded="false" id="ac${options.length}" placeholder="Search" name="q${options.length}"><button type="button" aria-label="Open" tabindex="-1"></button></div>`;
+  document.body.append(host);
+  const input = host.querySelector('input') as HTMLInputElement;
+  let list: HTMLElement | null = null;
+  const close = () => {
+    list?.remove();
+    list = null;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-controls');
+  };
+  input.addEventListener('mousedown', () => {
+    if (list) return close();
+    list = document.createElement('ul');
+    list.setAttribute('role', 'listbox');
+    list.id = `${input.id}-listbox`;
+    for (const text of options) {
+      const option = document.createElement('li');
+      option.setAttribute('role', 'option');
+      option.textContent = text;
+      list.append(option);
+    }
+    document.body.append(list);
+    input.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-controls', list.id);
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  });
+  return input;
+}
+
 beforeEach(() => {
   document.body.innerHTML = '';
 });
@@ -85,6 +119,38 @@ describe('readComboboxOptions', () => {
     await readComboboxOptions(inspected);
 
     expect(inspected.inspection.fields[0]?.options).toEqual([{ value: 'Platform', label: 'Platform' }]);
+    expect(document.querySelector('[role=listbox]')).toBeNull();
+  });
+
+  it('opens a Material UI Autocomplete without typing and reads its whole list', async () => {
+    const input = autocomplete('Are you legally authorized to work in the country where you are applying?*', ['Yes', 'No']);
+    let typed = false;
+    input.addEventListener('input', () => {
+      typed = true;
+    });
+    const inspected = inspectForm(document);
+
+    await readComboboxOptions(inspected);
+
+    expect(inspected.inspection.fields[0]?.options).toEqual([
+      { value: 'Yes', label: 'Yes' },
+      { value: 'No', label: 'No' },
+    ]);
+    expect(typed).toBe(false);
+    expect(input.value).toBe('');
+    expect(document.querySelector('[role=listbox]')).toBeNull();
+  });
+
+  it('leaves an Autocomplete with a list too long to read for typing', async () => {
+    autocomplete(
+      'Country',
+      Array.from({ length: 250 }, (_, index) => `Country ${index}`),
+    );
+    const inspected = inspectForm(document);
+
+    await readComboboxOptions(inspected);
+
+    expect(inspected.inspection.fields[0]?.options).toEqual([]);
     expect(document.querySelector('[role=listbox]')).toBeNull();
   });
 
