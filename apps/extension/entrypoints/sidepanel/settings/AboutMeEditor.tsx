@@ -100,10 +100,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         <p className="legend-hint">Checked when a skill analyses the page. Click a level to change it.</p>
         {rows.length === 0 && <p>No criteria yet. Add your own, or a ready one below.</p>}
         {rows.map((row) => (
-          <div
-            key={row.key}
-            className={['critbox', row.rule && 'rule-row', row.importance === 'off' && 'off-row'].filter(Boolean).join(' ')}
-          >
+          <div key={row.key} className={row.importance === 'off' ? 'critbox off-row' : 'critbox'}>
             <input
               type="text"
               value={row.text}

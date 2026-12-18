@@ -324,13 +324,6 @@ html:root[data-view="settings"][data-theme="day"] {
   border: none;
   background: transparent;
 }
-.settings .critbox.rule-row {
-  border-style: dashed;
-  background: transparent;
-}
-.settings .rule-row > input {
-  color: var(--muted);
-}
 /* A criterion turned off stays in the list, faded, until it is turned on again. */
 .settings .off-row > input {
   color: var(--muted);
