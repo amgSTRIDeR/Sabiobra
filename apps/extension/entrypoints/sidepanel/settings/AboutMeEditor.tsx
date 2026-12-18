@@ -52,6 +52,8 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
       .map((row) => ({ text: row.text.trim(), importance: row.importance, ...(row.rule && { rule: row.rule }) })),
   };
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || state.status === 'unreadable';
+  // A ready criterion is offered until the list holds its text.
+  const templates = CRITERION_TEMPLATES.filter(({ criterion }) => !rows.some((row) => row.text.trim() === criterion.text));
 
   const updateRow = (key: number, change: Partial<CriterionRow>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
@@ -95,17 +97,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
 
       <fieldset>
         <legend>Fit criteria</legend>
-        <p className="legend-line">
-          {Object.values(IMPORTANCE_MARK).map(({ bars, label, meaning }) => (
-            <span key={label} title={`${label}: ${meaning}`}>
-              <span className={`mark mark-${bars} key`} aria-hidden="true">
-                <Bars count={bars} />
-              </span>
-              {label}
-            </span>
-          ))}
-          <span className="legend-hint">Checked when a skill analyses the page. Click a mark to change it.</span>
-        </p>
+        <p className="legend-hint">Checked when a skill analyses the page. Click a level to change it.</p>
         {rows.length === 0 && <p>No criteria yet. Add your own, or a ready one below.</p>}
         {rows.map((row) => (
           <div
@@ -114,12 +106,13 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
           >
             <button
               type="button"
-              className={`mark mark-${IMPORTANCE_MARK[row.importance].bars}`}
+              className={`mark level mark-${IMPORTANCE_MARK[row.importance].bars}`}
               onClick={() => updateRow(row.key, { importance: nextImportance(row.importance) })}
               aria-label={`Importance: ${IMPORTANCE_MARK[row.importance].label}. Change`}
-              title={`${IMPORTANCE_MARK[row.importance].label}: click to change`}
+              title={`${IMPORTANCE_MARK[row.importance].label}: ${IMPORTANCE_MARK[row.importance].meaning}. Click to change`}
             >
               <Bars count={IMPORTANCE_MARK[row.importance].bars} />
+              {IMPORTANCE_MARK[row.importance].label}
             </button>
             <input
               type="text"
@@ -131,7 +124,6 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
               readOnly={row.rule !== undefined}
               title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : row.text}
             />
-            {row.rule && <small className="badge">By code</small>}
             <button
               type="button"
               className="quiet icon"
@@ -149,22 +141,29 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
             onClick={() => setRows((current) => [...current, { key: nextKey++, text: '', importance: 'important' }])}
             disabled={rows.length >= MAX_CRITERIA}
           >
-            + Add criterion
+            Add criterion
           </button>
-          {CRITERION_TEMPLATES.filter(({ criterion }) => !rows.some((row) => row.text.trim() === criterion.text)).map(
-            ({ button, criterion }) => (
-              <button
-                key={button}
-                type="button"
-                onClick={() => setRows((current) => [...current, { key: nextKey++, ...criterion }])}
-                disabled={rows.length >= MAX_CRITERIA}
-                title={`Adds "${criterion.text}" as a dealbreaker checked by code, without a model`}
-              >
-                + {button}
-              </button>
-            ),
-          )}
         </div>
+        {templates.length > 0 && (
+          <div className="suggestions">
+            <p className="legend-hint">Ready criteria, not in your list yet. Click one to add it.</p>
+            <div className="actions">
+              {templates.map(({ button, criterion }) => (
+                <button
+                  key={button}
+                  type="button"
+                  className="suggestion"
+                  onClick={() => setRows((current) => [...current, { key: nextKey++, ...criterion }])}
+                  disabled={rows.length >= MAX_CRITERIA}
+                  title={`Adds "${criterion.text}" as ${IMPORTANCE_MARK[criterion.importance].label}${criterion.rule ? ', checked by code without a model' : ''}`}
+                >
+                  <Bars count={IMPORTANCE_MARK[criterion.importance].bars} />
+                  {button}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </fieldset>
 
       <p>

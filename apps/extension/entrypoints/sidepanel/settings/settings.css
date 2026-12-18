@@ -363,24 +363,34 @@ html:root[data-view="settings"][data-theme="day"] {
   border: 1px dotted var(--line);
   color: var(--muted);
 }
-.settings .mark.key {
-  width: 24px;
-  min-height: 20px;
-  margin-right: 6px;
-  vertical-align: middle;
+/* The level of a criterion: its bars and its name, one width for all so the texts line up. */
+.settings .mark.level {
+  width: 118px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
-.settings .legend-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0 0 12px;
-  color: var(--muted);
+.settings .legend-hint {
+  margin: 0 0 10px;
+  color: var(--faint);
   font-size: 12.5px;
 }
-
-.settings .legend-hint {
-  flex-basis: 100%;
-  color: var(--faint);
+/* Ready criteria to add: dashed and quiet, so they do not read as criteria already in the list. */
+.settings .suggestions {
+  margin-top: 16px;
+}
+.settings .suggestions .actions {
+  margin-top: 0;
+}
+.settings .suggestion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px dashed var(--line);
+  background: transparent;
+  color: var(--muted);
 }
 
 /* A template and its Add button, joined in one line. */

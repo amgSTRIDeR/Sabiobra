@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { IMPORTANCE_MARK, nextImportance } from './criterion-importance';
 
 describe('nextImportance', () => {
-  it('steps down one level per click, then off, and wraps around (Settings → criteria, bars)', () => {
-    expect(nextImportance('dealbreaker')).toBe('important');
-    expect(nextImportance('important')).toBe('nice_to_have');
-    expect(nextImportance('nice_to_have')).toBe('off');
-    expect(nextImportance('off')).toBe('dealbreaker');
+  it('steps up one level per click, from off to dealbreaker, and wraps around (Settings → criteria)', () => {
+    expect(nextImportance('off')).toBe('nice_to_have');
+    expect(nextImportance('nice_to_have')).toBe('important');
+    expect(nextImportance('important')).toBe('dealbreaker');
+    expect(nextImportance('dealbreaker')).toBe('off');
   });
 
   it('shows three bars for a dealbreaker, two for important, one for nice to have, none when off', () => {
