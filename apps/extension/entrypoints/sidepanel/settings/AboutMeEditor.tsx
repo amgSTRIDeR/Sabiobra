@@ -94,7 +94,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
       </div>
 
       <fieldset>
-        <legend>Criteria for a suitable job</legend>
+        <legend>Fit criteria</legend>
         <p className="legend-line">
           {Object.values(IMPORTANCE_MARK).map(({ bars, label, meaning }) => (
             <span key={label} title={`${label}: ${meaning}`}>
@@ -104,9 +104,9 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
               {label}
             </span>
           ))}
-          <span className="legend-hint">Click a mark to change it.</span>
+          <span className="legend-hint">Checked when a skill analyses the page. Click a mark to change it.</span>
         </p>
-        {rows.length === 0 && <p>No criteria yet. Add your own, or one of the ready rules below.</p>}
+        {rows.length === 0 && <p>No criteria yet. Add your own, or a ready one below.</p>}
         {rows.map((row) => (
           <div
             key={row.key}
@@ -129,9 +129,9 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
               placeholder="Remote work from Uruguay is allowed"
               aria-label="Criterion"
               readOnly={row.rule !== undefined}
-              title={row.rule ? 'Checked by a rule, without a model; its text cannot be changed.' : row.text}
+              title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : row.text}
             />
-            {row.rule && <small className="badge">Rule</small>}
+            {row.rule && <small className="badge">By code</small>}
             <button
               type="button"
               className="quiet icon"
@@ -158,7 +158,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
                 type="button"
                 onClick={() => setRows((current) => [...current, { key: nextKey++, ...criterion }])}
                 disabled={rows.length >= MAX_CRITERIA}
-                title={`Adds "${criterion.text}" as a dealbreaker checked without a model`}
+                title={`Adds "${criterion.text}" as a dealbreaker checked by code, without a model`}
               >
                 + {button}
               </button>
