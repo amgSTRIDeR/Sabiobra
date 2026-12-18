@@ -318,17 +318,32 @@ html:root[data-view="settings"][data-theme="day"] {
   border-radius: 12px;
   background: var(--field);
 }
-.settings .critbox > textarea.criterion-input {
+/* A criterion's title in bold over its text, both without frames of their own: the box is the frame. */
+.settings .crit-text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+}
+.settings .crit-text > input.criterion-title,
+.settings .crit-text > textarea.criterion-input {
+  min-height: 0;
   border: none;
   background: transparent;
+}
+.settings .crit-text > input.criterion-title {
+  padding: 7px 10px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.settings .crit-text > textarea.criterion-input {
+  padding: 2px 10px 7px;
   field-sizing: content;
   resize: none;
   line-height: 1.45;
 }
 /* A criterion turned off stays in the list, faded, until it is turned on again. */
-.settings .off-row > textarea {
+.settings .off-row .crit-text > * {
   color: var(--muted);
   opacity: 0.6;
 }

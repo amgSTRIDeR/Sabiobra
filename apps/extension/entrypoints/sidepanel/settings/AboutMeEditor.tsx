@@ -14,9 +14,12 @@ import { FactList } from './FactList';
 const MAX_ABOUT_ME = 4_000;
 const MAX_CRITERIA = 20;
 const MAX_CRITERION = 300;
+const MAX_TITLE = 60;
 
 interface CriterionRow {
   key: number;
+  /** A short name shown in results; the model never sees it. */
+  title?: string;
   text: string;
   importance: CriterionImportance;
   /** Set by a template; its text is fixed so that it keeps saying what the rule checks. */
@@ -49,11 +52,16 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
     aboutMe,
     criteria: rows
       .filter((row) => row.text.trim() !== '')
-      .map((row) => ({ text: row.text.trim(), importance: row.importance, ...(row.rule && { rule: row.rule }) })),
+      .map((row) => ({
+        ...(row.title?.trim() && { title: row.title.trim() }),
+        text: row.text.trim(),
+        importance: row.importance,
+        ...(row.rule && { rule: row.rule }),
+      })),
   };
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || state.status === 'unreadable';
   // A ready criterion is offered until the list holds its text.
-  const templates = CRITERION_TEMPLATES.filter(({ criterion }) => !rows.some((row) => row.text.trim() === criterion.text));
+  const templates = CRITERION_TEMPLATES.filter((criterion) => !rows.some((row) => row.text.trim() === criterion.text));
 
   const updateRow = (key: number, change: Partial<CriterionRow>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
@@ -101,21 +109,33 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         {rows.length === 0 && <p>No criteria yet. Add your own, or a ready one below.</p>}
         {rows.map((row) => (
           <div key={row.key} className={row.importance === 'off' ? 'critbox off-row' : 'critbox'}>
-            {/* One line of text that wraps, so a long criterion shows in full; Enter adds no line break. */}
-            <textarea
-              className="criterion-input"
-              rows={1}
-              value={row.text}
-              onChange={(event) => updateRow(row.key, { text: event.target.value.replace(/\s*\n\s*/g, ' ') })}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.preventDefault();
-              }}
-              maxLength={MAX_CRITERION}
-              placeholder="Remote work from Uruguay is allowed"
-              aria-label="Criterion"
-              readOnly={row.rule !== undefined}
-              title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : undefined}
-            />
+            <div className="crit-text">
+              <input
+                type="text"
+                className="criterion-title"
+                value={row.title ?? ''}
+                onChange={(event) => updateRow(row.key, { title: event.target.value })}
+                maxLength={MAX_TITLE}
+                placeholder="Title, optional"
+                aria-label="Criterion title"
+                title="A short name for results; the check reads only the criterion below it."
+              />
+              {/* One line of text that wraps, so a long criterion shows in full; Enter adds no line break. */}
+              <textarea
+                className="criterion-input"
+                rows={1}
+                value={row.text}
+                onChange={(event) => updateRow(row.key, { text: event.target.value.replace(/\s*\n\s*/g, ' ') })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.preventDefault();
+                }}
+                maxLength={MAX_CRITERION}
+                placeholder="Remote work from Uruguay is allowed"
+                aria-label="Criterion"
+                readOnly={row.rule !== undefined}
+                title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : undefined}
+              />
+            </div>
             <button
               type="button"
               className={`mark level mark-${IMPORTANCE_MARK[row.importance].bars}`}
@@ -150,16 +170,16 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
           <div className="suggestions">
             <p className="legend-hint">Ready criteria, not in your list yet. Click one to add it.</p>
             <div className="actions">
-              {templates.map(({ button, criterion }) => (
+              {templates.map((criterion) => (
                 <button
-                  key={button}
+                  key={criterion.text}
                   type="button"
                   className="suggestion"
                   onClick={() => setRows((current) => [...current, { key: nextKey++, ...criterion }])}
                   disabled={rows.length >= MAX_CRITERIA}
                   title={`Adds "${criterion.text}" as ${IMPORTANCE_MARK[criterion.importance].label}${criterion.rule ? ', checked by code without a model' : ''}`}
                 >
-                  {button}
+                  {criterion.title}
                   <Bars count={IMPORTANCE_MARK[criterion.importance].bars} />
                 </button>
               ))}
