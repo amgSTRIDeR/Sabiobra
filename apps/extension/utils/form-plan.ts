@@ -187,6 +187,9 @@ function valueForField(field: FormField, key: FormKey, card: FormCard): string |
     case 'number':
       return onlyNumber(value);
     case 'combobox':
+      // Once its options were read, a custom select is a choice like any other; else its option is named by text.
+      if (field.options.length > 0) return optionFor(field.options, key, value);
+      return fitting(field, YES_NO_KEYS.has(key) ? (value === 'yes' ? 'Yes' : 'No') : value);
     case 'text':
     case 'textarea':
       return fitting(field, YES_NO_KEYS.has(key) ? (value === 'yes' ? 'Yes' : 'No') : value);

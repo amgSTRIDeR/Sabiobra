@@ -234,7 +234,7 @@ function ValueEditor(props: { row: ReviewRow; name: string; onChange: (value: st
   const { row, name, onChange } = props;
   const { field } = row;
   if (field.kind === 'checkbox') return <span className="form-value form-value-fixed">{shownValue(row)}</span>;
-  if (field.kind === 'select' || field.kind === 'radio-group') {
+  if (field.kind === 'select' || field.kind === 'radio-group' || (field.kind === 'combobox' && field.options.length > 0)) {
     return (
       <select className="form-value" aria-label={name} value={row.value} onChange={(event) => onChange(event.target.value)}>
         {field.options.map((option) => (

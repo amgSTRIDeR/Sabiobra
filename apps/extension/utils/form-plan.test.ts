@@ -211,6 +211,20 @@ describe('planFill', () => {
     ).toMatchObject({ value: 'UY', selected: true });
   });
 
+  it('picks from the options of a custom select once they were read', () => {
+    const options = [
+      { value: 'Yes, I will need it', label: 'Yes, I will need it' },
+      { value: 'No, I will not', label: 'No, I will not' },
+    ];
+    expect(planOf({ kind: 'combobox', label: 'Do you require sponsorship?', options })).toMatchObject({
+      value: 'No, I will not',
+    });
+    expect(planOf({ kind: 'combobox', label: 'Country', options: [{ value: 'Brazil', label: 'Brazil' }] })).toMatchObject({
+      value: null,
+      status: 'needs_input',
+    });
+  });
+
   it('proposes the text of the option to choose for a custom select', () => {
     expect(planOf({ kind: 'combobox', label: 'Country' })).toMatchObject({ value: 'Uruguay', status: 'ready' });
     expect(planOf({ kind: 'combobox', label: 'Do you require sponsorship?' })).toMatchObject({ value: 'No' });

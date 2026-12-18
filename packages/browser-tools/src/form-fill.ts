@@ -1,4 +1,5 @@
 import type { FieldOutcome, FormFieldKind, FormFillRequest, FormFillResult, FormFillWrite } from '@sabiobra/contracts';
+import { normalized, openedList, optionFor, press, shownLists, waitFor } from './combobox';
 import { type Control, type InspectedForm, isUsable } from './form-inspect';
 
 interface RegisteredField {
@@ -141,9 +142,6 @@ function stateOf(elements: HTMLElement[]): string {
   );
 }
 
-const OPEN_WAIT_MS = 1_500;
-const POLL_MS = 25;
-
 /**
  * Chooses an option of a custom select or an autocomplete (ADR 0010): opens it as a person would, by
  * pressing it or by typing the value, waits for its list, and clicks the one option that says the
@@ -190,65 +188,4 @@ async function chooseIn(field: RegisteredField, value: string): Promise<FieldOut
     return now.includes(chosen) ? true : null;
   }, 300);
   return shown ? 'filled' : 'not_verified';
-}
-
-/** The list a field opened: the one it names with aria-controls or aria-owns, else a list that was not shown before. */
-function openedList(element: HTMLElement, document: Document, before: ReadonlySet<Element>): Element | null {
-  for (const attribute of ['aria-controls', 'aria-owns']) {
-    const id = element.getAttribute(attribute);
-    const named = id ? document.getElementById(id) : null;
-    if (named && isShown(named) && named.querySelector('[role="option"]')) return named;
-  }
-  const lists = shownLists(document).filter((list) => !before.has(list) && list.querySelector('[role="option"]'));
-  return lists.at(-1) ?? null;
-}
-
-function shownLists(document: Document): Element[] {
-  return [...document.querySelectorAll('[role="listbox"]')].filter(isShown);
-}
-
-/** The option whose text is the value, else the one option that starts with it as a word ("No" for "No, I will not"). */
-function optionFor(list: Element, value: string): HTMLElement | null {
-  const wanted = normalized(value);
-  const options = [...list.querySelectorAll<HTMLElement>('[role="option"]')].filter(
-    (option) => isShown(option) && option.getAttribute('aria-disabled') !== 'true',
-  );
-  const whole = options.filter((option) => normalized(option.textContent ?? '') === wanted);
-  if (whole.length === 1) return whole[0] ?? null;
-  const starting = options.filter((option) => {
-    const text = normalized(option.textContent ?? '');
-    return text.startsWith(wanted) && !/[a-z0-9]/.test(text.charAt(wanted.length));
-  });
-  return starting.length === 1 ? (starting[0] ?? null) : null;
-}
-
-/** The events of a press, which many custom selects open on instead of a click. */
-function press(element: HTMLElement, view: Window & typeof globalThis): void {
-  const init = { bubbles: true, cancelable: true, button: 0 };
-  element.dispatchEvent(new view.MouseEvent('mousedown', init));
-  element.dispatchEvent(new view.MouseEvent('mouseup', init));
-}
-
-function isShown(element: Element): boolean {
-  const view = element.ownerDocument.defaultView;
-  if (!view) return false;
-  for (let node: Element | null = element; node; node = node.parentElement) {
-    if (node.hasAttribute('hidden') || view.getComputedStyle(node).display === 'none') return false;
-  }
-  return true;
-}
-
-const normalized = (text: string) =>
-  text
-    .replace(/[\s\u200b]+/g, ' ')
-    .trim()
-    .toLowerCase();
-
-async function waitFor<T>(find: () => T | null, timeoutMs = OPEN_WAIT_MS): Promise<T | null> {
-  const end = Date.now() + timeoutMs;
-  for (;;) {
-    const found = find();
-    if (found !== null || Date.now() >= end) return found;
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-  }
 }
