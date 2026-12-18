@@ -91,6 +91,7 @@ const models = {
   'job-analyzer.criteria': haiku,
   'cv-builder.tailor': haiku,
   'text-writer.write': haiku,
+  'text-writer.letter': haiku,
 };
 const input = { capture, models, context, skillInstruction: 'Answer in Russian.' };
 

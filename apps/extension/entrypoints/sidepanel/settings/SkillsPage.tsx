@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CAPABILITIES,
   EMPTY_DOCUMENT_LIBRARY,
@@ -54,7 +54,7 @@ const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off:
     rule: 'onlySupported',
     label: 'Only what my CV and background support',
     on: 'No skill, tool, project or result that you have not listed.',
-    off: 'The CV may claim what you have not listed. Check it before you send it.',
+    off: 'The CV, letter or text may claim what you have not listed, such as a reason to join. Check it before you send it.',
   },
   {
     rule: 'keepLength',
@@ -63,6 +63,9 @@ const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off:
     off: 'The CV may grow longer than the base CV.',
   },
 ];
+
+/** A skill to open on the Skills tab, and when it was asked for, so that a second click opens it again. */
+export type SkillFocus = { id: string; at: number };
 
 /**
  * Settings → Skills: buttons the user configures from capabilities, library files and an
@@ -73,6 +76,7 @@ export function SkillsPage(props: {
   save: (skills: Skills) => Promise<void>;
   library: DocumentLibraryState;
   saveLibrary: (library: DocumentLibrary) => Promise<void>;
+  focus: SkillFocus | null;
 }) {
   const { state, save, saveLibrary } = props;
   const library = props.library.status === 'loaded' ? props.library.library : EMPTY_DOCUMENT_LIBRARY;
@@ -107,7 +111,7 @@ export function SkillsPage(props: {
       <p>
         A skill is a button in the side panel: what it does, which files it starts from, and your instruction. The app keeps its
         own rules around your instruction: it never invents employers, dates or skills, and treats the job page as data. This
-        version runs the fit check; CVs, letters and texts come next. At most {MAX_SKILLS} skills.
+        version runs every part: the fit check, CVs, cover letters and texts. At most {MAX_SKILLS} skills.
       </p>
       {skills.skills.length === 0 && <p>No skills yet. Start from a template.</p>}
       {skills.skills.map((skill) => (
@@ -118,6 +122,7 @@ export function SkillsPage(props: {
           library={library}
           libraryLoaded={props.library.status === 'loaded'}
           saveLibrary={saveLibrary}
+          focus={props.focus?.id === skill.id ? props.focus.at : null}
           model={model}
           save={save}
         />
@@ -158,8 +163,19 @@ function SkillCard(props: {
   saveLibrary: (library: DocumentLibrary) => Promise<void>;
   model: ModelChoice | null;
   save: (skills: Skills) => Promise<void>;
+  /** When this changes to a time, the card opens and scrolls into view; null otherwise. */
+  focus: number | null;
 }) {
-  const { skill, skills, library, libraryLoaded, saveLibrary, model, save } = props;
+  const { skill, skills, library, libraryLoaded, saveLibrary, model, save, focus } = props;
+  const card = useRef<HTMLDivElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
+
+  // Opened from its pencil in the run: the card opens and comes into view.
+  useEffect(() => {
+    if (focus === null || details.current === null) return;
+    details.current.open = true;
+    card.current?.scrollIntoView({ block: 'start' });
+  }, [focus]);
   const [uploading, setUploading] = useState<Kind | null>(null);
   const [draft, setDraft] = useState(skill);
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
@@ -168,6 +184,8 @@ function SkillCard(props: {
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(skill);
   const problems = skillProblems(draft, library);
+  // The saved skill is what the side panel runs: its problems mark the card while it is closed.
+  const saved = skillProblems(skill, library);
   const cost = instructionCost(draft.instruction, draft.capabilities, model?.model ?? '');
   // Materials go with every request, as the instruction does, so they cost the same way.
   const materials = instructionCost(
@@ -194,17 +212,34 @@ function SkillCard(props: {
   const toggleFile = (id: string) =>
     change({ ...draft, fileIds: draft.fileIds.includes(id) ? draft.fileIds.filter((f) => f !== id) : [...draft.fileIds, id] });
 
-  // A file added here joins the library at once and is picked for this skill; the skill saves with Save.
-  const addHere = async (file: NewFile) => {
+  // A text sample is not a material too: the same text would go to the model twice.
+  const chooseLetterText = (id: string | null) =>
+    change({ ...draft, letterTextId: id, fileIds: draft.fileIds.filter((fileId) => fileId !== id) });
+
+  // A file added here joins the library at once and is picked for this skill when it has a place for its kind;
+  // a letter put where a CV goes, for example, goes to its own place. The skill saves with Save.
+  const addHere = async (file: NewFile, place: Kind) => {
     const next = addFile(library, file);
     await saveLibrary(next);
     const added = next.files[next.files.length - 1]!;
-    change({ ...draft, fileIds: [...draft.fileIds, added.id] });
     setUploading(null);
+    // A text added under "Sample letter" is the skill's text sample, not a material.
+    if (place === 'letter' && added.kind === 'text') {
+      chooseLetterText(added.id);
+      return;
+    }
+    if (skillSlots(draft.capabilities).some((slot) => slot.kind === added.kind)) {
+      change({ ...draft, fileIds: [...draft.fileIds, added.id] });
+    } else {
+      setMessage({
+        text: `${added.fileName} was added to the library as a ${KIND_TEXT[added.kind].label.toLowerCase()}; this skill has no place for one.`,
+        alert: false,
+      });
+    }
   };
 
   return (
-    <div className="skill-card">
+    <div className="skill-card" ref={card}>
       <ConfirmButton
         icon
         className="card-remove"
@@ -212,12 +247,18 @@ function SkillCard(props: {
         question={`Delete "${skill.name}"? The library files stay.`}
         onConfirm={() => void save(removeSkill(skills, skill.id))}
       />
-      <details>
+      <details ref={details}>
         <summary>
           {skill.name}
-          {skillProblems(skill, library).length > 0 && ' · needs attention'}
+          {saved.length > 0 && <span className="badge badge-attention">Needs attention</span>}
           {/* The run shows only the name, so what the skill does is told here. */}
           <small className="skill-line">{skillLine(skill.capabilities)}</small>
+          {saved.length > 0 && (
+            <small className="skill-line skill-problem">
+              {saved[0]}
+              {saved.length > 1 && ` (+${saved.length - 1} more)`}
+            </small>
+          )}
         </summary>
         <form
           onSubmit={(event) => {
@@ -258,6 +299,24 @@ function SkillCard(props: {
               />{' '}
               Stop when the job is not a fit
             </label>
+            {(draft.capabilities.includes('cover-letter') || draft.capabilities.includes('text')) && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.readPage}
+                    onChange={(event) => change({ ...draft, readPage: event.target.checked })}
+                  />{' '}
+                  Read the page for the letter and text
+                </label>
+                <p>
+                  <small>
+                    The letter and text can then use what the page says about the company and answer its questions, such as why
+                    you want to join; the panel shows the quotes to check. About 2–6k more input tokens a request.
+                  </small>
+                </p>
+              </>
+            )}
           </fieldset>
 
           {draft.capabilities.includes('cv') && (
@@ -300,10 +359,35 @@ function SkillCard(props: {
                 )}
                 {files.map((file) => (
                   <label key={file.id}>
-                    <input type="checkbox" checked={draft.fileIds.includes(file.id)} onChange={() => toggleFile(file.id)} />{' '}
+                    <input
+                      type="checkbox"
+                      checked={draft.fileIds.includes(file.id)}
+                      disabled={file.id === draft.letterTextId}
+                      onChange={() => toggleFile(file.id)}
+                    />{' '}
                     {file.fileName}
+                    {file.id === draft.letterTextId && <small> · the sample letter</small>}
                   </label>
                 ))}
+                {slot.kind === 'letter' && (
+                  <label className="field">
+                    <span>Or a text sample, for its voice only</span>
+                    <select
+                      value={draft.letterTextId ?? ''}
+                      onChange={(event) => chooseLetterText(event.target.value === '' ? null : event.target.value)}
+                    >
+                      <option value="">None</option>
+                      {library.files
+                        .filter((file) => file.kind === 'text')
+                        .map((file) => (
+                          <option key={file.id} value={file.id}>
+                            {file.fileName}
+                          </option>
+                        ))}
+                    </select>
+                    <small>A PDF letter above wins over it; without either the letter follows a plain structure.</small>
+                  </label>
+                )}
                 {slot.kind === 'text' && materials.tokens > 0 && (
                   <p>
                     <small>
@@ -313,7 +397,7 @@ function SkillCard(props: {
                   </p>
                 )}
                 {uploading === slot.kind ? (
-                  <Upload kind={slot.kind} onAdd={addHere} />
+                  <Upload kind={slot.kind} onAdd={(file) => addHere(file, slot.kind)} />
                 ) : (
                   <button
                     type="button"
@@ -321,7 +405,7 @@ function SkillCard(props: {
                     onClick={() => setUploading(slot.kind)}
                     disabled={!libraryLoaded || library.files.length >= MAX_LIBRARY_FILES}
                   >
-                    {slot.kind === 'text' ? '+ Add text' : '+ Upload a PDF'}
+                    {slot.kind === 'text' ? '+ Add text' : slot.kind === 'letter' ? '+ Upload a PDF or text' : '+ Upload a PDF'}
                   </button>
                 )}
               </fieldset>
@@ -348,7 +432,7 @@ function SkillCard(props: {
           </small>
 
           {problems.length > 0 && (
-            <ul aria-label="Before this skill can run">
+            <ul className="skill-problems" aria-label="Before this skill can run">
               {problems.map((problem) => (
                 <li key={problem}>{problem}</li>
               ))}

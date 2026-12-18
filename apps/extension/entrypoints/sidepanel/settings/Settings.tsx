@@ -6,14 +6,19 @@ import { FormCardEditor } from './FormCardEditor';
 import { LibraryPage } from './LibraryPage';
 import { ModelSettings } from './ModelSettings';
 import { SitesSettings } from './SitesSettings';
-import { SkillsPage } from './SkillsPage';
+import { type SkillFocus, SkillsPage } from './SkillsPage';
 import { useDocumentLibrary } from './use-document-library';
 import { useSkills } from './use-skills';
 import './settings.css';
 
 /** Every setting, one tab at a time, inside the side panel (PROJECT.md §13). */
-export function Settings(props: { tab: SettingsTab; onTab: (tab: SettingsTab) => void }) {
-  const { tab, onTab } = props;
+export function Settings(props: {
+  tab: SettingsTab;
+  onTab: (tab: SettingsTab) => void;
+  /** A skill to open and scroll to on the Skills tab, from its pencil in the run. */
+  skillFocus: SkillFocus | null;
+}) {
+  const { tab, onTab, skillFocus } = props;
   // One library for both tabs: a file deleted in the library shows at once in the skills that use it.
   const library = useDocumentLibrary();
   const skills = useSkills();
@@ -46,7 +51,13 @@ export function Settings(props: { tab: SettingsTab; onTab: (tab: SettingsTab) =>
         <FormCardEditor />
       </Panel>
       <Panel id="skills" tab={tab}>
-        <SkillsPage state={skills.state} save={skills.save} library={library.state} saveLibrary={library.save} />
+        <SkillsPage
+          state={skills.state}
+          save={skills.save}
+          library={library.state}
+          saveLibrary={library.save}
+          focus={skillFocus}
+        />
       </Panel>
       <Panel id="library" tab={tab}>
         <LibraryPage state={library.state} save={library.save} />

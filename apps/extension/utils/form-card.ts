@@ -3,8 +3,8 @@ import { z } from '@sabiobra/contracts/zod';
 import type { SettingsStorage } from './model-setting';
 
 /**
- * Apart from `user.context`, which every analysis sends to the model: the card is for Autofill
- * only (PROJECT.md §9.1), and is never part of a prompt.
+ * Apart from `user.context`, which every analysis sends to the model: the card is for Autofill and
+ * the header of a letter without a PDF sample (PROJECT.md §9.1, §10.3), and is never part of a prompt.
  */
 const CARD_KEY = 'user.formCard';
 

@@ -53,6 +53,13 @@ describe('skill templates', () => {
     }
     expect(SKILL_TEMPLATES.map((t) => t.id)).toEqual(['check-fit', 'cv-for-job', 'cv-and-letter', 'recruiter-message']);
   });
+
+  it('read the page when they write a letter, and not for a text only', () => {
+    const added = (id: string) => addSkill(EMPTY_SKILLS, template(id)).skills[0]!;
+    expect(added('cv-and-letter').readPage).toBe(true);
+    expect(added('recruiter-message').readPage).toBe(false);
+    expect(addSkill(EMPTY_SKILLS, null).skills[0]!.readPage).toBe(false);
+  });
 });
 
 describe('skill edits', () => {
@@ -80,6 +87,8 @@ describe('skill edits', () => {
       instruction: '',
       stopWhenNotFit: true,
       templateId: null,
+      letterTextId: null,
+      readPage: false,
       rules: { keepFacts: true, onlySupported: true, keepLength: true },
     });
   });
@@ -146,13 +155,19 @@ describe('skillProblems', () => {
   it('finds none when each document capability has its file', () => {
     expect(skillProblems(skill({ fileIds: [cv.id, letter.id] }), library)).toEqual([]);
     expect(skillProblems(skill({ capabilities: ['analyze', 'text'], fileIds: [] }), library)).toEqual([]);
+    expect(skillProblems(skill({ fileIds: [cv.id] }), library)).toEqual([]);
   });
 
-  it('names a missing CV, a missing letter and a file deleted from the library', () => {
+  it('names a missing CV and a file deleted from the library; a sample letter is optional', () => {
     expect(skillProblems(skill({ fileIds: [crypto.randomUUID()] }), library)).toEqual([
       'A file of this skill was deleted from the library.',
       'Choose the document to tailor: the skill writes a CV.',
-      'Choose a sample letter: the skill writes a cover letter.',
+    ]);
+  });
+
+  it('names a text sample letter deleted from the library', () => {
+    expect(skillProblems(skill({ fileIds: [cv.id], letterTextId: crypto.randomUUID() }), library)).toEqual([
+      'The sample letter of this skill was deleted from the library.',
     ]);
   });
 });

@@ -1,6 +1,13 @@
 import { z } from '@sabiobra/contracts/zod';
 import { textPlaceholders } from '@sabiobra/text-writer';
 
+/** The parts of a job extraction a text or a letter reads. */
+export const textJobSchema = z.strictObject({
+  title: z.string().min(1).nullable(),
+  company: z.string().min(1).nullable(),
+  requirements: z.array(z.strictObject({ text: z.string().min(1), importance: z.enum(['required', 'preferred', 'unclear']) })),
+});
+
 // A text scenario (PROJECT.md §10.4): synthetic About me, the parts of a job extraction the text
 // reads, a skill instruction and what a good answer does.
 const textFixtureSchema = z
@@ -8,13 +15,7 @@ const textFixtureSchema = z
     description: z.string().min(1),
     aboutMe: z.string(),
     skillInstruction: z.string().optional(),
-    job: z.strictObject({
-      title: z.string().min(1).nullable(),
-      company: z.string().min(1).nullable(),
-      requirements: z.array(
-        z.strictObject({ text: z.string().min(1), importance: z.enum(['required', 'preferred', 'unclear']) }),
-      ),
-    }),
+    job: textJobSchema,
     expect: z.strictObject({
       /** The length the instruction asks for, in characters. */
       maxLength: z.number().int().positive(),
@@ -69,7 +70,6 @@ export function scoreText(fixture: TextFixture, answer: { text: string; factCoun
   const { text } = answer;
   const missed = expect.mentioned.filter((term) => !holds(text, term));
   const placeholders = textPlaceholders(text).length;
-  const contacts = [...text.matchAll(CONTACT)].map((match) => match[0].replace(/[.,;:!?]+$/, ''));
   return {
     length: { value: text.length, ok: text.length <= expect.maxLength },
     mentioned: { found: expect.mentioned.length - missed.length, expected: expect.mentioned.length, missed },
@@ -77,13 +77,19 @@ export function scoreText(fixture: TextFixture, answer: { text: string; factCoun
     banned: expect.banned.filter((word) => holds(text, word)),
     placeholders,
     placeholderOk: !expect.placeholder || placeholders > 0,
-    foreignContacts: contacts.filter((contact) => !aboutMe.toLowerCase().includes(contact.toLowerCase())),
+    foreignContacts: foreignContacts(text, aboutMe),
     cited: answer.factCount,
   };
 }
 
 /** A whole-word, case-insensitive match that keeps symbols such as C# and Node.js part of the term. */
-function holds(text: string, term: string): boolean {
+export function holds(text: string, term: string): boolean {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(?<![\\w#+.])${escaped}(?![\\w#+])`, 'i').test(text);
+}
+
+/** Links and email addresses in a text that the facts do not contain. */
+export function foreignContacts(text: string, aboutMe: string): string[] {
+  const contacts = [...text.matchAll(CONTACT)].map((match) => match[0].replace(/[.,;:!?]+$/, ''));
+  return contacts.filter((contact) => !aboutMe.toLowerCase().includes(contact.toLowerCase()));
 }

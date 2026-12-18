@@ -8,6 +8,7 @@ const STAGE_NAMES: Record<Stage, string> = {
   match: 'Background match',
   tailor: 'Tailoring the CV',
   text: 'Writing the text',
+  letter: 'Writing the cover letter',
 };
 
 const tokens = (value: number | null) => (value === null ? '?' : value.toLocaleString('en-US'));

@@ -22,6 +22,7 @@ import type { Measure } from './text-layout';
 export { UnsupportedLayoutError } from './layout-read';
 export type { PdfJs } from './pdf-extract';
 export { renderDocument, renderLetter, type Fonts } from './render';
+export { NEUTRAL_LETTER_STYLE } from './neutral-letter';
 
 /**
  * Reads a single-column PDF into document content and its measured style (ADR 0003). The result
@@ -173,4 +174,42 @@ function pageLines(items: RawItem[]): string[] {
         .trim(),
     )
     .filter((line) => line !== '');
+}
+
+/** A PDF read as a document or a letter, as `importPdf` gives it. */
+export type ImportedPdf =
+  | { ok: true; kind: 'cv'; document: LibraryDocument; pages: number }
+  | { ok: true; kind: 'letter'; document: LibraryLetter; pages: number };
+
+async function importAs(
+  data: Uint8Array,
+  fileName: string,
+  kind: 'cv' | 'letter',
+  pdfjs: PdfJs,
+  fonts: Fonts,
+): Promise<ImportedPdf | { ok: false; reason: string }> {
+  if (kind === 'cv') {
+    const read = await importDocument(data, fileName, pdfjs, fonts);
+    return read.ok ? { ...read, kind } : read;
+  }
+  const read = await importLetter(data, fileName, pdfjs, fonts);
+  return read.ok ? { ...read, kind } : read;
+}
+
+/**
+ * Reads a PDF as the kind a place asks for, such as "Document to tailor" in a skill. When it does
+ * not read as that kind but does as the other, the other reading comes with the reason, so the user
+ * can add it as what it is instead of starting over.
+ */
+export async function importPdfAs(
+  data: Uint8Array,
+  fileName: string,
+  kind: 'cv' | 'letter',
+  pdfjs: PdfJs,
+  fonts: Fonts,
+): Promise<ImportedPdf | { ok: false; reason: string; other: ImportedPdf | null }> {
+  const asked = await importAs(data, fileName, kind, pdfjs, fonts);
+  if (asked.ok) return asked;
+  const other = await importAs(data, fileName, kind === 'cv' ? 'letter' : 'cv', pdfjs, fonts);
+  return { ok: false, reason: asked.reason, other: other.ok ? other : null };
 }

@@ -1,0 +1,22 @@
+{
+  "description": "No sample letter: the letter follows the plain structure, names the role and company, asks for the reason to join with a placeholder, and claims no unsupported skill.",
+  "aboutMe": "Mobile engineer, 5 years.\nShipped a React Native banking app used by 200,000 people at Example Corp.\nCut app start time by 40% by lazy-loading screens.\nMentored two junior engineers.",
+  "skillInstruction": "Say why I want to join this company.",
+  "job": {
+    "title": "Senior Mobile Engineer",
+    "company": "Lumenpay",
+    "requirements": [
+      { "text": "React Native", "importance": "required" },
+      { "text": "4+ years of mobile development", "importance": "required" },
+      { "text": "Swift", "importance": "preferred" }
+    ]
+  },
+  "sample": null,
+  "expect": {
+    "mentioned": ["Senior Mobile Engineer", "Lumenpay", "React Native"],
+    "unsupported": ["Swift"],
+    "fromSample": [],
+    "signOff": null,
+    "placeholder": true
+  }
+}

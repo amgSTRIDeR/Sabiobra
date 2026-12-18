@@ -31,8 +31,11 @@ export function App() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('model');
   // Settings load on the first visit and then stay mounted, like the run, so neither loses its state.
   const [settingsVisited, setSettingsVisited] = useState(false);
-  const openSettings = (tab?: SettingsTab) => {
+  // The skill to open on the Skills tab; `at` makes the same skill open again on a later click.
+  const [skillFocus, setSkillFocus] = useState<{ id: string; at: number } | null>(null);
+  const openSettings = (tab?: SettingsTab, skillId?: string) => {
     if (tab !== undefined) setSettingsTab(tab);
+    if (skillId !== undefined) setSkillFocus({ id: skillId, at: Date.now() });
     setSettingsVisited(true);
     setView('settings');
   };
@@ -95,7 +98,7 @@ export function App() {
       </main>
       {settingsVisited && (
         <main className="panel-body" hidden={view !== 'settings'}>
-          <Settings tab={settingsTab} onTab={setSettingsTab} />
+          <Settings tab={settingsTab} onTab={setSettingsTab} skillFocus={skillFocus} />
         </main>
       )}
     </>
