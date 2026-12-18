@@ -146,7 +146,7 @@ function valueForField(field: FormField, key: FormKey, card: FormCard): string |
     case 'date':
       return key === 'availableFrom' ? value : null;
     case 'number':
-      return /^\d+(\.\d+)?$/.test(value) ? value : null;
+      return onlyNumber(value);
     case 'text':
     case 'textarea':
       return fitting(field, YES_NO_KEYS.has(key) ? (value === 'yes' ? 'Yes' : 'No') : value);
@@ -198,6 +198,18 @@ function answers(option: FormFieldOption): 'yes' | 'no' | null {
   if (value === 'yes' || value === 'true') return 'yes';
   if (value === 'no' || value === 'false') return 'no';
   return null;
+}
+
+/**
+ * The one number in a value, for a number field: "USD 5,000 per month" gives 5000. A range, a
+ * shorthand such as "60k" or a decimal comma leaves the field to the user.
+ */
+function onlyNumber(value: string): string | null {
+  const found = [...value.matchAll(/\d[\d,]*(?:\.\d+)?([a-zA-Z])?/g)];
+  const [match] = found;
+  if (found.length !== 1 || !match || match[1] !== undefined) return null;
+  const number = match[0];
+  return /^(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(number) ? number.replaceAll(',', '') : null;
 }
 
 function fitting(field: FormField, value: string): string | null {

@@ -45,6 +45,31 @@ describe('inspectForm', () => {
     ]);
   });
 
+  it('takes the text shown before a field when its label is empty, as in Material UI', () => {
+    const [phone, salary] = fields(`
+      <div class="MuiGrid-root"><p class="MuiTypography-root">Phone*</p><div class="MuiFormControl-root"><label class="MuiFormLabel-root" data-shrink="true"></label><div class="MuiInputBase-root"><input aria-invalid="false" autocomplete="off" placeholder="Enter" type="text" value="" name="72eb7fb0"><fieldset aria-hidden="true"><legend><span aria-hidden="true"></span></legend></fieldset></div></div></div>
+      <div><p>In your LOCAL CURRENCY, what is your desired gross salary?*</p><div><input type="number" placeholder="Enter" name="9a1c"></div></div>`);
+
+    expect(phone).toMatchObject({ label: 'Phone', placeholder: 'Enter' });
+    expect(salary).toMatchObject({ kind: 'number', label: 'In your LOCAL CURRENCY, what is your desired gross salary?' });
+  });
+
+  it('names a radio group without a legend by the text before it', () => {
+    const [group] = fields(`
+      <p>Are you willing to relocate?*</p>
+      <div role="radiogroup"><label><input type="radio" name="r" value="y"><span>Yes</span></label><label><input type="radio" name="r" value="n"><span>No</span></label></div>`);
+
+    expect(group).toMatchObject({ kind: 'radio-group', label: 'Are you willing to relocate?' });
+  });
+
+  it('does not take the text before another field for a field without one', () => {
+    const [, second] = fields(`
+      <div><p>City</p><input name="city"></div>
+      <div><input name="unnamed"></div>`);
+
+    expect(second).toMatchObject({ label: '' });
+  });
+
   it('reports whether a field is filled, never its value', () => {
     const [filled, empty] = fields(`
       <input name="city" value="Montevideo">

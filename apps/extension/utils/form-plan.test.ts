@@ -213,13 +213,31 @@ describe('planFill', () => {
     });
   });
 
-  it('fills a date field only from a date and a number field only from a number', () => {
+  it('fills a date field only from a date and a number field with the one number of the value', () => {
     expect(planOf({ kind: 'date', label: 'Available from' })).toMatchObject({ value: '2027-02-01', status: 'ready' });
-    expect(planOf({ kind: 'number', label: 'Expected salary' })).toMatchObject({ value: null, status: 'needs_input' });
+    expect(planOf({ kind: 'number', label: 'Expected salary' })).toMatchObject({ value: '5000', status: 'ready' });
+    expect(planOf({ kind: 'number', label: 'Expected salary' }, { ...card, salaryExpectation: '60-70k' })).toMatchObject({
+      value: null,
+      status: 'needs_input',
+    });
+    expect(planOf({ kind: 'number', label: 'Expected salary' }, { ...card, salaryExpectation: 'EUR 4.500,50' })).toMatchObject({
+      value: null,
+    });
     expect(planOf({ kind: 'number', label: 'Expected salary' }, { ...card, salaryExpectation: '60000' })).toMatchObject({
       value: '60000',
     });
     expect(planOf({ kind: 'email', label: 'Phone' })).toMatchObject({ status: 'needs_input' });
+  });
+
+  it('maps a long salary question that names the currency', () => {
+    expect(
+      keyOfField(
+        field({
+          label:
+            'In your LOCAL CURRENCY, what is your desired gross salary (Gross salary means before taxes and withholding application)?',
+        }),
+      ),
+    ).toBe('salaryExpectation');
   });
 
   it('marks a value longer than the field allows needs_input', () => {

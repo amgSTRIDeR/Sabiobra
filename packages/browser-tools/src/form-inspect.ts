@@ -267,8 +267,30 @@ function labelOf(control: Control, document: Document): string {
   if (aria) return cleanLabel(aria);
   const labels = [...(control.labels ?? [])].map(textOf).filter((text) => text !== '');
   if (labels.length > 0) return cleanLabel(labels.join(' '));
-  return cleanLabel(control.getAttribute('title') ?? '');
+  const title = cleanLabel(control.getAttribute('title') ?? '');
+  return title !== '' ? title : textBefore(control);
 }
+
+/**
+ * The text shown before a field that has no label of its own, as Material UI and many form builders
+ * draw it: the nearest earlier sibling with text, of the field or of one of its containers. An earlier
+ * sibling holding another field ends the search, so a field never takes the name of the one before.
+ */
+function textBefore(start: Element): string {
+  let node: Element = start;
+  for (let depth = 0; depth < 6 && node.parentElement; depth += 1) {
+    for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+      if (sibling.matches(FIELD_SELECTOR) || sibling.querySelector(FIELD_SELECTOR)) return '';
+      const text = cleanLabel(textOf(sibling));
+      if (text !== '') return text;
+    }
+    node = node.parentElement;
+    if (node.localName === 'form' || node.localName === 'body') return '';
+  }
+  return '';
+}
+
+const FIELD_SELECTOR = 'input:not([type="hidden"]), select, textarea';
 
 /** A group is named by its container: `role="radiogroup"` or `"group"`, else the fieldset legend. */
 function groupLabelOf(control: HTMLInputElement, document: Document): string {
@@ -280,7 +302,8 @@ function groupLabelOf(control: HTMLInputElement, document: Document): string {
     if (aria) return cleanLabel(aria);
   }
   const legend = control.closest('fieldset')?.querySelector(':scope > legend');
-  return legend ? cleanLabel(textOf(legend)) : '';
+  const byLegend = legend ? cleanLabel(textOf(legend)) : '';
+  return byLegend !== '' ? byLegend : textBefore(container ?? control);
 }
 
 function labelledBy(element: Element, document: Document): string {
