@@ -89,13 +89,18 @@ A short record of finished work; details are in the commits and ADRs.
 
 ## F — Autofill
 
-- [ ] `form.inspect` across the top document, same-origin frames and open Shadow DOM; opaque IDs; sensitive values never read.
-- [ ] Frame discovery and per-origin `chrome.permissions.request`; granted origins with revoke in the settings.
-- [ ] Dictionary + HTML attribute mapping to form card keys; the model only for ambiguous fields.
-- [ ] Sensitive keys (work authorization, sponsorship, relocation, notice, availability, salary) always need explicit approval; denylisted field categories.
-- [ ] Policy Engine: one-time approval ID bound to origin, frame, document and revision.
-- [ ] `form.apply`: revalidate → native setter + events → verify; no overwrite of non-empty values; best-effort Undo.
-- [ ] Hand-off from a `text` answer to a free-text field.
+Branch `feat/autofill`; the review screen is variant A of the canvas page "Autofill" (ADR 0010).
+
+- [x] `form.inspect` of the top document: visible, enabled fields, opaque IDs, no values read (only whether one is there); denylisted fields marked (`inspectForm`).
+- [x] Dictionary + HTML attribute mapping to form card keys, without the model (`planFill`).
+- [x] Policy Engine: one-time approval bound to tab, frame, document, origin and revision (`FillApprovals`).
+- [x] `form.apply`: revalidate every field first, then native setter + events, then verify; no overwrite of a value without the user's choice (`fillForm`).
+- [ ] Review screen in the side panel: "Fill form" under the skills, groups Ready / Check before filling / Already filled / For you, values edited in place, "Fill N fields", the result per field, "The form changed".
+- [ ] Instruction for forms in Settings → Profile with its default text; answers to free-text and choice questions by the model, checked by code; the denylist narrowed to passwords, one-time codes, payment data and ID numbers (ADR 0010).
+- [ ] Rewrite an answer from a note, with "Use previous" and "Also add to background".
+- [ ] Own Autofill fields in the form card (a schema change).
+- [ ] Open Shadow DOM and same-origin frames; cross-origin frames after a per-origin `chrome.permissions.request`, granted origins with revoke in the settings.
+- [ ] Hand-off from a `text` answer to a free-text field; best-effort Undo.
 - [ ] Form fixtures: plain HTML, React, Vue, Angular, open Shadow DOM, same-origin and cross-origin iframes; a reference site matrix of at least 5 ATS types after a terms-of-use check.
 
 Exit: 0 writes without approval, 0 Submits, 0 fills in frames without a grant; mapping precision and coverage measured against `PROJECT.md` §15.2.

@@ -245,6 +245,7 @@ Decided in ADR 0002 (cloud providers) and ADR 0004 (cloud only, one model).
 | About me (shown as "Background" in the UI, 2026-12-17) | Free text, one fact per line, up to 4,000 characters | Analyse, CV, letter, text, suggestions |
 | Criteria | Up to 20 criteria for a suitable job, each with importance (`dealbreaker`, `important`, `nice_to_have`, or `off` to keep it without checking), an optional rule (§10.1) and an optional title: a short name shown in results, with the full text on hover and in the details; the model never sees it, and changing it reruns nothing | Analyse, suggestions |
 | Form card | Name, email, phone, links, city and country, work authorization, visa sponsorship, relocation, notice period, availability date, salary expectation | Autofill; the header of a letter without a PDF sample (§10.3) |
+| Instruction for forms | How Autofill answers form questions; a default text (brief, first person, no stock phrases, nothing invented), up to 4,000 characters (ADR 0010) | Autofill answers |
 
 Criteria are not facts about the user: they are never cited as evidence in a CV or letter. The form card is inserted into forms and letter headers by code, never sent to the model. The profile is user-authored but still treated as data in prompts, separated from instructions.
 
@@ -318,9 +319,13 @@ One request with About me, the criteria, the job (the extraction when one exists
 
 ### 10.6. Autofill
 
-A separate button outside skills. **Goal:** propose and safely fill an application form on any site from the form card.
+A separate button outside skills. **Goal:** propose and safely fill an application form on any site from the form card, with answers to its questions written under the instruction for forms.
 
-**Field discovery.** The engine describes only visible, enabled fields (`input`, `textarea`, `select`, radio and checkbox groups): label, `autocomplete`, name, type, options, required flag, constraints and local opaque IDs. Current values of sensitive fields are never read. Mapping uses a dictionary and standard HTML attributes first; the model maps only ambiguous fields to form card keys, never values. Free-text questions are `needs_input` until the user writes an answer or generates one with a `text` skill. Work authorization, sponsorship, relocation, notice period, availability and salary are always shown for explicit approval; without a value they stay `needs_input`. Passwords, OTPs, payment data, ID numbers, medical, demographic and diversity questionnaires and legal consents are never handled.
+**Field discovery.** The engine describes only visible, enabled fields (`input`, `textarea`, `select`, radio and checkbox groups): label, `autocomplete`, name, type, options, required flag, constraints and local opaque IDs. Current values are never read, only whether a field holds one. Mapping to form card keys uses a dictionary and standard HTML attributes, without the model. Passwords, one-time codes, payment data and ID numbers are never read or written; legal consents are left to the user (ADR 0010).
+
+**Answers.** Free-text questions, and choice questions the form card does not answer, go to the model in one request with their labels and options, the page text as data, Background and the instruction for forms (§9.1); never the form card. Each answer is a text, an option value of the form, or left to the user; code checks the option, the length and the cited facts. Under a written answer the user can say what to change, and one request rewrites that answer only; the note counts as a source of facts for it (ADR 0010).
+
+**Review.** The result lists the fields in four groups: Ready (ticked), Check before filling (work authorization, sponsorship, relocation, notice period, availability, salary, demographic and other sensitive questions, and every model answer; never ticked for the user), Already filled (replaced only when ticked) and For you, with the reason. Every proposed value can be edited in place. Only ticked fields are filled.
 
 | Supported | Not supported (marked `unsupported`, filled manually) |
 | --- | --- |

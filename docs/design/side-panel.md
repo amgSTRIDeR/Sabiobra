@@ -18,6 +18,10 @@ Agreed on 2026-12-16, built on 2026-12-17. The mockup is a design canvas on clau
 
    A part the skill did not make is not shown: a skill may check fit without a CV, or write a CV without checking fit. Fit and CV are not separate steps.
 
+## Autofill
+
+Variant A of the canvas page "Autofill" (chosen 2026-12-18, ADR 0010). Under the skills, after a hairline, "A form on this page?" with a round "Fill form" button like "Always allow". It reads the form; the result shows "Read the form" (fields · host), then "Fill": a hint that values are edited by a click, groups with a faint uppercase label and a count (Ready, Check before filling with its hint, Already filled with "Replace with", For you with the reason), rows of a checkbox, the label and the value in place, a blue bar on a value the user changed, a lime bar on an answer the model rewrote; one quiet line that filling can start the site's scripts and nothing is submitted; "Fill N fields", the one lime element. After the fill: "Filled" with a tick or a grey question per field and what is left for the user; when the page changed, "The form changed" with "Read the form again" and nothing written.
+
 ## Reading the page
 
 The page is read when a skill runs, not when the panel opens. The text selected on the page is used when there is any; there is no switch. Under the skill buttons, one quiet line says what a skill will read, with the hint after a dot; the zone label sits close to the buttons, so the action comes first; it has no surface of a control, so it does not look like a switch. Its value sits in a dashed frame, in the cue colour for the selected text. There is no icon.
