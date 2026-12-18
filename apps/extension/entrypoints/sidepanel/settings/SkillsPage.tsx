@@ -315,7 +315,7 @@ function SkillCard(props: {
   };
 
   return (
-    <div className={handle ? 'skill-card movable' : 'skill-card'} ref={card}>
+    <div className="skill-card" ref={card}>
       {handle}
       <ConfirmButton
         icon
