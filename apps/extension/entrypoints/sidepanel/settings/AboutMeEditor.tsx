@@ -104,16 +104,6 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
             key={row.key}
             className={['critbox', row.rule && 'rule-row', row.importance === 'off' && 'off-row'].filter(Boolean).join(' ')}
           >
-            <button
-              type="button"
-              className={`mark level mark-${IMPORTANCE_MARK[row.importance].bars}`}
-              onClick={() => updateRow(row.key, { importance: nextImportance(row.importance) })}
-              aria-label={`Importance: ${IMPORTANCE_MARK[row.importance].label}. Change`}
-              title={`${IMPORTANCE_MARK[row.importance].label}: ${IMPORTANCE_MARK[row.importance].meaning}. Click to change`}
-            >
-              <Bars count={IMPORTANCE_MARK[row.importance].bars} />
-              {IMPORTANCE_MARK[row.importance].label}
-            </button>
             <input
               type="text"
               value={row.text}
@@ -124,6 +114,16 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
               readOnly={row.rule !== undefined}
               title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : row.text}
             />
+            <button
+              type="button"
+              className={`mark level mark-${IMPORTANCE_MARK[row.importance].bars}`}
+              onClick={() => updateRow(row.key, { importance: nextImportance(row.importance) })}
+              aria-label={`Importance: ${IMPORTANCE_MARK[row.importance].label}. Change`}
+              title={`${IMPORTANCE_MARK[row.importance].label}: ${IMPORTANCE_MARK[row.importance].meaning}. Click to change`}
+            >
+              <Bars count={IMPORTANCE_MARK[row.importance].bars} />
+              {IMPORTANCE_MARK[row.importance].label}
+            </button>
             <button
               type="button"
               className="quiet icon"
@@ -157,8 +157,8 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
                   disabled={rows.length >= MAX_CRITERIA}
                   title={`Adds "${criterion.text}" as ${IMPORTANCE_MARK[criterion.importance].label}${criterion.rule ? ', checked by code without a model' : ''}`}
                 >
-                  <Bars count={IMPORTANCE_MARK[criterion.importance].bars} />
                   {button}
+                  <Bars count={IMPORTANCE_MARK[criterion.importance].bars} />
                 </button>
               ))}
             </div>

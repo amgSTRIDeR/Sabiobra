@@ -307,7 +307,7 @@ html:root[data-view="settings"][data-theme="day"] {
   gap: 6px;
 }
 
-/* A criterion: its importance mark, its text and its remove button in one frame. */
+/* A criterion: its text, its level and its remove button in one frame. */
 .settings .critbox {
   display: flex;
   align-items: center;
