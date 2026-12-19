@@ -79,7 +79,7 @@ export function inspectForm(document: Document): InspectedForm {
 
   const found = [
     ...document.querySelectorAll<HTMLElement>(
-      'input, select, textarea, [role="combobox"], [aria-haspopup="listbox"], [role="radio"], [role="checkbox"]',
+      'input, select, textarea, [role="combobox"], [aria-haspopup="listbox"], [role="listbox"][aria-expanded], [role="radio"], [role="checkbox"]',
     ),
   ];
   const ariaGroups = new Map<Element, FormField>();
@@ -100,6 +100,10 @@ export function inspectForm(document: Document): InspectedForm {
         const group = add(startAriaGroup(element, container, document), [element]);
         if (group && container) ariaGroups.set(container, group);
       }
+      continue;
+    }
+    if (isDropdown(element)) {
+      if (isUsable(element, view)) add(describeDropdown(element, document), [element]);
       continue;
     }
     if (!isControl(element)) {
@@ -300,6 +304,52 @@ function addAriaToGroup(group: FormField, element: HTMLElement, elements: Map<st
   if (group.unsupported !== null) return;
   if (group.options.length < MAX_FIELD_OPTIONS) group.options.push(ariaOption(element, element.ownerDocument));
   group.filled ||= isChecked(element);
+}
+
+/**
+ * A dropdown drawn as Google Forms draws it: a listbox with aria-expanded that holds its own options,
+ * the first an empty placeholder; a list a custom select opens is not one (ADR 0010).
+ */
+export function isDropdown(element: Element): boolean {
+  return (
+    element.getAttribute('role') === 'listbox' &&
+    element.hasAttribute('aria-expanded') &&
+    element.parentElement?.closest('[role="combobox"], [role="listbox"]') == null &&
+    element.querySelector('[role="option"]') !== null
+  );
+}
+
+/** The options of a dropdown with a value, once each: its popup may hold copies of them. */
+export function dropdownOptions(element: Element): HTMLElement[] {
+  const seen = new Set<string>();
+  return [...element.querySelectorAll<HTMLElement>('[role="option"]')].filter((option) => {
+    const value = option.getAttribute('data-value') ?? cleanLabel(textOf(option));
+    if (value === '' || seen.has(value)) return false;
+    seen.add(value);
+    return true;
+  });
+}
+
+export function dropdownValue(option: Element): string {
+  return clip(option.getAttribute('data-value') ?? cleanLabel(textOf(option)), 200);
+}
+
+function describeDropdown(element: HTMLElement, document: Document): Omit<FormField, 'id'> {
+  const label =
+    labelledBy(element, document, element.id) || cleanLabel(element.getAttribute('aria-label') ?? '') || textBefore(element);
+  const base = ariaBase(label, element.getAttribute('aria-required') === 'true');
+  if (isSensitive(base)) return { ...base, kind: 'combobox', options: [], filled: null, unsupported: 'sensitive' };
+  const options = dropdownOptions(element);
+  return {
+    ...base,
+    kind: 'combobox',
+    options: options.slice(0, MAX_FIELD_OPTIONS).map((option) => ({
+      value: dropdownValue(option),
+      label: clip(cleanLabel(textOf(option)) || dropdownValue(option), 200),
+    })),
+    filled: options.some((option) => option.getAttribute('aria-selected') === 'true'),
+    unsupported: null,
+  };
 }
 
 function baseOf(control: Control, label: string) {

@@ -76,7 +76,8 @@ const MAX_OPTIONS = 200;
  */
 export async function readComboboxOptions(inspected: InspectedForm, { waitMs = 800 } = {}): Promise<void> {
   for (const field of inspected.inspection.fields) {
-    if (field.kind !== 'combobox' || field.unsupported !== null) continue;
+    // A dropdown that holds its options was read without opening it.
+    if (field.kind !== 'combobox' || field.unsupported !== null || field.options.length > 0) continue;
     const element = inspected.elements.get(field.id)?.[0];
     const view = element?.ownerDocument.defaultView;
     if (!element || !view) continue;

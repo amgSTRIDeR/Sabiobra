@@ -1,6 +1,15 @@
 import type { FieldOutcome, FormFieldKind, FormFillRequest, FormFillResult, FormFillWrite } from '@sabiobra/contracts';
-import { normalized, openedList, optionFor, press, shownLists, waitFor } from './combobox';
-import { type Control, choiceValue, type InspectedForm, isChecked, isUsable } from './form-inspect';
+import { isShown, normalized, openedList, optionFor, press, shownLists, waitFor } from './combobox';
+import {
+  type Control,
+  choiceValue,
+  dropdownOptions,
+  dropdownValue,
+  type InspectedForm,
+  isChecked,
+  isDropdown,
+  isUsable,
+} from './form-inspect';
 
 interface RegisteredField {
   kind: FormFieldKind;
@@ -80,7 +89,9 @@ export async function fillForm(registry: FormRegistry | undefined, request: Form
     const outcome = write.file
       ? attachFile(field, write.file)
       : field.kind === 'combobox'
-        ? await chooseIn(field, write.value)
+        ? field.elements[0] && isDropdown(field.elements[0])
+          ? await chooseInDropdown(field.elements[0], write.value)
+          : await chooseIn(field, write.value)
         : writeField(field, write.value);
     outcomes.push({ fieldId: write.fieldId, outcome });
   }
@@ -101,7 +112,8 @@ function allows(field: RegisteredField, write: FormFillWrite): boolean {
     case 'checkbox-group':
       return chosenPositions(write.value, field.elements.length) !== null;
     case 'combobox':
-      return write.value.trim() !== '';
+      // A dropdown lists all its options at inspection; a custom select may not.
+      return field.elements[0] && isDropdown(field.elements[0]) ? field.options.has(write.value) : write.value.trim() !== '';
     default:
       return true;
   }
@@ -256,4 +268,35 @@ async function chooseIn(field: RegisteredField, value: string): Promise<FieldOut
     return now.includes(chosen) ? true : null;
   }, 300);
   return shown ? 'filled' : 'not_verified';
+}
+
+/**
+ * Chooses an option of a dropdown drawn as a listbox (Google Forms): opens it with a press, then
+ * presses and clicks the shown copy of the option with the value, the last one, as the popup follows
+ * the list. The choice is read back from the option the listbox marks selected.
+ */
+async function chooseInDropdown(element: HTMLElement, value: string): Promise<FieldOutcome> {
+  const view = element.ownerDocument.defaultView;
+  if (!view) return 'not_verified';
+  const selected = () =>
+    dropdownOptions(element).find((option) => option.getAttribute('aria-selected') === 'true' && dropdownValue(option) === value)
+      ? true
+      : null;
+  const expanded = () => (element.getAttribute('aria-expanded') === 'true' ? true : null);
+  // Opens on a press, as most do, else on a click; never both, which would close it again.
+  press(element, view);
+  if (!(await waitFor(expanded, 400))) element.click();
+  const option = await waitFor(() => {
+    const shown = [...element.querySelectorAll<HTMLElement>('[role="option"]')].filter(
+      (each) => dropdownValue(each) === value && isShown(each),
+    );
+    return element.getAttribute('aria-expanded') === 'true' ? (shown.at(-1) ?? null) : null;
+  });
+  if (!option) {
+    element.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return 'not_verified';
+  }
+  press(option, view);
+  option.click();
+  return (await waitFor(selected, 600)) ? 'filled' : 'not_verified';
 }

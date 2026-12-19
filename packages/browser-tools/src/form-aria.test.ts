@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { FormFillWrite } from '@sabiobra/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { readComboboxOptions } from './combobox';
 import { fillForm, type FormRegistry, registerForm } from './form-fill';
 import { inspectForm } from './form-inspect';
 
@@ -152,5 +153,96 @@ describe('fillForm with ARIA choices', () => {
     setForm(SALARY);
     document.querySelector<HTMLElement>('[aria-label="None"]')?.setAttribute('aria-checked', 'true');
     await expect(fill(write('f1', '50k+'))).resolves.toEqual({ status: 'page_changed' });
+  });
+});
+
+// A dropdown drawn as Google Forms draws it: a listbox with aria-expanded that holds its options; a
+// press opens a popup with copies of them, and a click on a copy chooses it.
+const COUNTRY = `
+  <div id="q3" role="heading">Country of residence</div>
+  <div role="listbox" aria-expanded="false" aria-labelledby="q3" aria-required="true" tabindex="0">
+    <div role="presentation">
+      <div role="option" data-value="" aria-selected="true"><span>Choose</span></div>
+      <div role="option" data-value="India" aria-selected="false"><span>India</span></div>
+      <div role="option" data-value="Uruguay" aria-selected="false"><span>Uruguay</span></div>
+    </div>
+    <div class="popup" role="presentation" style="display:none"></div>
+  </div>`;
+
+function wireDropdown(): void {
+  const listbox = document.querySelector<HTMLElement>('[role="listbox"]') as HTMLElement;
+  const popup = listbox.querySelector<HTMLElement>('.popup') as HTMLElement;
+  const main = [...listbox.querySelectorAll<HTMLElement>(':scope > div:first-child > [role="option"]')];
+  listbox.addEventListener('mousedown', (event) => {
+    const copy = (event.target as Element).closest('.popup [role="option"]');
+    if (copy) {
+      for (const option of main)
+        option.setAttribute('aria-selected', String(option.dataset.value === copy.getAttribute('data-value')));
+      popup.style.display = 'none';
+      listbox.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    popup.innerHTML = main.map((option) => option.outerHTML).join('');
+    popup.style.display = '';
+    listbox.setAttribute('aria-expanded', 'true');
+  });
+}
+
+describe('dropdowns drawn as a listbox', () => {
+  it('describes the listbox with its options read without opening it', () => {
+    document.body.innerHTML = COUNTRY;
+    expect(inspectForm(document).inspection.fields).toEqual([
+      {
+        id: 'f1',
+        kind: 'combobox',
+        label: 'Country of residence',
+        name: '',
+        autocomplete: '',
+        placeholder: '',
+        required: true,
+        maxLength: null,
+        options: [
+          { value: 'India', label: 'India' },
+          { value: 'Uruguay', label: 'Uruguay' },
+        ],
+        filled: false,
+        unsupported: null,
+      },
+    ]);
+  });
+
+  it('sees a chosen option as filled', () => {
+    document.body.innerHTML = COUNTRY.replace(
+      'data-value="India" aria-selected="false"',
+      'data-value="India" aria-selected="true"',
+    ).replace('data-value="" aria-selected="true"', 'data-value="" aria-selected="false"');
+    expect(inspectForm(document).inspection.fields[0]).toMatchObject({ filled: true });
+  });
+
+  it('opens the dropdown, chooses the option in its popup and reads the choice back', async () => {
+    setForm(COUNTRY);
+    wireDropdown();
+    await expect(fill(write('f1', 'Uruguay'))).resolves.toEqual({
+      status: 'done',
+      outcomes: [{ fieldId: 'f1', outcome: 'filled' }],
+    });
+    expect(document.querySelector('[data-value="Uruguay"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[role="listbox"]')?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('refuses a value that is not one of its options', async () => {
+    setForm(COUNTRY);
+    await expect(fill(write('f1', 'Atlantis'))).resolves.toEqual({ status: 'invalid' });
+  });
+});
+
+describe('readComboboxOptions on a dropdown', () => {
+  it('leaves a dropdown that holds its options closed', async () => {
+    document.body.innerHTML = COUNTRY;
+    wireDropdown();
+    const inspected = inspectForm(document);
+    await readComboboxOptions(inspected, { waitMs: 50 });
+    expect(document.querySelector('[role="listbox"]')?.getAttribute('aria-expanded')).toBe('false');
+    expect(inspected.inspection.fields[0]?.options).toHaveLength(2);
   });
 });
