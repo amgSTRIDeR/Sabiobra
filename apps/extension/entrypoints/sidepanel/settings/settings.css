@@ -443,11 +443,16 @@ html:root[data-view="settings"][data-theme="day"] {
   border-radius: 12px;
   list-style: none;
 }
+/* A row drags from anywhere; a click on it still opens the skill. */
 .settings .skill-row {
   position: relative;
   display: flex;
   align-items: center;
   padding-left: 4px;
+  user-select: none;
+}
+.settings .skill-row {
+  cursor: grab;
 }
 .settings .skill-row + .skill-row {
   border-top: 1px solid var(--line);
@@ -457,11 +462,7 @@ html:root[data-view="settings"][data-theme="day"] {
   width: 24px;
   margin: 0;
   color: var(--faint);
-  cursor: grab;
-  touch-action: none;
-}
-.settings .skill-row > .drag-handle:active {
-  cursor: grabbing;
+  cursor: inherit;
 }
 .settings .skill-row-open {
   display: flex;
@@ -476,9 +477,14 @@ html:root[data-view="settings"][data-theme="day"] {
   border-radius: 0;
   font-weight: 400;
   text-align: left;
+  cursor: grab;
 }
 .settings .skill-row-open:hover {
   background: var(--field);
+}
+.settings .skill-row:active,
+.settings .skill-row:active .skill-row-open {
+  cursor: grabbing;
 }
 .settings .skill-row-open .skill-tile {
   width: 30px;

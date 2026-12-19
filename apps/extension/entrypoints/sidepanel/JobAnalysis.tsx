@@ -517,46 +517,31 @@ export function JobAnalysis(props: {
                 return (
                   <li
                     key={skill.id}
-                    className={['skill-item', ...order.classes(skill.id, index)].join(' ')}
+                    className={['skill-item', problem !== null && 'skill-blocked', ...order.classes(skill.id, index)]
+                      .filter(Boolean)
+                      .join(' ')}
                     {...order.item(skill.id, index, skill.name)}
                   >
                     {skills.length > 1 && (
+                      // The row drags from anywhere; the dots are its cue, and the arrows move it from the keyboard.
                       <button
                         type="button"
                         className="skill-handle"
-                        aria-label={`Move skill "${skill.name}": drag it, or press the up or down arrow`}
+                        aria-label={`Move skill "${skill.name}": drag the row, or press the up or down arrow`}
                         {...order.handle(skill.id, index)}
                       >
                         <GripIcon />
                       </button>
                     )}
-                    {/* A skill that cannot run opens its settings instead, to fix it there. */}
-                    <button
-                      type="button"
-                      className={problem === null ? 'skill' : 'skill skill-blocked'}
-                      onClick={() => (problem === null ? start(skill) : onOpen('skills', skill.id))}
-                      disabled={problem === null && cannotStart}
-                    >
-                      <span className="skill-tile">
-                        <SkillIcon icon={skillIcon(skill)} />
-                      </span>
-                      <span className="skill-text">
-                        <span className="skill-name">{skill.name}</span>
-                        <small className="skill-steps">
-                          {problem === null ? skillLine(skill.capabilities) : `${problem} Fix it in Skills.`}
-                        </small>
-                      </span>
-                      {problem === null && (
-                        <span className="skill-go" aria-hidden="true">
-                          <svg width="9" height="11" viewBox="0 0 10 12" aria-hidden="true">
-                            <path
-                              d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z"
-                              fill="currentColor"
-                            />
-                          </svg>
-                        </span>
-                      )}
-                    </button>
+                    <span className="skill-tile">
+                      <SkillIcon icon={skillIcon(skill)} />
+                    </span>
+                    <span className="skill-text">
+                      <span className="skill-name">{skill.name}</span>
+                      <small className="skill-steps">
+                        {problem === null ? skillLine(skill.capabilities) : `${problem} Fix it in Skills.`}
+                      </small>
+                    </span>
                     <button
                       type="button"
                       className="skill-edit"
@@ -565,6 +550,32 @@ export function JobAnalysis(props: {
                     >
                       <PencilIcon />
                     </button>
+                    {/* A skill that cannot run opens its settings instead, to fix it there. */}
+                    {problem === null ? (
+                      <button
+                        type="button"
+                        className="skill-run"
+                        aria-label={`Run "${skill.name}"`}
+                        onClick={() => start(skill)}
+                        disabled={cannotStart}
+                      >
+                        <svg width="12" height="14" viewBox="0 0 10 12" aria-hidden="true">
+                          <path
+                            d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z"
+                            fill="currentColor"
+                          />
+                        </svg>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="skill-fix"
+                        aria-label={`Fix "${skill.name}" in Skills`}
+                        onClick={() => onOpen('skills', skill.id)}
+                      >
+                        Fix
+                      </button>
+                    )}
                   </li>
                 );
               })}

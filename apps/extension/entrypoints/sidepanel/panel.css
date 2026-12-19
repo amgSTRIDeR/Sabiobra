@@ -69,8 +69,9 @@
   color: var(--faint);
 }
 /*
- * Skills are rows (variant A of the canvas page "Skills"): the skill's icon, its name and steps; the
- * row is the button. A play mark on hover, and an edge and a shadow below, say it runs something.
+ * Skills are rows (variant A of the canvas page "Skills"): the skill's icon, its name and steps, and a
+ * round lime ▶ that runs it. The whole row drags to reorder, so only the ▶ runs: a drag never starts
+ * a skill by mistake.
  */
 .skill-list {
   display: flex;
@@ -80,21 +81,50 @@
   padding: 0;
   list-style: none;
 }
-.skill {
+.skill-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 52px;
-  padding: 8px 12px 8px 8px;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 8px 8px 4px;
   border: 1px solid var(--line);
   border-radius: 11px;
   box-shadow: 0 2px 0 var(--line);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
   background: var(--surface2);
   color: var(--text);
+  cursor: grab;
+  user-select: none;
+}
+.skill-item:active {
+  cursor: grabbing;
+}
+.skill-item:hover {
+  border-color: var(--faint);
+}
+/* The dots say the row moves; the arrows on them move it from the keyboard. */
+.skill-handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--faint);
+  cursor: inherit;
+  opacity: 0.5;
+}
+.skill-handle:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--cue);
+  outline-offset: 1px;
+}
+.skill-item:hover .skill-handle {
+  opacity: 1;
 }
 .skill-tile {
   display: inline-flex;
@@ -126,33 +156,106 @@
 .skill-blocked .skill-steps {
   color: var(--check-text);
 }
-.skill-go {
+/* The run: a round lime button as big as the tile, always shown. */
+.skill-run {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
+  padding: 0 0 0 3px;
+  border: 0;
   border-radius: 999px;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 25%);
   background: var(--lime);
   color: var(--ink);
+  cursor: pointer;
+}
+.skill-run:hover {
+  filter: brightness(1.08);
+}
+.skill-run:active {
+  box-shadow: none;
+  transform: translateY(2px);
+}
+.skill-run:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.skill-fix {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--check-text);
+  border-radius: 999px;
+  background: none;
+  color: var(--check-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.skill-run:focus-visible,
+.skill-fix:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+}
+/* The pencil shows on hover or keyboard focus, so the rows stay alike at rest. */
+.skill-edit {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
   opacity: 0;
   transition: opacity 0.12s ease-out;
 }
-.skill:hover .skill-go,
-.skill:focus-visible .skill-go {
-  opacity: 1;
-}
-.skill:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-.skill:hover {
+.skill-edit:hover {
+  color: var(--text);
   border-color: var(--cue);
 }
-.skill:active {
+.skill-edit:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 2px;
+}
+.skill-item:hover .skill-edit,
+.skill-item:focus-within .skill-edit {
+  opacity: 1;
+}
+/* Dragging: the row stays as a dashed place; a cue line shows where it lands. */
+.skill-item.dragging {
+  opacity: 0.4;
+  border-style: dashed;
   box-shadow: none;
-  transform: translateY(2px);
+}
+.skill-item.drop-before::before,
+.skill-item.drop-after::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  left: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cue);
+}
+.skill-item.drop-before::before {
+  top: -7px;
+}
+.skill-item.drop-after::after {
+  bottom: -7px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-edit {
+    transition: none;
+  }
 }
 .note {
   margin: 0;
@@ -915,7 +1018,6 @@
 }
 
 /* Last, so that it wins over every control above. */
-.skill:focus-visible,
 .link:focus-visible,
 .cv-download:focus-visible,
 .cv-choose select:focus-visible,
@@ -1449,99 +1551,6 @@
 .letter-paragraph + .letter-paragraph,
 .cv-preview > div + .letter-paragraph {
   margin-top: 8px;
-}
-
-/*
- * A row with its handle on the left edge and its pencil on the right corner: both show on hover or
- * keyboard focus, so the rows stay alike at rest.
- */
-.skill-item {
-  position: relative;
-}
-.skill-handle {
-  position: absolute;
-  top: 50%;
-  left: -18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--faint);
-  cursor: grab;
-  touch-action: none;
-  transform: translateY(-50%);
-  opacity: 0;
-  transition: opacity 0.12s ease-out;
-}
-.skill-handle:active {
-  cursor: grabbing;
-}
-.skill-handle:focus-visible {
-  outline: 2px solid var(--cue);
-  outline-offset: 1px;
-}
-.skill-edit {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.12s ease-out;
-}
-.skill-edit:hover {
-  color: var(--text);
-  border-color: var(--cue);
-}
-.skill-edit:focus-visible {
-  outline: 2px solid var(--cue);
-  outline-offset: 2px;
-}
-.skill-item:hover :is(.skill-edit, .skill-handle),
-.skill-item:focus-within :is(.skill-edit, .skill-handle) {
-  opacity: 1;
-}
-/* Dragging: the row stays as a dashed place; a cue line shows where it lands. */
-.skill-item.dragging > .skill {
-  opacity: 0.4;
-  border-style: dashed;
-  box-shadow: none;
-}
-.skill-item.drop-before::before,
-.skill-item.drop-after::after {
-  content: "";
-  position: absolute;
-  right: 6px;
-  left: 6px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--cue);
-}
-.skill-item.drop-before::before {
-  top: -6px;
-}
-.skill-item.drop-after::after {
-  bottom: -6px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .skill-edit,
-  .skill-handle,
-  .skill-go {
-    transition: none;
-  }
 }
 
 /*

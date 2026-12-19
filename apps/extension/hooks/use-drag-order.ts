@@ -2,19 +2,17 @@ import { type DragEvent, type KeyboardEvent, useState } from 'react';
 import { dropMark, dropPlace } from '@/utils/drag-order';
 
 /**
- * Reordering a list by a handle: an item drags only while its handle is held, so text and buttons in
- * it still work; with the keyboard, the arrows on the handle move it one place. `onMove` gets the
- * item and its new index among the others.
+ * Reordering a list: an item drags from anywhere on it, its buttons still click; with the keyboard,
+ * the arrows on its handle move it one place. `onMove` gets the item and its new index among the
+ * others.
  */
 export function useDragOrder(ids: readonly string[], onMove: (id: string, index: number) => void) {
-  const [grabbed, setGrabbed] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [gap, setGap] = useState<number | null>(null);
 
   const from = dragging === null ? -1 : ids.indexOf(dragging);
   const mark = dropMark(from, gap);
   const end = () => {
-    setGrabbed(null);
     setDragging(null);
     setGap(null);
   };
@@ -28,7 +26,7 @@ export function useDragOrder(ids: readonly string[], onMove: (id: string, index:
         dragging === id && 'dragging',
       ].filter((mark): mark is string => typeof mark === 'string'),
     item: (id: string, index: number, name: string) => ({
-      draggable: grabbed === id,
+      draggable: true,
       onDragStart: (event: DragEvent<HTMLElement>) => {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', name);
@@ -49,8 +47,6 @@ export function useDragOrder(ids: readonly string[], onMove: (id: string, index:
       onDragEnd: end,
     }),
     handle: (id: string, index: number) => ({
-      onPointerDown: () => setGrabbed(id),
-      onPointerUp: () => setGrabbed(null),
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
         if (step === 0) return;

@@ -223,8 +223,8 @@ export function SkillsPage(props: {
                   <button
                     type="button"
                     className="quiet icon drag-handle"
-                    aria-label={`Move skill "${skill.name}": drag it, or press the up or down arrow`}
-                    title="Drag to change the order"
+                    aria-label={`Move skill "${skill.name}": drag the row, or press the up or down arrow`}
+                    title="Drag the row to change the order"
                     {...order.handle(skill.id, index)}
                   >
                     <GripIcon />
@@ -252,7 +252,7 @@ export function SkillsPage(props: {
       )}
       <p className="hint-line">
         {skills.skills.length} of {MAX_SKILLS} skills
-        {skills.skills.length > 1 && ' · drag by the dots to change the order, here or on Run'}
+        {skills.skills.length > 1 && ' · drag a row to change the order, here or on Run'}
       </p>
       {error !== null && <p role="alert">{error}</p>}
       {creating && <TemplateSheet onCancel={() => setCreating(false)} onCreate={(id) => void create(id)} />}
