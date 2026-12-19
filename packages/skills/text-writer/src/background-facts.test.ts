@@ -188,3 +188,20 @@ describe('extract', () => {
     ]);
   });
 });
+
+describe('response schemas', () => {
+  // The Claude API refuses these keywords in structured outputs with HTTP 400; the limits are checked by code instead.
+  const unsupported = /"(maxItems|maxLength|minLength|minimum|maximum|multipleOf|not|oneOf)"|"minItems":(?![01]\b)/;
+
+  it('send no constraint the Claude API refuses', () => {
+    expect(JSON.stringify(buildTidyRequest(aboutMe, 'model-x').responseSchema)).not.toMatch(unsupported);
+    expect(JSON.stringify(buildExtractRequest({ document: 'QA Lead', aboutMe: '' }, 'model-x').responseSchema)).not.toMatch(
+      unsupported,
+    );
+  });
+
+  it('still refuse more changes or facts than the limit, for one repair', () => {
+    const many = Array.from({ length: 61 }, (_, index) => `Fact ${index}`);
+    expect(() => parseExtract(result({ facts: many }), many.join('\n'))).toThrow(SchemaInvalidError);
+  });
+});
