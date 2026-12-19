@@ -77,11 +77,10 @@ export function inspectForm(document: Document): InspectedForm {
     return added;
   };
 
-  const found = [
-    ...document.querySelectorAll<HTMLElement>(
-      'input, select, textarea, [role="combobox"], [aria-haspopup="listbox"], [role="listbox"][aria-expanded], [role="radio"], [role="checkbox"]',
-    ),
-  ];
+  const found = queryAllDeep<HTMLElement>(
+    document,
+    'input, select, textarea, [role="combobox"], [aria-haspopup="listbox"], [role="listbox"][aria-expanded], [role="radio"], [role="checkbox"], button[aria-haspopup]',
+  );
   const ariaGroups = new Map<Element, FormField>();
   // A hidden input that only stores a custom widget's value, as Material UI keeps one, is not a field.
   const controls = found.filter(
@@ -107,6 +106,8 @@ export function inspectForm(document: Document): InspectedForm {
       continue;
     }
     if (!isControl(element)) {
+      // A button that opens a menu is a field only when a label names it, as a multi-select is drawn.
+      if (isMenuButton(element) && labelsText(element) === '') continue;
       // A custom select drawn without a native control; a wrapper around an input is described by that input.
       if (element.querySelector(FIELD_SELECTOR) === null && isUsable(element, view) && !insideAriaHidden(element)) {
         add(describeCombobox(element, document), [element]);
@@ -283,7 +284,25 @@ function ariaChoiceLabel(element: HTMLElement, document: Document): string {
   const own = cleanLabel(element.textContent ?? '');
   if (own !== '') return own;
   const label = element.closest('label');
-  return label ? cleanLabel(textOf(label)) : '';
+  return label ? cleanLabel(textOf(label)) : textAfter(element);
+}
+
+/** The text right after a checkbox drawn as a button, where its label is usually written. */
+function textAfter(element: Element): string {
+  for (let sibling = element.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+    // A hidden input that keeps the value is passed over; a field or another choice ends the search.
+    const field = sibling.matches(FIELD_SELECTOR) && sibling.getAttribute('aria-hidden') !== 'true';
+    if (
+      field ||
+      sibling.matches('[role="checkbox"], [role="radio"]') ||
+      sibling.querySelector('[role="checkbox"], [role="radio"]')
+    ) {
+      return '';
+    }
+    const text = cleanLabel(textOf(sibling));
+    if (text !== '') return text;
+  }
+  return '';
 }
 
 function ariaBase(label: string, required: boolean) {
@@ -381,7 +400,7 @@ function baseOf(control: Control, label: string) {
     name: clip(control.name, 200),
     autocomplete: clip(control.getAttribute('autocomplete')?.trim() ?? '', 100),
     placeholder: clip(control.getAttribute('placeholder')?.trim() ?? '', 200),
-    required: isRequired(control),
+    required: isRequired(control) || starred(control),
     maxLength: 'maxLength' in control && control.maxLength > 0 ? control.maxLength : null,
   };
 }
@@ -418,16 +437,18 @@ function isWidget(control: Control): boolean {
  */
 function describeCombobox(element: HTMLElement, document: Document): Omit<FormField, 'id'> {
   const aria = cleanLabel(element.getAttribute('aria-label') ?? '');
-  const label = labelledBy(element, document, element.id) || aria || textBefore(element);
+  const label = labelledBy(element, document, element.id) || aria || labelsText(element) || textBefore(element);
   const base = {
     label: clip(label, 300),
     name: clip(element.getAttribute('name') ?? '', 200),
     autocomplete: '',
     placeholder: '',
-    required: element.getAttribute('aria-required') === 'true',
+    required: element.getAttribute('aria-required') === 'true' || starred(element),
     maxLength: null,
   };
   const sensitive = isSensitive(base);
+  // Its menu holds menu items, not options the engine can choose: shown, left to the user.
+  if (!sensitive && isMenuButton(element)) return { ...base, kind: 'combobox', options: [], filled: null, unsupported: 'widget' };
   return {
     ...base,
     kind: 'combobox',
@@ -435,6 +456,25 @@ function describeCombobox(element: HTMLElement, document: Document): Omit<FormFi
     filled: sensitive ? null : comboboxFilled(element),
     unsupported: sensitive ? 'sensitive' : null,
   };
+}
+
+/** A button that opens a menu rather than a list of options. */
+function isMenuButton(element: Element): boolean {
+  const popup = element.getAttribute('aria-haspopup');
+  return element.localName === 'button' && element.getAttribute('role') !== 'combobox' && popup !== 'listbox' && popup !== null;
+}
+
+/** The text of the labels a labelable element has, as a button named by `<label for>`. */
+function labelsText(element: Element): string {
+  const labels = (element as Partial<HTMLButtonElement>).labels;
+  return cleanLabel([...(labels ?? [])].map(textOf).join(' '));
+}
+
+/** Whether a field's label ends in a star, the common mark of a required field. */
+function starred(element: Element): boolean {
+  const labels = [...((element as Partial<HTMLInputElement>).labels ?? [])].map(textOf).join(' ');
+  const raw = labels.trim() !== '' ? labels : textBeforeRaw(element);
+  return /\*[\s:]*$/.test(raw.trim());
 }
 
 /** Whether a custom select shows a choice: by the hidden input that keeps its value, else by its own text. */
@@ -446,7 +486,37 @@ function comboboxFilled(element: HTMLElement): boolean {
 
 /** Inside aria-hidden: hidden from people, as the page behind an open dialog is. */
 function insideAriaHidden(element: Element): boolean {
-  return element.parentElement?.closest('[aria-hidden="true"]') != null;
+  for (let node = parentAcross(element); node; node = parentAcross(node)) {
+    if (node.getAttribute('aria-hidden') === 'true') return true;
+  }
+  return false;
+}
+
+/** The parent element, or the host of the shadow root an element sits at the top of. */
+function parentAcross(element: Element): Element | null {
+  if (element.parentElement) return element.parentElement;
+  const parent = element.parentNode;
+  return parent !== null && 'host' in parent ? (parent as ShadowRoot).host : null;
+}
+
+/**
+ * The elements that match, in the document and in every open shadow root in it, in the order they
+ * are drawn: application forms such as Manatal's draw their fields in a shadow root (2026-12-19).
+ * Closed shadow roots cannot be read.
+ */
+export function queryAllDeep<T extends Element = Element>(root: Document | ShadowRoot, selector: string): T[] {
+  const found: T[] = [];
+  const walk = (scope: Document | ShadowRoot) => {
+    const document = scope.ownerDocument ?? (scope as Document);
+    const walker = document.createTreeWalker(scope, 1 /* NodeFilter.SHOW_ELEMENT */);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const element = node as Element;
+      if (element.matches(selector)) found.push(element as T);
+      if (element.shadowRoot) walk(element.shadowRoot);
+    }
+  };
+  walk(root);
+  return found;
 }
 
 /**
@@ -485,7 +555,7 @@ export function isUsable(control: Element, view: Window): boolean {
   if ((control as Partial<HTMLInputElement>).disabled === true || control.matches(':disabled')) return false;
   if (control.closest('fieldset[disabled]') || control.getAttribute('aria-disabled') === 'true') return false;
   if ((control as Partial<HTMLInputElement>).readOnly === true) return false;
-  for (let element: Element | null = control; element; element = element.parentElement) {
+  for (let element: Element | null = control; element; element = parentAcross(element)) {
     if (element.hasAttribute('hidden')) return false;
     const style = view.getComputedStyle(element);
     if (style.display === 'none') return false;
@@ -511,12 +581,17 @@ function labelOf(control: Control, document: Document): string {
  * sibling holding another field ends the search, so a field never takes the name of the one before.
  */
 function textBefore(start: Element): string {
+  return cleanLabel(textBeforeRaw(start));
+}
+
+/** The text before a field as it is written, a required star kept. */
+function textBeforeRaw(start: Element): string {
   let node: Element = start;
   for (let depth = 0; depth < 6 && node.parentElement; depth += 1) {
     for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
       if (sibling.matches(FIELD_SELECTOR) || sibling.querySelector(FIELD_SELECTOR)) return '';
-      const text = cleanLabel(textOf(sibling));
-      if (text !== '') return text;
+      const text = textOf(sibling);
+      if (cleanLabel(text) !== '') return text;
     }
     node = node.parentElement;
     if (node.localName === 'form' || node.localName === 'body') return '';
@@ -548,7 +623,8 @@ function labelledBy(element: Element, document: Document, self = ''): string {
       ?.split(/\s+/)
       .filter((id) => id !== '' && id !== self) ?? [];
   const parts = ids.flatMap((id) => {
-    const target = document.getElementById(id);
+    const root = element.getRootNode() as Document | ShadowRoot;
+    const target = ('getElementById' in root ? root.getElementById(id) : null) ?? document.getElementById(id);
     return target ? [textOf(target)] : [];
   });
   return cleanLabel(parts.join(' '));

@@ -1,5 +1,5 @@
 // Opening a custom select and finding its options, for reading a form and for filling it (ADR 0010).
-import type { InspectedForm } from './form-inspect';
+import { type InspectedForm, queryAllDeep } from './form-inspect';
 
 const OPEN_WAIT_MS = 1_500;
 const POLL_MS = 25;
@@ -8,7 +8,8 @@ const POLL_MS = 25;
 export function openedList(element: HTMLElement, document: Document, before: ReadonlySet<Element>): Element | null {
   for (const attribute of ['aria-controls', 'aria-owns']) {
     const id = element.getAttribute(attribute);
-    const named = id ? document.getElementById(id) : null;
+    const root = element.getRootNode() as Document | ShadowRoot;
+    const named = id ? (('getElementById' in root ? root.getElementById(id) : null) ?? document.getElementById(id)) : null;
     if (named && isShown(named) && named.querySelector('[role="option"]')) return named;
   }
   const lists = shownLists(document).filter((list) => !before.has(list) && list.querySelector('[role="option"]'));
@@ -16,7 +17,8 @@ export function openedList(element: HTMLElement, document: Document, before: Rea
 }
 
 export function shownLists(document: Document): Element[] {
-  return [...document.querySelectorAll('[role="listbox"]')].filter(isShown);
+  // Lists a page draws in an open shadow root count too.
+  return queryAllDeep(document, '[role="listbox"]').filter(isShown);
 }
 
 /** The option whose text is the value, else the one option that starts with it as a word ("No" for "No, I will not"). */

@@ -265,7 +265,7 @@ describe('inspectForm', () => {
       <div><p>Team</p><div role="button" aria-haspopup="listbox" aria-disabled="true" tabindex="0"></div></div>`);
 
     expect(inspection.fields).toEqual([
-      expect.objectContaining({ id: 'f1', kind: 'combobox', label: 'Country', filled: false, required: false }),
+      expect.objectContaining({ id: 'f1', kind: 'combobox', label: 'Country', filled: false, required: true }),
       expect.objectContaining({ id: 'f2', kind: 'combobox', label: 'Seniority', filled: true }),
     ]);
     expect(elements.get('f1')?.[0]?.id).toBe('country');
@@ -344,5 +344,61 @@ describe('inspectForm and fields people cannot see', () => {
           <label><input type="radio" name="remote" value="no" style="opacity:0;width:1px;height:1px"> No</label>
         </fieldset>`),
     ).toMatchObject([{ kind: 'radio-group', name: 'remote', unsupported: null }]);
+  });
+});
+
+/**
+ * The fields of a Manatal application form (careers-page.com, 2026-12-19), cut down: the page draws
+ * them in an open shadow root, with labels marked by a star and a consent checkbox drawn as a button.
+ */
+const SHADOW_FORM = `<form>
+  <div><label for="a1"><p>What is your full name?<span>*</span></p></label><div><input id="a1" placeholder="Your full name*"></div></div>
+  <div><label for="a2"><p>What is your current location?<span>*</span></p></label><div><input id="a2" autocomplete="off" placeholder="Select location"></div></div>
+  <div><label for="a3"><p>Nationalities</p></label><button id="a3" type="button" aria-haspopup="menu" aria-expanded="false"><span></span></button></div>
+  <div><input style="display: none" accept=".pdf" type="file"><label for="a4"><p>Resume<span>*</span></p></label><input id="a4" placeholder="Select the attachment" readonly><div role="button" tabindex="0">Browse</div></div>
+  <div><label><p>What is your phone number?<span>*</span></p></label><div><div><button type="button"><span>US</span></button></div><div><div><input id="a5" autocomplete="tel" type="phone"></div></div></div></div>
+  <div><label for="a6"><p>What is your email address?<span>*</span></p></label><div><input id="a6" placeholder="olivia@example.com"></div></div>
+  <div><label for="a7"><p>Currency</p></label><button type="button" role="combobox" aria-expanded="false" id="a7"><span>US Dollar</span></button><select aria-hidden="true" tabindex="-1"><option value="USD" selected>USD</option></select></div>
+  <div><button type="button" role="checkbox" aria-checked="false" value="on"></button><input aria-hidden="true" tabindex="-1" type="checkbox" value="on"><span>I agree to the <a href="/t">terms and conditions</a> &amp; <a href="/p">privacy policy</a></span></div>
+  <button disabled>Apply now</button>
+</form>`;
+
+describe('inspectForm in a shadow root', () => {
+  const inShadow = (html: string, around = '<div id="root"></div>') => {
+    document.body.innerHTML = around;
+    const host = document.getElementById('root') as HTMLElement;
+    host.attachShadow({ mode: 'open' }).innerHTML = html;
+    return inspectForm(document);
+  };
+
+  it('finds the fields a page draws in an open shadow root, a starred label making a field required', () => {
+    const { inspection, elements } = inShadow(SHADOW_FORM);
+
+    expect(formInspectionSchema.parse(inspection)).toEqual(inspection);
+    expect(inspection.fields.map(({ kind, label, required, unsupported }) => [kind, label, required, unsupported])).toEqual([
+      ['text', 'What is your full name?', true, null],
+      ['text', 'What is your current location?', true, null],
+      ['combobox', 'Nationalities', false, 'widget'],
+      ['text', 'What is your phone number?', true, null],
+      ['text', 'What is your email address?', true, null],
+      ['combobox', 'Currency', false, null],
+      ['checkbox', 'I agree to the terms and conditions & privacy policy', false, 'consent'],
+    ]);
+    expect(elements.get('f1')?.[0]?.id).toBe('a1');
+  });
+
+  it('leaves out a shadow root hidden from people, and a menu button without a label', () => {
+    expect(inShadow(SHADOW_FORM, '<div aria-hidden="true"><div id="root"></div></div>').inspection.fields).toEqual([]);
+    expect(inShadow('<button type="button" aria-haspopup="menu">Share</button>').inspection.fields).toEqual([]);
+  });
+});
+
+describe('inspectForm labels', () => {
+  it('names a checkbox drawn as a button by the text right after it', () => {
+    expect(
+      fields(
+        '<div><button type="button" role="checkbox" aria-checked="false"></button><span>Send me job alerts</span></div>',
+      ).map(({ label, unsupported }) => [label, unsupported]),
+    ).toEqual([['Send me job alerts', null]]);
   });
 });

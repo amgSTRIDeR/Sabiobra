@@ -181,3 +181,30 @@ describe('readComboboxOptions', () => {
     expect(options[0]).toEqual({ value: 'Country 0', label: 'Country 0' });
   });
 });
+
+describe('readComboboxOptions in a shadow root', () => {
+  it('reads the list a select opens inside the same shadow root', async () => {
+    document.body.innerHTML = '<div id="root"></div>';
+    const shadow = (document.getElementById('root') as HTMLElement).attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<label for="c">Currency</label><button type="button" role="combobox" id="c">US Dollar</button>';
+    const button = shadow.getElementById('c') as HTMLElement;
+    button.addEventListener('mousedown', () => {
+      setTimeout(() => {
+        const list = document.createElement('div');
+        list.setAttribute('role', 'listbox');
+        list.innerHTML = '<div role="option">Euro</div><div role="option">US Dollar</div>';
+        shadow.append(list);
+      }, 10);
+    });
+    shadow.addEventListener('keydown', (event) => {
+      if ((event as KeyboardEvent).key === 'Escape') shadow.querySelector('[role=listbox]')?.remove();
+    });
+    const inspected = inspectForm(document);
+
+    await readComboboxOptions(inspected);
+
+    expect(inspected.inspection.fields.map((field) => [field.label, field.options.map((option) => option.value)])).toEqual([
+      ['Currency', ['Euro', 'US Dollar']],
+    ]);
+  });
+});

@@ -335,11 +335,13 @@ A separate button outside skills. **Goal:** propose and safely fill an applicati
 | --- | --- |
 | Standard HTML forms; React/Vue/Angular controlled inputs | Closed Shadow DOM, canvas-based widgets |
 | Native `select`, radio and checkbox groups (select all that apply); custom selects and autocompletes, by the text of their option (ADR 0010) | Date pickers and other widgets that open a dialog |
-| Open Shadow DOM; a CV PDF in a file input, under Check before filling (ADR 0010) | Other file uploads, and drop zones without a usable file input — the user attaches them |
+| Open Shadow DOM, its fields, labels and option lists (read since 2026-12-19, Manatal forms); a CV PDF in a file input, under Check before filling (ADR 0010) | Other file uploads, and drop zones without a usable file input — the user attaches them |
 | Same-origin iframes | Multi-step navigation — the user moves on and runs Autofill again |
 | Cross-origin iframes after a per-origin grant | CAPTCHA and anti-bot challenges |
 
 Sites are listed as supported only after a terms-of-use check; sites whose terms forbid automated tools are not listed and the UI makes no promise for them.
+
+A label ending in a star marks a field required; a button that opens a menu (a multi-select) is listed only when a label names it, and left to the user. A checkbox drawn as a button is named by the text right after it, so a consent box is recognised and never ticked.
 
 **Frames and permissions.** The top document is accessed through `activeTab`. For a cross-origin frame the Side Panel shows its origin and requests that exact origin with `chrome.permissions.request` (user gesture required); only then is the frame inspected. Granted origins are listed in the settings and can be revoked.
 
