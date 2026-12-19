@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { FieldOutcome, FormInspection } from '@sabiobra/contracts';
 import type { FormAnswer, FormQuestion, RewrittenAnswer } from '@sabiobra/text-writer';
 import { ApprovalError, FillApprovals, type FillBinding } from '@/utils/fill-approval';
 import { applyAnswers, formQuestions } from '@/utils/form-answers';
 import { canRewrite, restorePrevious, rewriteQuestion, rewriteRow } from '@/utils/form-rewrite';
-import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm } from '@/utils/form-access';
+import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm, showTabField } from '@/utils/form-access';
 import { loadFormCard } from '@/utils/form-card';
 import { planFill } from '@/utils/form-plan';
 import {
@@ -31,13 +31,16 @@ export type RewriteAnswer = (
 
 type Update = (id: string, change: (row: ReviewRow) => ReviewRow) => void;
 
+/** Shows a field on the page: its name in the panel is a button that scrolls the page to it. */
+const ShowField = createContext<((fieldId: string) => void) | null>(null);
+
 type FormState =
   | { status: 'reading' }
   | { status: 'answering'; inspection: FormInspection; questions: number }
   | { status: 'failed'; message: string }
   | { status: 'review'; binding: FillBinding; inspection: FormInspection; rows: ReviewRow[]; note?: string }
   | { status: 'filling'; binding: FillBinding; inspection: FormInspection; rows: ReviewRow[] }
-  | { status: 'done'; inspection: FormInspection; rows: ReviewRow[]; outcomes: Map<string, FieldOutcome> }
+  | { status: 'done'; binding: FillBinding; inspection: FormInspection; rows: ReviewRow[]; outcomes: Map<string, FieldOutcome> }
   | { status: 'changed'; inspection: FormInspection };
 
 // One panel, one pending approval: a new review replaces the last (PROJECT.md §10.6).
@@ -160,12 +163,21 @@ export function FormFill(props: {
       </>
     );
   }
+  const shownBinding = state.status === 'done' || state.status === 'review' || state.status === 'filling' ? state.binding : null;
+  const show = (fieldId: string) => {
+    if (shownBinding === null) return;
+    void showTabField(executeScript, shownBinding, fieldId).then((result) => {
+      // The review no longer matches the page, so a fill would fail as well.
+      if (result === 'page_changed')
+        setState((shown) => (shown.status === 'review' ? { status: 'changed', inspection: shown.inspection } : shown));
+    });
+  };
   if (state.status === 'done') {
     return (
-      <>
+      <ShowField.Provider value={show}>
         {read}
         <Filled rows={state.rows} outcomes={state.outcomes} onReadAgain={onReadAgain} />
-      </>
+      </ShowField.Provider>
     );
   }
   if (state.inspection.fields.length === 0) {
@@ -196,6 +208,7 @@ export function FormFill(props: {
       if (result.status === 'done') {
         setState({
           status: 'done',
+          binding,
           inspection: state.inspection,
           rows,
           outcomes: new Map(result.outcomes.map((each) => [each.fieldId, each.outcome])),
@@ -219,7 +232,7 @@ export function FormFill(props: {
 
   const groups = groupRows(rows);
   return (
-    <>
+    <ShowField.Provider value={show}>
       {read}
       <TimelineStep mark="cue" title="Fill" last>
         <p className="form-warn">
@@ -227,7 +240,8 @@ export function FormFill(props: {
           <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
         </p>
         <p className="note">
-          Click a value to change it; a changed one has a blue bar. A guess is the model's best guess: check it.
+          Click a name to see the field on the page, a value to change it; a changed one has a blue bar. A guess is the model's
+          best guess: check it.
         </p>
         {state.status === 'review' && state.note !== undefined && (
           <p className="note" role="status">
@@ -251,7 +265,7 @@ export function FormFill(props: {
           <ReadAgain onClick={onReadAgain} disabled={busy} />
         </div>
       </TimelineStep>
-    </>
+    </ShowField.Provider>
   );
 }
 
@@ -296,7 +310,7 @@ function FieldGroup(props: {
                 onChange={(event) => update(row.field.id, (shown) => selectRow(shown, event.target.checked))}
               />
               <span className="form-label">
-                {name}
+                <FieldName row={row} />
                 {row.guess && <span className="form-guess"> · guess</span>}
               </span>
               <span className="form-cell">
@@ -362,7 +376,9 @@ function YoursGroup(props: { rows: ReviewRow[]; update?: Update; rewrite?: Rewri
         {rows.map((row) => (
           <li key={row.field.id} className="form-row">
             <span className="status status-not-checked" aria-hidden="true" />
-            <span className="form-label">{fieldName(row.field)}</span>
+            <span className="form-label">
+              <FieldName row={row} />
+            </span>
             <span className="form-cell form-reason">{row.reason}</span>
             {update !== undefined && rewrite !== null && canRewrite(row) && (
               <NoteRewrite row={row} update={update} rewrite={rewrite} answerLabel="Answer with a note" />
@@ -462,6 +478,17 @@ function NoteRewrite(props: { row: ReviewRow; update: Update; rewrite: RewriteAn
   );
 }
 
+function FieldName(props: { row: ReviewRow }) {
+  const show = useContext(ShowField);
+  const name = fieldName(props.row.field);
+  if (show === null) return name;
+  return (
+    <button type="button" className="form-name" title="Show on the page" onClick={() => show(props.row.field.id)}>
+      {name}
+    </button>
+  );
+}
+
 /** After the fill: each written field with a tick, or a grey question when the page did not keep it. */
 function Filled(props: { rows: ReviewRow[]; outcomes: Map<string, FieldOutcome>; onReadAgain: () => void }) {
   const { rows, outcomes, onReadAgain } = props;
@@ -480,13 +507,17 @@ function Filled(props: { rows: ReviewRow[]; outcomes: Map<string, FieldOutcome>;
           outcomes.get(row.field.id) === 'filled' ? (
             <li key={row.field.id} className="form-row">
               <StatusMark status="met" label="filled" />
-              <span className="form-label">{fieldName(row.field)}</span>
+              <span className="form-label">
+                <FieldName row={row} />
+              </span>
               <span className="form-cell form-value form-value-fixed">{shownValue(row)}</span>
             </li>
           ) : (
             <li key={row.field.id} className="form-row">
               <StatusMark status="unclear" label="not confirmed" />
-              <span className="form-label">{fieldName(row.field)}</span>
+              <span className="form-label">
+                <FieldName row={row} />
+              </span>
               <span className="form-cell form-reason">The site changed it: check it on the page</span>
             </li>
           ),

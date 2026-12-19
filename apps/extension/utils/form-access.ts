@@ -4,6 +4,9 @@ import {
   formFillRequestSchema,
   formFillResultSchema,
   formPageInspectionSchema,
+  type FormShowResult,
+  formShowRequestSchema,
+  formShowResultSchema,
 } from '@sabiobra/contracts';
 import type { FillApprovals, FillBinding } from './fill-approval';
 
@@ -69,4 +72,27 @@ export async function fillTabForm(
 /** Runs in the page's isolated world, so it uses nothing from outside its own body. */
 function setFillRequest(request: unknown): void {
   (globalThis as { __sabiobraFillRequest?: unknown }).__sabiobraFillRequest = request;
+}
+
+/**
+ * Scrolls the inspected document to one field and outlines it (PROJECT.md §10.6). It writes nothing,
+ * so it needs no approval; a page that went away, or any other answer, ends as `page_changed`.
+ */
+export async function showTabField(exec: FormExecuteScript, binding: FillBinding, fieldId: string): Promise<FormShowResult> {
+  const request = formShowRequestSchema.parse({ revision: binding.revision, fieldId });
+  const target = { tabId: binding.tabId, documentIds: [binding.documentId] };
+  let result: unknown;
+  try {
+    await exec({ target, func: setShowRequest, args: [request] });
+    [{ result } = { result: undefined }] = await exec({ target, files: ['/form-show-content.js'] });
+  } catch {
+    return 'page_changed';
+  }
+  const parsed = formShowResultSchema.safeParse(result);
+  return parsed.success ? parsed.data : 'page_changed';
+}
+
+/** Runs in the page's isolated world, so it uses nothing from outside its own body. */
+function setShowRequest(request: unknown): void {
+  (globalThis as { __sabiobraShowRequest?: unknown }).__sabiobraShowRequest = request;
 }

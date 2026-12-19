@@ -17,13 +17,18 @@ interface RegisteredField {
 export interface FormRegistry {
   revision: string;
   fields: ReadonlyMap<string, RegisteredField>;
+  /** The first element of every field, those the app does not fill too: only to show it to the user. */
+  places: ReadonlyMap<string, HTMLElement>;
 }
 
 /** Keeps the supported fields of an inspection; unsupported ones are never written, so not kept. */
 export function registerForm(inspected: InspectedForm, revision: string): FormRegistry {
   const fields = new Map<string, RegisteredField>();
+  const places = new Map<string, HTMLElement>();
   for (const field of inspected.inspection.fields) {
     const elements = inspected.elements.get(field.id);
+    const first = elements?.[0];
+    if (first) places.set(field.id, first);
     if (field.unsupported !== null || field.filled === null || !elements) continue;
     fields.set(field.id, {
       kind: field.kind,
@@ -34,7 +39,7 @@ export function registerForm(inspected: InspectedForm, revision: string): FormRe
       options: new Set(field.options.map((option) => option.value)),
     });
   }
-  return { revision, fields };
+  return { revision, fields, places };
 }
 
 /**

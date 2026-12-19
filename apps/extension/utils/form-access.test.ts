@@ -1,7 +1,7 @@
 import type { FormInspection } from '@sabiobra/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { ApprovalError, FillApprovals } from './fill-approval';
-import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm } from './form-access';
+import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm, showTabField } from './form-access';
 
 const REVISION = '00000000-0000-4000-8000-000000000001';
 const inspection: FormInspection = {
@@ -103,5 +103,26 @@ describe('fillTabForm', () => {
     const { exec } = executor(undefined, { status: 'done', outcomes: 'all' });
 
     await expect(fillTabForm(exec, approvals, id, binding)).rejects.toThrow(FormAccessError);
+  });
+});
+
+describe('showTabField', () => {
+  const binding = { tabId: 7, frameId: 0, documentId: 'DOC-1', origin: 'https://jobs.example.com', revision: REVISION };
+
+  it('asks the inspected document only to show the field, with no approval', async () => {
+    const { exec, calls } = executor(undefined, 'shown');
+
+    await expect(showTabField(exec, binding, 'f1')).resolves.toBe('shown');
+    const target = { tabId: 7, documentIds: ['DOC-1'] };
+    expect(calls[0]).toMatchObject({ target, args: [{ revision: REVISION, fieldId: 'f1' }] });
+    expect(calls[1]).toEqual({ target, files: ['/form-show-content.js'] });
+  });
+
+  it('reports a page that went away, or an answer it cannot read, as changed', async () => {
+    const gone = vi.fn<FormExecuteScript>(async () => {
+      throw new Error('No document with id DOC-1');
+    });
+    await expect(showTabField(gone, binding, 'f1')).resolves.toBe('page_changed');
+    await expect(showTabField(executor(undefined, 'scrolled').exec, binding, 'f1')).resolves.toBe('page_changed');
   });
 });

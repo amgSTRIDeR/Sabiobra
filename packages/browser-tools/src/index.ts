@@ -5,3 +5,4 @@ export type { InspectedForm } from './form-inspect';
 export { fillForm, registerForm } from './form-fill';
 export type { FormRegistry } from './form-fill';
 export { readComboboxOptions } from './combobox';
+export { showField } from './form-show';

@@ -51,3 +51,10 @@ export const formPageInspectionSchema = z.strictObject({
 });
 
 export type FormPageInspection = z.infer<typeof formPageInspectionSchema>;
+
+/** Asks the page to show one field of an inspection: scroll to it and outline it. Nothing is written. */
+export const formShowRequestSchema = z.strictObject({ revision: formRevisionSchema, fieldId: fieldIdSchema });
+export const formShowResultSchema = z.enum(['shown', 'page_changed']);
+
+export type FormShowRequest = z.infer<typeof formShowRequestSchema>;
+export type FormShowResult = z.infer<typeof formShowResultSchema>;

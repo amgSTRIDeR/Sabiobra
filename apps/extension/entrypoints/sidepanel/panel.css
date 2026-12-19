@@ -1352,3 +1352,20 @@ textarea.form-value {
   color: var(--faint);
   overflow-wrap: anywhere;
 }
+
+/* A field's name shows the field on the page: quiet text until hovered. */
+.form-name {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.form-name:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

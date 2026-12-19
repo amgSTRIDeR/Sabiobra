@@ -82,5 +82,15 @@ export {
   formFillWriteSchema,
   formPageInspectionSchema,
   formRevisionSchema,
+  formShowRequestSchema,
+  formShowResultSchema,
 } from './form-fill';
-export type { FieldOutcome, FormFillRequest, FormFillResult, FormFillWrite, FormPageInspection } from './form-fill';
+export type {
+  FieldOutcome,
+  FormFillRequest,
+  FormFillResult,
+  FormFillWrite,
+  FormPageInspection,
+  FormShowRequest,
+  FormShowResult,
+} from './form-fill';
