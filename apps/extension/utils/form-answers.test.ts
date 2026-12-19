@@ -2,7 +2,7 @@ import type { FormField, FormInspection } from '@sabiobra/contracts';
 import type { FormAnswer } from '@sabiobra/text-writer';
 import { describe, expect, it } from 'vitest';
 import { applyAnswers, formQuestions } from './form-answers';
-import { type ReviewRow, reviewRows } from './form-review';
+import { type ReviewRow, reviewRows, shownValue } from './form-review';
 
 let next = 0;
 function field(overrides: Partial<FormField>): FormField {
@@ -71,6 +71,38 @@ describe('formQuestions', () => {
     expect(formQuestions(rowsOf([tick]))).toEqual([
       { id: tick.id, label: tick.label, kind: 'choice', options: ['Yes', 'No'], maxLength: null, sensitive: false },
     ]);
+  });
+});
+
+const stacks = field({
+  kind: 'checkbox-group',
+  label: 'Which ecosystems have you used? (Select all that apply)',
+  options: [
+    { value: 'on', label: 'Node.js' },
+    { value: 'on', label: 'Python' },
+    { value: 'on', label: 'Java' },
+  ],
+});
+
+describe('select-all questions', () => {
+  it('asks about a checkbox group as several choices', () => {
+    expect(formQuestions(rowsOf([stacks]))).toEqual([
+      {
+        id: stacks.id,
+        label: stacks.label,
+        kind: 'choices',
+        options: ['Node.js', 'Python', 'Java'],
+        maxLength: null,
+        sensitive: false,
+      },
+    ]);
+  });
+
+  it('writes the positions of the chosen options and shows their names', () => {
+    const [row] = applyAnswers(rowsOf([stacks]), [{ questionId: stacks.id, answer: 'Node.js\nJava', guess: true, facts: [] }]);
+
+    expect(row).toMatchObject({ group: 'ready', value: '[0,2]', selected: true, guess: true });
+    expect(shownValue(row as ReviewRow)).toBe('Node.js, Java');
   });
 });
 

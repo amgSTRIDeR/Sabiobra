@@ -10,6 +10,7 @@ import { planFill } from '@/utils/form-plan';
 import {
   editRow,
   fieldName,
+  groupPositions,
   groupRows,
   isEdited,
   type ReviewRow,
@@ -331,6 +332,25 @@ function ValueEditor(props: { row: ReviewRow; name: string; onChange: (value: st
   const { row, name, onChange } = props;
   const { field } = row;
   if (field.kind === 'checkbox') return <span className="form-value form-value-fixed">{shownValue(row)}</span>;
+  if (field.kind === 'checkbox-group') {
+    const chosen = new Set(groupPositions(row.value));
+    const toggle = (position: number, on: boolean) => {
+      const next = field.options.map((_, index) => index).filter((index) => (index === position ? on : chosen.has(index)));
+      // No option left means nothing to write, which unticks the field.
+      onChange(next.length === 0 ? '' : JSON.stringify(next));
+    };
+    return (
+      <fieldset className="form-choices" aria-label={name}>
+        {field.options.map((option, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: options are fixed for the inspection and their labels may repeat.
+          <label key={`${index}-${option.label}`}>
+            <input type="checkbox" checked={chosen.has(index)} onChange={(event) => toggle(index, event.target.checked)} />
+            {option.label}
+          </label>
+        ))}
+      </fieldset>
+    );
+  }
   if (field.kind === 'select' || field.kind === 'radio-group' || (field.kind === 'combobox' && field.options.length > 0)) {
     return (
       <select className="form-value" aria-label={name} value={row.value} onChange={(event) => onChange(event.target.value)}>

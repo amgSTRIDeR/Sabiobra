@@ -7,7 +7,10 @@ export const formRevisionSchema = z.string().regex(/^[0-9a-f-]{36}$/);
 
 export const formFillWriteSchema = z.strictObject({
   fieldId: fieldIdSchema,
-  /** Text to type, an option value, or `checked` for a checkbox. */
+  /**
+   * Text to type, an option value, `checked` for a checkbox, or for a checkbox group a JSON list of
+   * the positions of the options to tick, such as "[0,2]" (their values may repeat).
+   */
   value: z.string().max(10_000),
   /** The user chose to replace a value that was there at inspection. */
   overwrite: z.boolean(),

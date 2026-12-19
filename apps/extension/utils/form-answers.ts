@@ -15,7 +15,7 @@ export function formQuestions(rows: readonly ReviewRow[]): FormQuestion[] {
     return {
       id: field.id,
       label: fieldName(field),
-      kind: options === null ? 'text' : 'choice',
+      kind: options === null ? 'text' : field.kind === 'checkbox-group' ? 'choices' : 'choice',
       options: options ?? [],
       maxLength: field.maxLength,
       sensitive: isSensitiveQuestion(field),
@@ -25,12 +25,17 @@ export function formQuestions(rows: readonly ReviewRow[]): FormQuestion[] {
 
 function asked(row: ReviewRow): boolean {
   const { field } = row;
-  return row.group === 'yours' && field.unsupported === null && field.filled !== true && field.kind !== 'checkbox-group';
+  return row.group === 'yours' && field.unsupported === null && field.filled !== true;
 }
 
 function optionsOf(field: FormField): string[] | null {
   if (field.kind === 'checkbox') return YES_NO;
-  if (field.kind === 'select' || field.kind === 'radio-group' || (field.kind === 'combobox' && field.options.length > 0)) {
+  if (
+    field.kind === 'select' ||
+    field.kind === 'radio-group' ||
+    field.kind === 'checkbox-group' ||
+    (field.kind === 'combobox' && field.options.length > 0)
+  ) {
     return field.options.map((option) => option.label);
   }
   return null;
@@ -60,9 +65,16 @@ export function applyAnswers(rows: readonly ReviewRow[], answers: readonly FormA
   });
 }
 
-/** What to write for an answer: the option value of its label, `checked` for Yes on a checkbox. */
+/**
+ * What to write for an answer: the option value of its label, `checked` for Yes on a checkbox, and
+ * for a checkbox group the positions of the chosen options (their values may repeat).
+ */
 function answerValue(field: FormField, answer: string): string | null {
   if (field.kind === 'checkbox') return answer === 'Yes' ? 'checked' : null;
+  if (field.kind === 'checkbox-group') {
+    const positions = answer.split('\n').map((label) => field.options.findIndex((option) => option.label === label));
+    return positions.length > 0 && positions.every((position) => position >= 0) ? JSON.stringify(positions) : null;
+  }
   if (optionsOf(field) === null) return answer;
   return field.options.find((option) => option.label === answer)?.value ?? null;
 }

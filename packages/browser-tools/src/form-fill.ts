@@ -86,7 +86,7 @@ function allows(field: RegisteredField, write: FormFillWrite): boolean {
     case 'checkbox':
       return write.value === 'checked';
     case 'checkbox-group':
-      return false;
+      return chosenPositions(write.value, field.elements.length) !== null;
     case 'combobox':
       return write.value.trim() !== '';
     default:
@@ -95,6 +95,14 @@ function allows(field: RegisteredField, write: FormFillWrite): boolean {
 }
 
 function writeField(field: RegisteredField, value: string): FieldOutcome {
+  if (field.kind === 'checkbox-group') {
+    const targets = (chosenPositions(value, field.elements.length) ?? []).map(
+      (position) => field.elements[position] as HTMLInputElement,
+    );
+    // Ticks the chosen boxes the way a person would; a box already ticked is left alone, none is unticked.
+    for (const target of targets) if (!target.checked) target.click();
+    return targets.length > 0 && targets.every((target) => target.checked) ? 'filled' : 'not_verified';
+  }
   if (field.kind === 'radio-group' || field.kind === 'checkbox') {
     const target = field.elements.find((element) => field.kind === 'checkbox' || (element as HTMLInputElement).value === value) as
       | HTMLInputElement
@@ -113,6 +121,23 @@ function writeField(field: RegisteredField, value: string): FieldOutcome {
   element.dispatchEvent(new view.Event('input', { bubbles: true }));
   element.dispatchEvent(new view.Event('change', { bubbles: true }));
   return element.value === value ? 'filled' : 'not_verified';
+}
+
+/**
+ * The options a checkbox group write ticks: a JSON list of their positions in the group, such as
+ * "[0,2]", since the values of the boxes may repeat. Null for anything else, an empty list, a
+ * position the group does not have, or one given twice.
+ */
+export function chosenPositions(value: string, count: number): number[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) return null;
+  if (!parsed.every((position) => Number.isInteger(position) && position >= 0 && position < count)) return null;
+  return new Set(parsed).size === parsed.length ? (parsed as number[]) : null;
 }
 
 /**

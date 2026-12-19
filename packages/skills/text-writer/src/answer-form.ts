@@ -4,7 +4,7 @@ import { assemblePrompt, generateStructured, parseJson, type Generate, type Prom
 import type { TextPage } from './page';
 import { type TextFact, textFacts } from './write-text';
 
-export const FORM_PROMPT_VERSION = '0.2.0';
+export const FORM_PROMPT_VERSION = '0.3.0';
 
 /** The instruction for forms when the user has written none (PROJECT.md §9.1, ADR 0010). */
 export const DEFAULT_FORM_INSTRUCTION = `Answer briefly and plainly, as the job seeker would type it into the form.
@@ -12,12 +12,12 @@ No stock phrases, no flattery, no filler.
 A free-text answer is one to three sentences unless the field asks for more.
 For questions about gender, ethnicity, veteran status, disability or health, choose the option to decline to answer.`;
 
-/** One field of the form for the model: a free-text field or a choice among the form's options. */
+/** One field of the form for the model: free text, one of the form's options, or several of them. */
 export interface FormQuestion {
   /** The field's ID from the form inspection. */
   id: string;
   label: string;
-  kind: 'text' | 'choice';
+  kind: 'text' | 'choice' | 'choices';
   /** The texts of the options for a choice; empty for text. */
   options: string[];
   maxLength: number | null;
@@ -67,7 +67,7 @@ Write no links, email addresses or phone numbers that the facts do not contain.
 A question that asks for a person, such as who referred the job seeker or the name of a reference: never invent a person; answer it only as the facts or the instruction say, else null.`;
 
 const INSTRUCTIONS = `The facts about the job seeker have IDs such as "f3". For each answer, list in factIds the facts it uses; an empty list when it uses none.
-For a choice question, the answer is the exact text of one of its options. A text answer fits within maxLength characters when one is given.
+For a choice question, the answer is the exact text of one of its options. For a choices question (select all that apply), the answer is the exact text of each option that applies, one per line. A text answer fits within maxLength characters when one is given.
 Answer every question, in the first person of the job seeker, in the language of the form.`;
 
 const CONTRACT_REMINDER = `Reply with JSON only, matching this JSON Schema:
@@ -93,7 +93,7 @@ export function buildFormRequest(input: FormAnswerInput, model: string): Generat
     id,
     label,
     kind,
-    ...(kind === 'choice' ? { options } : {}),
+    ...(kind === 'text' ? {} : { options }),
     ...(maxLength === null ? {} : { maxLength }),
     ...(sensitive ? { sensitive } : {}),
   }));
@@ -157,6 +157,14 @@ function checked(question: FormQuestion, raw: string | null, guess: boolean): st
   const answer = raw?.trim() ?? '';
   if (answer === '') return null;
   if (question.kind === 'choice' && !question.options.includes(answer)) return null;
+  if (question.kind === 'choices') {
+    const chosen = answer
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+    const valid = chosen.every((line) => question.options.includes(line)) && new Set(chosen).size === chosen.length;
+    return valid ? chosen.join('\n') : null;
+  }
   if (question.maxLength !== null && answer.length > question.maxLength) return null;
   if (question.sensitive && guess && !DECLINE.test(answer)) return null;
   // A Yes or No may be guessed ("Were you referred?"), a person typed in may not.

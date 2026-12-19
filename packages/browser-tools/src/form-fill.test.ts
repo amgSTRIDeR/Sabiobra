@@ -12,6 +12,8 @@ function setForm(html: string): void {
   registry = registerForm(inspectForm(document), REVISION);
 }
 
+const CHECKBOX_GROUP =
+  '<label><input type="checkbox" name="g" value="1"> One</label><label><input type="checkbox" name="g" value="2"> Two</label>';
 const write = (fieldId: string, value: string, overwrite = false): FormFillWrite => ({ fieldId, value, overwrite });
 const fill = (...writes: FormFillWrite[]) => fillForm(registry, { revision: REVISION, writes });
 const $ = <T extends Element>(selector: string) => document.querySelector(selector) as T;
@@ -147,6 +149,29 @@ describe('fillForm', () => {
     });
   });
 
+  it('ticks the chosen options of a checkbox group by position, even when their values repeat, and unticks none', async () => {
+    setForm(`<p>Which stacks have you used? (Select all that apply)</p>
+      <label><input type="checkbox" name="stack"> Node.js</label>
+      <label><input type="checkbox" name="stack"> Python</label>
+      <label><input type="checkbox" name="stack"> Java</label>`);
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('input')];
+    const seen = recordEvents();
+
+    expect(await fill(write('f1', '[0,2]'))).toEqual({ status: 'done', outcomes: [{ fieldId: 'f1', outcome: 'filled' }] });
+    expect(boxes.map((box) => box.checked)).toEqual([true, false, true]);
+    expect(seen.filter((event) => event.startsWith('click'))).toEqual(['click:stack', 'click:stack']);
+  });
+
+  it('adds to a checkbox group that had a tick only when the user chose to replace', async () => {
+    setForm(`<label><input type="checkbox" name="stack" value="a" checked> Node.js</label>
+      <label><input type="checkbox" name="stack" value="b"> Python</label>`);
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('input')];
+
+    expect(await fill(write('f1', '[1]'))).toEqual({ status: 'invalid' });
+    expect(await fill(write('f1', '[1]', true))).toMatchObject({ status: 'done' });
+    expect(boxes.map((box) => box.checked)).toEqual([true, true]);
+  });
+
   it('replaces a value that was there at inspection only when the user chose to', async () => {
     setForm('<input name="city" value="Buenos Aires">');
 
@@ -162,11 +187,10 @@ describe('fillForm', () => {
     ['an option the select does not have', '<select name="s"><option value="a">A</option></select>', write('f1', 'b')],
     ['a value no radio has', '<label><input type="radio" name="r" value="a"> A</label>', write('f1', 'b')],
     ['a checkbox value other than checked', '<label><input type="checkbox" name="c"> C</label>', write('f1', 'yes')],
-    [
-      'a checkbox group',
-      '<input type="checkbox" name="g" value="1"><input type="checkbox" name="g" value="2">',
-      write('f1', '1'),
-    ],
+    ['a checkbox group value that is not a list of options', CHECKBOX_GROUP, write('f1', '1')],
+    ['a checkbox group option it does not have', CHECKBOX_GROUP, write('f1', '[0,3]')],
+    ['a checkbox group option twice', CHECKBOX_GROUP, write('f1', '[1,1]')],
+    ['no checkbox group option', CHECKBOX_GROUP, write('f1', '[]')],
   ])('rejects %s and writes nothing', async (_name, html, bad) => {
     setForm(`<input name="ok">${html}`);
     const ok = write('f1', 'fine');

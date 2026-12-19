@@ -90,6 +90,22 @@ export function fieldName(field: FormField): string {
 /** The value as the user reads it: an option's label rather than its value, Yes for a ticked checkbox. */
 export function shownValue(row: ReviewRow): string {
   if (row.field.kind === 'checkbox') return row.value === 'checked' ? 'Yes' : '';
+  if (row.field.kind === 'checkbox-group') {
+    return groupPositions(row.value)
+      .map((position) => row.field.options[position]?.label)
+      .filter((label) => label !== undefined)
+      .join(', ');
+  }
   const option = row.field.options.find((each) => each.value === row.value);
   return option?.label ?? row.value;
+}
+
+/** The chosen positions of a checkbox group's value, such as "[0,2]"; none for anything else. */
+export function groupPositions(value: string): number[] {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((each): each is number => Number.isInteger(each)) : [];
+  } catch {
+    return [];
+  }
 }

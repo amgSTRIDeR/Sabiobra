@@ -176,6 +176,26 @@ describe('parseFormAnswers', () => {
     expect(buildFormRequest(input, 'model-x').messages[0]?.content).toContain('never invent a person');
   });
 
+  it("keeps the options of a select-all question, one per line, only when each is one of the form's", () => {
+    const stacks: FormQuestion[] = [
+      {
+        id: 'f10',
+        label: 'Which ecosystems have you used? (Select all that apply)',
+        kind: 'choices',
+        options: ['Node.js', 'Python', 'Java'],
+        maxLength: null,
+        sensitive: false,
+      },
+    ];
+    const parse = (value: string) =>
+      parseFormAnswers(result({ answers: [answer('f10', value, true)] }), stacks, facts)[0]?.answer;
+
+    expect(parse('Node.js\n Java ')).toBe('Node.js\nJava');
+    expect(parse('Node.js\nRust')).toBeNull();
+    expect(parse('Node.js\nNode.js')).toBeNull();
+    expect(buildFormRequest({ ...input, questions: stacks }, 'model-x').messages[0]?.content).toContain('one per line');
+  });
+
   it('refuses an answer that cites a fact or a question that does not exist', () => {
     expect(() => parseFormAnswers(result({ answers: [answer('f3', 'Yes', false, ['f9'])] }), questions, facts)).toThrow(
       SchemaInvalidError,
