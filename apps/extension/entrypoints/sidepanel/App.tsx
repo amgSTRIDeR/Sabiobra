@@ -14,6 +14,7 @@ import { Header } from './Header';
 import { JobAnalysis } from './JobAnalysis';
 import './panel.css';
 import { Pages } from './settings/Pages';
+import { ToolbarHint, useIconOnToolbar } from './ToolbarHint';
 import { useActionShortcut, usePageAccess, useSelectionHint, type PageAccess } from './use-page-access';
 
 export function App() {
@@ -177,22 +178,30 @@ function SetupLine(props: { setup: SetupStatus | undefined; onOpen: () => void }
 function AccessStatus(props: { access: PageAccess; view: ReturnType<typeof accessView> }) {
   const { access, view } = props;
   const shortcut = useActionShortcut();
+  const onToolbar = useIconOnToolbar();
   const [refused, setRefused] = useState(false);
 
   if (view === 'wait') return null;
   if (view === 'ask') {
     return (
       <section className="access-ask" role="status" aria-label="Access to this tab">
-        <img className="access-icon" src="/icon/48.png" alt="" width={36} height={36} />
-        <div>
-          <p className="access-title">
-            Click the Sabiobra icon to read this page
-            <span className="access-arrow" aria-hidden="true">
-              ↗
-            </span>
-          </p>
+        {/* Until Chrome says, the pinned icon is drawn: most people who opened the panel see it. */}
+        <ToolbarHint pinned={onToolbar !== false} />
+        <p className="access-title">Click the Sabiobra icon to read this page</p>
+        {onToolbar === false ? (
           <p className="access-text">
-            It is in the toolbar, above this panel
+            Not in the toolbar? Open the puzzle menu and click Sabiobra
+            {shortcut !== null && (
+              <>
+                {', or press '}
+                <kbd>{shortcut}</kbd>
+              </>
+            )}
+            . Pin it there to keep it one click away. Chrome pages and the Web Store cannot be read.
+          </p>
+        ) : (
+          <p className="access-text">
+            In Chrome's toolbar, above this panel
             {shortcut !== null && (
               <>
                 {', or press '}
@@ -201,7 +210,7 @@ function AccessStatus(props: { access: PageAccess; view: ReturnType<typeof acces
             )}
             . Chrome pages and the Web Store cannot be read.
           </p>
-        </div>
+        )}
       </section>
     );
   }
