@@ -136,7 +136,10 @@ export function keyOfField(field: FormField): FormKey | null {
   const byAutocomplete = AUTOCOMPLETE_KEYS[tokens.at(-1) ?? ''];
   if (byAutocomplete) return byAutocomplete;
 
-  for (const source of [field.label, field.name, field.placeholder]) {
+  // A placeholder names the field only when nothing else does: under a label it often gives examples
+  // ("software, hardware, a website"), not what the field asks for.
+  const placeholder = words(field.label) === '' ? field.placeholder : '';
+  for (const source of [field.label, field.name, placeholder]) {
     const text = words(source);
     if (text === '') continue;
     if (OTHER_PARTY.test(text)) return null;

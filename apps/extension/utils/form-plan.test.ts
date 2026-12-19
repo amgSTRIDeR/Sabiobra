@@ -56,6 +56,16 @@ describe('keyOfField', () => {
     [{ autocomplete: 'address-level2' }, 'city'],
     [{ autocomplete: 'country-name' }, 'country'],
     [{ label: 'First name' }, 'firstName'],
+    // A placeholder that gives examples under a question of its own is not what the field asks for.
+    [
+      {
+        kind: 'textarea' as const,
+        label: 'Show us a product you find beautiful. Why? Taste is non-negotiable. We want your real opinions. 800 left',
+        placeholder: 'Pick anything (software, hardware, a website, an object) and explain what makes it good.',
+      },
+      null,
+    ],
+    [{ placeholder: 'LinkedIn profile URL' }, 'linkedin'],
     [{ label: 'Surname' }, 'lastName'],
     [{ label: 'Full legal name' }, 'fullName'],
     [{ label: 'Name' }, 'fullName'],
