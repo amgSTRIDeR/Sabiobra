@@ -327,6 +327,8 @@ A separate button outside skills. **Goal:** propose and safely fill an applicati
 
 **Review.** The result lists the fields in four groups: Ready (ticked, model answers marked "guess" where they are one), Check before filling (work authorization, sponsorship, relocation, notice period, availability, salary, demographic and other sensitive questions; never ticked for the user), Already filled (replaced only when ticked) and For you, with the reason. Every proposed value can be edited in place. Only ticked fields are filled. A click on a field's name scrolls the page to it and outlines it for a moment, with no focus, click or value change; it needs no approval.
 
+**Current job.** The job a skill read last, with its CV, letter, text and the user's edits, is kept in session storage and shown in a line under the header on every page; the form applies to it unless the user says "Not this job". Its title, company and requirements go to the model with the questions, its tailored CV is offered for the CV upload, and "Tailor a CV" there runs only the CV step of a CV skill (the one run last by default) for it. The tailored CV is chosen, never ticked (ADR 0010).
+
 | Supported | Not supported (marked `unsupported`, filled manually) |
 | --- | --- |
 | Standard HTML forms; React/Vue/Angular controlled inputs | Closed Shadow DOM, canvas-based widgets |

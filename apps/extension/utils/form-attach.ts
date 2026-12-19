@@ -1,16 +1,18 @@
-import type { CvDocument, DocumentLibrary, DocumentStyle, FormField, FormFillWrite } from '@sabiobra/contracts';
+import type { CvDocument, DocumentLibrary, DocumentStyle, FormField, FormFillWrite, Skill } from '@sabiobra/contracts';
 import type { ReviewRow } from './form-review';
 
 /** A CV the user may attach to a form: rendered to PDF only when the fill is approved. */
 export interface CvChoice {
   fileName: string;
+  /** Tailored for the current job, not a file of the library. */
+  forJob?: boolean;
   document: CvDocument;
   style: DocumentStyle;
 }
 
 /** The CV tailored for this job first, when there is one, then the CVs of the library; one per file name. */
 export function attachChoices(tailored: CvChoice | null, library: DocumentLibrary | null): CvChoice[] {
-  const choices: CvChoice[] = tailored === null ? [] : [tailored];
+  const choices: CvChoice[] = tailored === null ? [] : [{ ...tailored, forJob: true }];
   for (const file of library?.files ?? []) {
     if (file.kind !== 'cv' || choices.some((choice) => choice.fileName === file.fileName)) continue;
     choices.push({ fileName: file.fileName, document: file.document, style: file.style });
@@ -54,4 +56,11 @@ function toBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
   }
   return btoa(binary);
+}
+
+/** The skills that can tailor a CV from the form: the one the user ran last first, then the others in order. */
+export function cvSkills(skills: readonly Skill[], lastSkillId: string | null): Skill[] {
+  const writing = skills.filter((skill) => skill.capabilities.includes('cv'));
+  const last = writing.find((skill) => skill.id === lastSkillId);
+  return last === undefined ? writing : [last, ...writing.filter((skill) => skill !== last)];
 }

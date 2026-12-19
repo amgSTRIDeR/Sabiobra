@@ -39,7 +39,7 @@ import { draftFactNotes } from '@sabiobra/cv-builder';
 import { answerForm, rewriteAnswer } from '@sabiobra/text-writer';
 import { loadFormInstruction } from '@/utils/form-instruction';
 import { addToBackground } from '@/utils/form-rewrite';
-import { attachChoices, type CvChoice } from '@/utils/form-attach';
+import { attachChoices, type CvChoice, cvSkills } from '@/utils/form-attach';
 import { type CurrentJob, currentJobOf, jobForForm, jobParts, saveCurrentJob, updateCurrentJob } from '@/utils/current-job';
 import { useCurrentJob } from '@/hooks/use-current-job';
 import { tailoredFileName } from '@/utils/cv-file-name';
@@ -117,8 +117,14 @@ export function JobAnalysis(props: {
   const keepInJob = (change: (result: TabResult) => TabResult) => {
     if (state.status === 'done' && state.jobId !== undefined) void updateCurrentJob(browser.storage.session, state.jobId, change);
   };
+  /** The edits reach this tab's result only when the shown result is it, not a job opened from elsewhere. */
+  const keepForTab = (change: (result: TabResult) => TabResult) => {
+    if (tabId === null || state.status !== 'done') return;
+    if (tabResults.get(tabId)?.jobId === state.jobId) tabResults.update(tabId, change);
+  };
   const openJob = (job: CurrentJob) => {
     setFormRun(null);
+    setReviewing(false);
     setState({ status: 'done', ...job.result, jobId: job.id });
   };
   // The form applies to the current job unless the user said it does not; a new read of the form asks again.
@@ -127,7 +133,28 @@ export function JobAnalysis(props: {
   const job = useMemo(() => (formJob === null ? null : jobForForm(formJob)), [formJob]);
   const readForm = (withJob = true) => {
     setFormJobOff(!withJob);
+    setReviewing(false);
     setFormRun((run) => (run ?? 0) + 1);
+  };
+  /** The result shown over the form, which stays as it is underneath for "Back to the form". */
+  const [reviewing, setReviewing] = useState(false);
+  /** Runs only the CV step of a skill for the current job, from the form; gives the new CV's file name. */
+  const tailorForForm = async (skillId: string, signal: AbortSignal): Promise<string> => {
+    const skill = skills?.find((each) => each.id === skillId);
+    if (ready === null || library === null || formJob === null || skill === undefined) throw new Error('Nothing to tailor');
+    const model = ready.models['cv-builder.tailor'];
+    await checkProviderAccess([model], ready.providers, hasPermission);
+    const { result } = formJob.result;
+    const extraction = result.kind === 'fit' ? result.report.extraction : result.extraction;
+    const { outcome, usage } = await writeCv(
+      generateFor(model, buildProviders(ready.providers)),
+      tailoredCvs,
+      { skill, library, extraction, aboutMe: contextFor(skill)?.aboutMe ?? '', model, fileId: null },
+      signal,
+    );
+    const done: TabResult = { ...formJob.result, skill, result: { ...result, cv: { ...outcome, usage } }, cvDraft: null };
+    await saveCurrentJob(browser.storage.session, { ...formJob, result: done });
+    return tailoredFileName(outcome.fileName, company(result));
   };
   // The form's questions go to the user's model with Background and the instruction for forms (ADR 0010).
   const aboutMe = userContext?.aboutMe ?? '';
@@ -436,6 +463,7 @@ export function JobAnalysis(props: {
   /** Runs a skill; `again` is the text of the shown result, to tailor another CV for the same job. */
   const start = (skill: Skill, fileId: string | null = null, again: SkillInput | null = null) => {
     setFormRun(null);
+    setReviewing(false);
     if (ready !== null && tabId !== null) void run(ready, tabId, skill, fileId, again);
   };
   /** Why a skill cannot start: a CV or letter skill needs the library and its files in it; null when it can. */
@@ -552,13 +580,23 @@ export function JobAnalysis(props: {
       </section>
 
       {formRun !== null && tabId !== null && (
-        <section className="result" aria-label="Form">
+        <section className="result" aria-label="Form" hidden={reviewing}>
           <FormFill
             key={formRun}
             tabId={tabId}
             answerQuestions={answerQuestions}
             rewrite={rewrite}
             cvChoices={attachChoices(formJob === null ? null : tailoredCv(formJob.result), library)}
+            tailoring={{
+              skills: cvSkills(skills ?? [], currentJob?.result.skill?.id ?? null),
+              run: formJob === null || library === null ? null : tailorForForm,
+              onReview: () => {
+                if (formJob === null) return;
+                setState({ status: 'done', ...formJob.result, jobId: formJob.id });
+                setReviewing(true);
+              },
+              onMakeSkill: () => onOpenSettings('skills'),
+            }}
             job={formJob === null ? null : formJob.label}
             onNotThisJob={() => readForm(false)}
             onReadAgain={() => readForm(!formJobOff)}
@@ -566,7 +604,14 @@ export function JobAnalysis(props: {
         </section>
       )}
       {/* Hidden while the form is shown; running a skill closes the form. */}
-      <section className="result" aria-label="Result" hidden={formRun !== null}>
+      <section className="result" aria-label="Result" hidden={formRun !== null && !reviewing}>
+        {reviewing && (
+          <p className="note">
+            <button type="button" className="link" onClick={() => setReviewing(false)}>
+              ← Back to the form
+            </button>
+          </p>
+        )}
         {state.status === 'idle' && (
           <TimelineStep mark="idle" title={<span className="placeholder">Results will appear here</span>} last />
         )}
@@ -631,7 +676,7 @@ export function JobAnalysis(props: {
                 onDraft={(cvDraft) => {
                   setState((shown) => (shown.status === 'done' ? { ...shown, cvDraft } : shown));
                   // Kept for this tab, so the edits are still there when the user comes back to it.
-                  if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, cvDraft }));
+                  keepForTab((kept) => ({ ...kept, cvDraft }));
                   keepInJob((kept) => ({ ...kept, cvDraft }));
                 }}
                 onChoose={(fileId) => {
@@ -648,7 +693,7 @@ export function JobAnalysis(props: {
                 onDraft={(letterDraft) => {
                   setState((shown) => (shown.status === 'done' ? { ...shown, letterDraft } : shown));
                   // Kept for this tab, so the edits are still there when the user comes back to it.
-                  if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, letterDraft }));
+                  keepForTab((kept) => ({ ...kept, letterDraft }));
                   keepInJob((kept) => ({ ...kept, letterDraft }));
                 }}
                 last={written(state.result.text) === null}
@@ -661,7 +706,7 @@ export function JobAnalysis(props: {
                 onDraft={(textDraft) => {
                   setState((shown) => (shown.status === 'done' ? { ...shown, textDraft } : shown));
                   // Kept for this tab, so the edit is still there when the user comes back to it.
-                  if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, textDraft }));
+                  keepForTab((kept) => ({ ...kept, textDraft }));
                   keepInJob((kept) => ({ ...kept, textDraft }));
                 }}
                 last

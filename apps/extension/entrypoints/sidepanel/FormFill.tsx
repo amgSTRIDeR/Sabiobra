@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import type { FieldOutcome, FormInspection } from '@sabiobra/contracts';
+import type { FieldOutcome, FormInspection, Skill } from '@sabiobra/contracts';
 import type { FormAnswer, FormQuestion, RewrittenAnswer } from '@sabiobra/text-writer';
 import { ApprovalError, FillApprovals, type FillBinding } from '@/utils/fill-approval';
 import { applyAnswers, formQuestions } from '@/utils/form-answers';
-import { type CvChoice, fileWrite, offerCv } from '@/utils/form-attach';
+import { type CvChoice, fileWrite, offerCv, isCvField } from '@/utils/form-attach';
+import { analysisFailure } from '@/utils/analysis-failure';
 import { canRewrite, restorePrevious, rewriteQuestion, rewriteRow } from '@/utils/form-rewrite';
 import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm, showTabField } from '@/utils/form-access';
 import { loadFormCard } from '@/utils/form-card';
@@ -39,6 +40,19 @@ const ShowField = createContext<((fieldId: string) => void) | null>(null);
 /** The CVs a CV upload may get, for its choice in the row. */
 const CvChoices = createContext<readonly CvChoice[]>([]);
 
+/**
+ * How a CV upload can get a CV for this job (canvas page "Autofill", ADR 0010): the skills that write
+ * one, the one run last first, and the run of a skill's CV step for the current job. `run` gives the
+ * file name of the new CV. Null `run` when there is no current job.
+ */
+export interface CvTailoring {
+  skills: Skill[];
+  run: ((skillId: string, signal: AbortSignal) => Promise<string>) | null;
+  onReview: () => void;
+  onMakeSkill: () => void;
+}
+const Tailoring = createContext<CvTailoring | null>(null);
+
 type FormState =
   | { status: 'reading' }
   | { status: 'answering'; inspection: FormInspection; questions: number }
@@ -67,12 +81,13 @@ export function FormFill(props: {
   rewrite: RewriteAnswer | null;
   /** The CV tailored for this job, then the library's (ADR 0010). */
   cvChoices: readonly CvChoice[];
+  tailoring: CvTailoring;
   /** The current job the form applies to, by name; null when there is none or the user said it is another. */
   job: string | null;
   onNotThisJob: () => void;
   onReadAgain: () => void;
 }) {
-  const { tabId, answerQuestions, rewrite, cvChoices, job, onNotThisJob, onReadAgain } = props;
+  const { tabId, answerQuestions, rewrite, cvChoices, tailoring, job, onNotThisJob, onReadAgain } = props;
   const [state, setState] = useState<FormState>({ status: 'reading' });
   // Read once per mount: a fact added to Background changes the function, not the form.
   const answerRef = useRef(answerQuestions);
@@ -251,48 +266,50 @@ export function FormFill(props: {
   const groups = groupRows(rows);
   return (
     <CvChoices.Provider value={cvChoices}>
-      <ShowField.Provider value={show}>
-        {read}
-        <TimelineStep mark="cue" title="Fill" last>
-          {job !== null && (
+      <Tailoring.Provider value={tailoring}>
+        <ShowField.Provider value={show}>
+          {read}
+          <TimelineStep mark="cue" title="Fill" last>
+            {job !== null && (
+              <p className="note">
+                For <strong>{job}</strong> ·{' '}
+                <button type="button" className="link" disabled={busy} onClick={onNotThisJob}>
+                  Not this job
+                </button>
+              </p>
+            )}
+            <p className="form-warn">
+              <InfoIcon />
+              <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
+            </p>
             <p className="note">
-              For <strong>{job}</strong> ·{' '}
-              <button type="button" className="link" disabled={busy} onClick={onNotThisJob}>
-                Not this job
+              Click a name to see the field on the page, a value to change it; a changed one has a blue bar. A guess is the
+              model's best guess: check it.
+            </p>
+            {state.status === 'review' && state.note !== undefined && (
+              <p className="note" role="status">
+                {state.note}
+              </p>
+            )}
+            <FieldGroup title="Ready" rows={groups.ready} update={update} rewrite={rewrite} />
+            <FieldGroup
+              title="Check before filling"
+              hint="Answers a site may judge you by. Tick the ones to fill."
+              rows={groups.check}
+              update={update}
+              rewrite={rewrite}
+            />
+            <FieldGroup title="Already filled" rows={groups.filled} update={update} rewrite={rewrite} replace />
+            <YoursGroup rows={groups.yours} update={update} rewrite={rewrite} />
+            <div className="form-actions">
+              <button type="button" className="form-go" disabled={busy || toFill === 0} onClick={() => void fill()}>
+                {busy ? 'Filling…' : toFill === 0 ? 'Tick a field to fill' : `Fill ${count(toFill, 'field')}`}
               </button>
-            </p>
-          )}
-          <p className="form-warn">
-            <InfoIcon />
-            <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
-          </p>
-          <p className="note">
-            Click a name to see the field on the page, a value to change it; a changed one has a blue bar. A guess is the model's
-            best guess: check it.
-          </p>
-          {state.status === 'review' && state.note !== undefined && (
-            <p className="note" role="status">
-              {state.note}
-            </p>
-          )}
-          <FieldGroup title="Ready" rows={groups.ready} update={update} rewrite={rewrite} />
-          <FieldGroup
-            title="Check before filling"
-            hint="Answers a site may judge you by. Tick the ones to fill."
-            rows={groups.check}
-            update={update}
-            rewrite={rewrite}
-          />
-          <FieldGroup title="Already filled" rows={groups.filled} update={update} rewrite={rewrite} replace />
-          <YoursGroup rows={groups.yours} update={update} rewrite={rewrite} />
-          <div className="form-actions">
-            <button type="button" className="form-go" disabled={busy || toFill === 0} onClick={() => void fill()}>
-              {busy ? 'Filling…' : toFill === 0 ? 'Tick a field to fill' : `Fill ${count(toFill, 'field')}`}
-            </button>
-            <ReadAgain onClick={onReadAgain} disabled={busy} />
-          </div>
-        </TimelineStep>
-      </ShowField.Provider>
+              <ReadAgain onClick={onReadAgain} disabled={busy} />
+            </div>
+          </TimelineStep>
+        </ShowField.Provider>
+      </Tailoring.Provider>
     </CvChoices.Provider>
   );
 }
@@ -363,6 +380,7 @@ function FieldGroup(props: {
                 <ValueEditor row={row} name={name} onChange={(value) => update(row.field.id, (shown) => editRow(shown, value))} />
               </span>
               {rewrite !== null && canRewrite(row) && <NoteRewrite row={row} update={update} rewrite={rewrite} />}
+              {isCvField(row.field) && <CvTailor row={row} update={update} />}
             </li>
           );
         })}
@@ -562,6 +580,111 @@ function FieldName(props: { row: ReviewRow }) {
     <button type="button" className="form-name" title="Show on the page" onClick={() => show(props.row.field.id)}>
       {name}
     </button>
+  );
+}
+
+/**
+ * Under the CV of a CV upload: tailor one for this job with a CV skill, in the row, while the rest of
+ * the form waits; then review it in the CV step. The new CV is chosen, never ticked for the user.
+ */
+function CvTailor(props: { row: ReviewRow; update: Update }) {
+  const { row, update } = props;
+  const tailoring = useContext(Tailoring);
+  const choices = useContext(CvChoices);
+  const [skillId, setSkillId] = useState<string | null>(null);
+  const [work, setWork] = useState<AbortController | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  if (tailoring === null) return null;
+  const { skills, run, onReview, onMakeSkill } = tailoring;
+  const chosen = choices.find((choice) => choice.fileName === row.value);
+
+  if (skills.length === 0) {
+    return (
+      <div className="form-note">
+        <p className="form-note-message">No skill writes a CV yet: the library CV is attached as it is.</p>
+        <p className="form-note-links">
+          <button type="button" className="link" onClick={onMakeSkill}>
+            Make a CV skill
+          </button>
+        </p>
+      </div>
+    );
+  }
+  if (run === null) {
+    return (
+      <div className="form-note">
+        <p className="form-note-message">No job read yet. Open the job page, run a CV skill there, then come back to the form.</p>
+      </div>
+    );
+  }
+
+  const skill = skills.find((each) => each.id === skillId) ?? skills[0];
+  const tailor = async () => {
+    if (skill === undefined) return;
+    const controller = new AbortController();
+    setWork(controller);
+    setMessage(null);
+    try {
+      const fileName = await run(skill.id, controller.signal);
+      // Chosen, not ticked: attaching stays the user's choice (ADR 0010).
+      update(row.field.id, (shown) => ({ ...shown, value: fileName, proposed: fileName }));
+    } catch (error) {
+      const failure = analysisFailure(error);
+      if (failure.kind === 'failed') {
+        console.warn(`Tailoring from the form failed: ${failure.diagnostic}`);
+        setMessage(failure.message);
+      }
+    } finally {
+      setWork(null);
+    }
+  };
+
+  return (
+    <div className="form-note">
+      {chosen?.forJob && work === null && (
+        <p className="form-note-links">
+          <span className="form-note-message">For this job</span>
+          <button type="button" className="link" onClick={onReview}>
+            Review the CV
+          </button>
+        </p>
+      )}
+      {work !== null ? (
+        <p className="form-note-links" role="status">
+          <span className="form-note-message">Tailoring the CV with {skill?.name}…</span>
+          <button type="button" className="link" onClick={() => work.abort()}>
+            Stop
+          </button>
+        </p>
+      ) : (
+        <p className="form-note-links">
+          <button type="button" className="form-again" onClick={() => void tailor()}>
+            {chosen?.forJob ? 'Tailor again' : 'Tailor a CV'}
+          </button>
+          {skills.length > 1 ? (
+            <select
+              className="form-value"
+              aria-label="Skill that tailors the CV"
+              value={skill?.id}
+              onChange={(event) => setSkillId(event.target.value)}
+            >
+              {skills.map((each) => (
+                <option key={each.id} value={each.id}>
+                  {each.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="form-note-message">{skill?.name}</span>
+          )}
+        </p>
+      )}
+      {message !== null && (
+        <p className="form-note-message" role="alert">
+          {message}
+        </p>
+      )}
+    </div>
   );
 }
 

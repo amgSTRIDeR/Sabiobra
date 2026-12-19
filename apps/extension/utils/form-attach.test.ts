@@ -1,6 +1,6 @@
-import type { CvDocument, DocumentLibrary, DocumentStyle, FormField, FormInspection } from '@sabiobra/contracts';
+import type { CvDocument, DocumentLibrary, DocumentStyle, FormField, FormInspection, Skill } from '@sabiobra/contracts';
 import { describe, expect, it } from 'vitest';
-import { attachChoices, fileWrite, isCvField, offerCv } from './form-attach';
+import { attachChoices, cvSkills, fileWrite, isCvField, offerCv } from './form-attach';
 import { type ReviewRow, reviewRows, rowsToWrites } from './form-review';
 
 const document = { sections: [] } as unknown as CvDocument;
@@ -48,6 +48,7 @@ describe('attachChoices', () => {
       'Jordan Rivera CV.pdf',
       'Jordan Rivera PM.pdf',
     ]);
+    expect(attachChoices(tailored, library).map((choice) => choice.forJob ?? false)).toEqual([true, false, false]);
     expect(attachChoices(null, null)).toEqual([]);
   });
 });
@@ -107,5 +108,17 @@ describe('fileWrite', () => {
       overwrite: false,
       file: { name: 'Jordan Rivera CV.pdf', data: btoa('%PDF-1.7 test') },
     });
+  });
+});
+
+describe('cvSkills', () => {
+  const skill = (id: string, capabilities: string[]) => ({ id, name: id, capabilities }) as unknown as Skill;
+  const skills = [skill('fit', ['analyze']), skill('cv', ['analyze', 'cv']), skill('cv-letter', ['cv', 'cover-letter'])];
+
+  it('lists the skills that write a CV, the one run last first', () => {
+    expect(cvSkills(skills, 'cv-letter').map((each) => each.id)).toEqual(['cv-letter', 'cv']);
+    expect(cvSkills(skills, 'fit').map((each) => each.id)).toEqual(['cv', 'cv-letter']);
+    expect(cvSkills(skills, null).map((each) => each.id)).toEqual(['cv', 'cv-letter']);
+    expect(cvSkills([skills[0] as Skill], 'fit')).toEqual([]);
   });
 });
