@@ -39,11 +39,11 @@ The "Captured text" preview moves under "Details".
 
 ## Header
 
-Two quiet lines above the tabs, the same on every tab, while the tab can be read (decided 2026-12-19): the site's access ("<host> · always allowed" with Remove, or "this visit only" with Always allow), then what a skill will read ("Runs on the whole page" or "the selected text", with its hint). Without access there is no header; the run shows the way to give access. The header has no buttons: Settings are a tab, and the theme is chosen there.
+Two quiet parts above the tabs, on one line when they fit and one under the other when not, set apart by a wide gap, the same on every tab, while the tab can be read (decided 2026-12-19): the site's access ("<host> · always allowed" with Remove, or "this visit only" with Always allow), then what a skill will read ("Runs on the whole page" or "the selected text", with its hint). Without access there is no header; the run shows the way to give access. The header has no buttons: Settings are a tab, and the theme is chosen there.
 
 ## Tabs
 
-Under the header: Run · Profile · Skills · Library · Settings. Run is the skills and the result; the other tabs hold forms and use the quiet settings tokens. Settings hold Model, Allowed sites and Theme: System (the default, following the computer's colours as they change), Dark (Graphite) or Light (Day), three choices in one segmented row. Every tab stays mounted, so a switch never drops unsaved edits. Chrome already shows the name, "Sabiobra – Application Assistant", and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
+Under the header: Run · Profile · Skills · Library · Settings. Run is the skills and the result; the other tabs hold forms and use the quiet settings tokens. Settings hold Theme first, then Model and Allowed sites. Theme: System (the default, following the computer's colours as they change), Dark (Graphite) or Light (Day), three choices in one segmented row. Every tab stays mounted, so a switch never drops unsaved edits. Chrome already shows the name, "Sabiobra – Application Assistant", and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
 
 ### Skills tab
 

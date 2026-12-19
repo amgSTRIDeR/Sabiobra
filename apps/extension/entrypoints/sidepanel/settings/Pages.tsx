@@ -15,7 +15,7 @@ import { useSkills } from './use-skills';
 import './settings.css';
 
 /**
- * The Profile, Skills, Library and Settings tabs (Model, Allowed sites and Theme), inside the side
+ * The Profile, Skills, Library and Settings tabs (Theme, Model and Allowed sites), inside the side
  * panel (ADR 0008). One shown at a time; the run is the panel's own.
  */
 export function Pages(props: {
@@ -52,9 +52,9 @@ export function Pages(props: {
         <LibraryPage state={library.state} save={library.save} />
       </Page>
       <Page id="settings" view={view}>
+        <ThemeChoices choice={theme} />
         <ModelSettings />
         <SitesSettings />
-        <ThemeChoices choice={theme} />
       </Page>
     </div>
   );

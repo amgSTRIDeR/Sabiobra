@@ -74,13 +74,14 @@ small {
 }
 
 /*
- * The header, the same on every tab: the site's access and what a skill will read, two quiet lines
- * above the tabs.
+ * The header, the same on every tab: the site's access and what a skill will read, on one line when
+ * they fit, else one under the other; a wide gap keeps them apart.
  */
 .header {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
   padding: 10px 20px 8px;
 }
 .header .site-line {
