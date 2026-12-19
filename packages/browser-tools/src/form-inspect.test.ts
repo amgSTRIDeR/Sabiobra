@@ -301,3 +301,36 @@ describe('inspectForm', () => {
     expect(formInspectionSchema.safeParse(inspection).success).toBe(true);
   });
 });
+
+describe('inspectForm and fields people cannot see', () => {
+  // A honeypot: people never fill it, so a form that finds it filled refuses the submission.
+  it('leaves out a text field inside aria-hidden, moved off the screen and 1 px wide', () => {
+    expect(
+      fields(`
+        <label>Role <input name="role"></label>
+        <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden">
+          <input type="text" id="role_1l1h" tabindex="-1" autocomplete="off" name="role_1l1h">
+        </div>`).map((field) => field.name),
+    ).toEqual(['role']);
+  });
+
+  it.each([
+    ['moved off the screen', '<div style="position:absolute;left:-9999px"><input name="trap"></div>'],
+    ['moved above the page', '<input name="trap" style="position:absolute;top:-5000px">'],
+    ['1 px in size', '<input name="trap" style="width:1px;height:1px">'],
+    ['transparent', '<div style="opacity:0"><textarea name="trap"></textarea></div>'],
+    ['in a hidden container with its own aria-hidden', '<div aria-hidden="true"><input name="trap"></div>'],
+  ])('leaves out a text field %s', (_, html) => {
+    expect(fields(`<input name="visible">${html}`).map((field) => field.name)).toEqual(['visible']);
+  });
+
+  it('keeps a radio drawn over a transparent native input, as styled radios are', () => {
+    expect(
+      fields(`
+        <fieldset><legend>Remote?</legend>
+          <label><input type="radio" name="remote" value="yes" style="opacity:0;width:1px;height:1px"> Yes</label>
+          <label><input type="radio" name="remote" value="no" style="opacity:0;width:1px;height:1px"> No</label>
+        </fieldset>`),
+    ).toMatchObject([{ kind: 'radio-group', name: 'remote' }]);
+  });
+});

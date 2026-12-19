@@ -89,7 +89,7 @@ export function inspectForm(document: Document): InspectedForm {
   );
   for (const element of found) {
     if (isAriaChoice(element)) {
-      if (!isUsable(element, view) || element.closest('[aria-disabled="true"]')) continue;
+      if (!isUsable(element, view) || element.closest('[aria-disabled="true"]') || isHiddenFromPeople(element, view)) continue;
       const container = choiceContainer(element);
       const existing = container ? ariaGroups.get(container) : undefined;
       if (existing) {
@@ -103,12 +103,12 @@ export function inspectForm(document: Document): InspectedForm {
       continue;
     }
     if (isDropdown(element)) {
-      if (isUsable(element, view)) add(describeDropdown(element, document), [element]);
+      if (isUsable(element, view) && !isHiddenFromPeople(element, view)) add(describeDropdown(element, document), [element]);
       continue;
     }
     if (!isControl(element)) {
       // A custom select drawn without a native control; a wrapper around an input is described by that input.
-      if (element.querySelector(FIELD_SELECTOR) === null && isUsable(element, view)) {
+      if (element.querySelector(FIELD_SELECTOR) === null && isUsable(element, view) && !isHiddenFromPeople(element, view)) {
         add(describeCombobox(element, document), [element]);
       }
       continue;
@@ -116,7 +116,7 @@ export function inspectForm(document: Document): InspectedForm {
     const control = element;
     if (control.getAttribute('aria-hidden') === 'true') continue;
     if (isInput(control) && SKIPPED_TYPES.has(control.type)) continue;
-    if (!isUsable(control, view)) continue;
+    if (!isUsable(control, view) || isHiddenFromPeople(control, view)) continue;
 
     if (isInput(control) && (control.type === 'radio' || control.type === 'checkbox')) {
       const sameName =
@@ -436,6 +436,38 @@ function comboboxFilled(element: HTMLElement): boolean {
   const stored = element.parentElement?.querySelector<HTMLInputElement>('input[aria-hidden="true"]');
   if (stored) return stored.value !== '';
   return (element.textContent ?? '').replace(/[\s\u200b]+/g, '') !== '';
+}
+
+/**
+ * A field people cannot see though it is displayed, as a honeypot is drawn: inside aria-hidden, or for
+ * a field typed into, moved off the screen, at most 1 px in size or transparent. A form that finds
+ * such a field filled takes the submission for a bot's (ADR 0010). Radios and checkboxes are drawn
+ * over transparent inputs, so only aria-hidden counts for them.
+ */
+export function isHiddenFromPeople(element: Element, view: Window): boolean {
+  if (element.parentElement?.closest('[aria-hidden="true"]')) return true;
+  const typed =
+    element.localName === 'textarea' ||
+    (element.localName === 'input' && !['radio', 'checkbox', 'file'].includes((element as HTMLInputElement).type));
+  if (!typed) return false;
+  const own = view.getComputedStyle(element);
+  if (pixels(own.width) <= 1 && pixels(own.height) <= 1) return true;
+  for (let node: Element | null = element; node && node.localName !== 'body'; node = node.parentElement) {
+    const style = view.getComputedStyle(node);
+    if (style.opacity === '0') return true;
+    if (
+      (style.position === 'absolute' || style.position === 'fixed') &&
+      (pixels(style.left) <= -1000 || pixels(style.top) <= -1000)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A CSS length in px, or NaN for "auto" and the like, which no comparison takes. */
+function pixels(value: string): number {
+  return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
 }
 
 /** Visible, enabled and writable: only such fields are described. */
