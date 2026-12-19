@@ -26,6 +26,7 @@ describe('scoreTidy', () => {
       merges: { found: 1, expected: 1 },
       touched: ['f3'],
       flagged: 1,
+      flags: [{ lost: ['c1'], added: [] }],
       overMax: false,
     });
     expect(scoreTidy(tidy, [change(['f1']), change(['f2']), change(['f3'])])).toMatchObject({

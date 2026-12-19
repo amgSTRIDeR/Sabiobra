@@ -58,6 +58,9 @@ afterAll(() => {
   printTokenTotals(rows);
   for (const { scenario, tidy, extract, error } of rows) {
     if (error !== null) console.log(`${scenario} · rejected: ${error}`);
+    for (const { lost, added } of tidy?.flags ?? []) {
+      console.log(`${scenario} · changes a fact: drops ${lost.join(', ') || 'nothing'}; adds ${added.join(', ') || 'nothing'}`);
+    }
     if (tidy && tidy.touched.length > 0) console.log(`${scenario} · touched: ${tidy.touched.join(' | ')}`);
     if (extract && extract.mentioned.missed.length > 0)
       console.log(`${scenario} · not named: ${extract.mentioned.missed.join(' | ')}`);

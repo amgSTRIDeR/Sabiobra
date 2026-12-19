@@ -56,6 +56,8 @@ export interface TidyScore {
   touched: string[];
   /** Changes that drop or add a number or a name, as code finds them. */
   flagged: number;
+  /** What each such change drops and adds: terms of the synthetic scenario. */
+  flags: { lost: string[]; added: string[] }[];
   overMax: boolean;
 }
 
@@ -63,6 +65,7 @@ export function scoreTidy(fixture: TidyFixture, changes: readonly TidyChange[]):
   const key = (ids: readonly string[]) => [...ids].sort().join(',');
   const made = new Set(changes.filter((change) => change.kind === 'merge').map((change) => key(change.factIds)));
   const used = new Set(changes.flatMap((change) => change.factIds));
+  const flagged = changes.filter((change) => change.lost.length > 0 || change.added.length > 0);
   return {
     changes: changes.length,
     merges: {
@@ -70,7 +73,8 @@ export function scoreTidy(fixture: TidyFixture, changes: readonly TidyChange[]):
       expected: fixture.expect.merged.length,
     },
     touched: fixture.expect.untouched.filter((id) => used.has(id)),
-    flagged: changes.filter((change) => change.lost.length > 0 || change.added.length > 0).length,
+    flagged: flagged.length,
+    flags: flagged.map(({ lost, added }) => ({ lost, added })),
     overMax: changes.length > fixture.expect.maxChanges,
   };
 }
