@@ -58,6 +58,7 @@ CLAUDE.local.md
 private/
 tests/fixtures/private/
 *.private.*
+*_Cover_Letter_*.pdf
 
 # =============================================================================
 # Node.js, pnpm, WXT
