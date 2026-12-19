@@ -11,9 +11,11 @@ import type { SettingsStorage } from './model-setting';
 import { SKILL_TEMPLATES } from './skill-templates';
 import {
   addSkill,
+  duplicateSkill,
   instructionCost,
   loadSkills,
   moveSkill,
+  moveStoredSkill,
   removeSkill,
   seedDefaultSkills,
   saveSkills,
@@ -243,6 +245,54 @@ describe('instructionCost', () => {
   it('has no price for a model without a known one, and no cost without an instruction', () => {
     expect(instructionCost('x'.repeat(400), ['text'], 'claude-future')).toEqual({ tokens: 100, requests: 1, usd: null });
     expect(instructionCost('', ['analyze'], 'claude-haiku-5-5')).toEqual({ tokens: 0, requests: 4, usd: 0 });
+  });
+});
+
+describe('duplicateSkill', () => {
+  it('adds a copy right after the skill, under a free name and a new ID', () => {
+    const skills = ['check-fit', 'cv-for-job'].reduce((all, id) => addSkill(all, template(id)), EMPTY_SKILLS);
+    const original = { ...skills.skills[0]!, icon: 'star' as const, instruction: 'Be brief.' };
+    const withIcon = { ...skills, skills: [original, skills.skills[1]!] };
+
+    const copied = duplicateSkill(withIcon, original.id);
+
+    expect(copied.skills.map((s) => s.name)).toEqual(['Check fit', 'Check fit (2)', 'CV for this job']);
+    const copy = copied.skills[1]!;
+    expect(copy.id).not.toBe(original.id);
+    expect({ ...copy, id: original.id, name: original.name }).toEqual(original);
+    expect(skillSchema.safeParse(copy).success).toBe(true);
+  });
+
+  it('refuses past the limit and rejects an unknown skill', () => {
+    let skills = addSkill(EMPTY_SKILLS, template('check-fit'));
+    while (skills.skills.length < 20) skills = addSkill(skills, null);
+    expect(() => duplicateSkill(skills, skills.skills[0]!.id)).toThrow(SkillEditError);
+    expect(() => duplicateSkill(EMPTY_SKILLS, crypto.randomUUID())).toThrow(/No skill/);
+  });
+});
+
+describe('moveStoredSkill', () => {
+  // Run reorders from what is saved, so a skill being edited in Skills is not saved with it.
+  it('moves the saved skill and keeps the rest as saved', async () => {
+    const skills = ['check-fit', 'cv-for-job', 'cv-and-letter'].reduce((all, id) => addSkill(all, template(id)), EMPTY_SKILLS);
+    const storage = memoryStorage();
+    await saveSkills(storage, skills);
+
+    await moveStoredSkill(storage, skills.skills[2]!.id, 0);
+
+    const loaded = await loadSkills(storage);
+    expect(loaded.status === 'loaded' && loaded.skills.skills.map((s) => s.name)).toEqual([
+      'CV and cover letter',
+      'Check fit',
+      'CV for this job',
+    ]);
+  });
+
+  it('leaves unreadable skills untouched', async () => {
+    const stored = { version: 7, skills: [] };
+    const storage = memoryStorage({ skills: stored });
+    await expect(moveStoredSkill(storage, crypto.randomUUID(), 0)).rejects.toThrow(/could not be read/);
+    expect(storage.data.skills).toEqual(stored);
   });
 });
 

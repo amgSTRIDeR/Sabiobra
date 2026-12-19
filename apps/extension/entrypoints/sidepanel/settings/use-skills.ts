@@ -1,26 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import type { Skills } from '@sabiobra/contracts';
-import { loadSkills, saveSkills, type LoadedSkills } from '@/utils/skills';
+import { useStored } from '@/hooks/use-stored';
+import { loadSkills, SKILLS_KEY, saveSkills, type LoadedSkills } from '@/utils/skills';
 
 export type SkillsState = { status: 'loading' } | LoadedSkills;
 
+const load = () => loadSkills(browser.storage.local);
+
+/** The saved skills, read again on every change: the run reorders them too. */
 export function useSkills(): { state: SkillsState; save: (skills: Skills) => Promise<void> } {
-  const [state, setState] = useState<SkillsState>({ status: 'loading' });
-
-  useEffect(() => {
-    let disposed = false;
-    void loadSkills(browser.storage.local).then((loaded) => {
-      if (!disposed) setState(loaded);
-    });
-    return () => {
-      disposed = true;
-    };
-  }, []);
-
-  const save = useCallback(async (skills: Skills) => {
-    await saveSkills(browser.storage.local, skills);
-    setState({ status: 'loaded', skills });
-  }, []);
-
+  const state = useStored([SKILLS_KEY], load) ?? { status: 'loading' };
+  const save = useCallback((skills: Skills) => saveSkills(browser.storage.local, skills), []);
   return { state, save };
 }

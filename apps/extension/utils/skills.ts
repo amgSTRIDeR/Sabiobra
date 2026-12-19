@@ -54,6 +54,16 @@ export function addSkill(skills: Skills, template: SkillTemplate | null): Skills
   return { ...skills, skills: [...skills.skills, skill] };
 }
 
+/** Adds a copy of a skill right after it, under a free name. */
+export function duplicateSkill(skills: Skills, id: string): Skills {
+  const index = skills.skills.findIndex((skill) => skill.id === id);
+  if (index < 0) throw new Error(`No skill ${id}`);
+  if (skills.skills.length >= MAX_SKILLS) throw new SkillEditError(`At most ${MAX_SKILLS} skills.`);
+  const original = skills.skills[index]!;
+  const copy: Skill = { ...original, id: crypto.randomUUID(), name: freeName(skills, original.name) };
+  return { ...skills, skills: [...skills.skills.slice(0, index + 1), copy, ...skills.skills.slice(index + 1)] };
+}
+
 export function updateSkill(skills: Skills, id: string, change: Partial<Omit<Skill, 'id'>>): Skills {
   const current = skills.skills.find((skill) => skill.id === id);
   if (!current) throw new Error(`No skill ${id}`);
@@ -82,6 +92,16 @@ export function moveSkill(skills: Skills, id: string, index: number): Skills {
   const others = skills.skills.filter((candidate) => candidate.id !== id);
   const place = Math.min(Math.max(index, 0), others.length);
   return { ...skills, skills: [...others.slice(0, place), skill, ...others.slice(place)] };
+}
+
+/**
+ * Moves a skill as it is saved, for the run: a skill being edited in Skills keeps its unsaved changes
+ * out of the save. Unreadable skills are left as they are.
+ */
+export async function moveStoredSkill(storage: SettingsStorage, id: string, index: number): Promise<void> {
+  const loaded = await loadSkills(storage);
+  if (loaded.status !== 'loaded') throw new Error('Your saved skills could not be read.');
+  await saveSkills(storage, moveSkill(loaded.skills, id, index));
 }
 
 /** Turns a capability on or off, keeping the run order; "stop when not a fit" follows analyze. */

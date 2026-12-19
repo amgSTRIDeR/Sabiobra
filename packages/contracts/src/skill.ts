@@ -8,6 +8,43 @@ export const capabilitySchema = z.enum(CAPABILITIES);
 export const MAX_SKILL_INSTRUCTION_LENGTH = 8_000;
 export const MAX_SKILLS = 20;
 
+/** The icons a skill may show on Run: one line set drawn for Sabiobra (docs/design/side-panel.md). */
+export const SKILL_ICONS = [
+  'target',
+  'scale',
+  'doc',
+  'person',
+  'envelope',
+  'bubble',
+  'pen',
+  'question',
+  'briefcase',
+  'handshake',
+  'checklist',
+  'spark',
+  'bolt',
+  'globe',
+  'compass',
+  'rocket',
+  'star',
+  'flag',
+  'bird',
+  'code',
+] as const;
+export type SkillIcon = (typeof SKILL_ICONS)[number];
+
+const DEFAULT_ICON: Record<Capability, SkillIcon> = {
+  analyze: 'target',
+  cv: 'doc',
+  'cover-letter': 'envelope',
+  text: 'bubble',
+};
+
+/** The icon the user chose; until then the icon of the skill's last step, so it follows the steps. */
+export function skillIcon(skill: { icon?: SkillIcon | undefined; capabilities: readonly Capability[] }): SkillIcon {
+  return skill.icon ?? DEFAULT_ICON[skill.capabilities[skill.capabilities.length - 1] ?? 'analyze'];
+}
+
 /**
  * Recommended rules of a skill (ADR 0007): on by default, each one the user may switch off.
  * Security rules are not here: they are locked in the prompts and in code.
@@ -59,6 +96,8 @@ export const skillSchema = z
      * §10.3); about 2–6k input tokens a request. Skills saved before read it when they write a letter.
      */
     readPage: z.boolean().optional(),
+    /** Chosen by the user; without one the skill shows the icon of its last step (`skillIcon`). */
+    icon: z.enum(SKILL_ICONS).optional(),
     // Skills saved before ADR 0007 have no rules and keep them all on.
     rules: recommendedRulesSchema.default(RECOMMENDED_RULES),
   })

@@ -3,6 +3,7 @@ import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import type { PanelView } from '@/utils/panel-view';
 import {
   modelChoiceKey,
+  skillIcon,
   type DocumentLibrary,
   type FormCard,
   type ModelChoice,
@@ -29,7 +30,7 @@ import { loadFormCard } from '@/utils/form-card';
 import { checkedContext, checkFit, fitKey, fitStepCount } from '@/utils/check-fit';
 import { runProgress, type RunPlan, type RunProgress } from '@/utils/run-progress';
 import { skillLine } from '@/utils/skill-line';
-import { skillProblems } from '@/utils/skills';
+import { moveStoredSkill, skillProblems } from '@/utils/skills';
 import { meter, runLine, type StageUsage } from '@/utils/usage';
 import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv';
 import { letterRunKey, letterSkipReason, localDate, writeJobLetter, type LetterResult } from '@/utils/write-letter';
@@ -54,7 +55,9 @@ import { TextStep } from './TextStep';
 import { RunStatus, Subject, TimelineStep } from './Timeline';
 import { UsageView } from './UsageView';
 import { PageReadError, readForSkill } from './read-page';
-import { Tooltip } from '@/components/Tooltip';
+import { GripIcon } from '@/components/GripIcon';
+import { SkillIcon } from '@/components/SkillIcon';
+import { useDragOrder } from '@/hooks/use-drag-order';
 
 type Kind = AnalysisMeta['kind'];
 type Scope = AnalysisMeta['scope'];
@@ -466,6 +469,10 @@ export function JobAnalysis(props: {
     setReviewing(false);
     if (ready !== null && tabId !== null) void run(ready, tabId, skill, fileId, again);
   };
+  // The same order as on the Skills tab: a move here is saved over the saved skills, not over an edit there.
+  const order = useDragOrder(skills?.map((skill) => skill.id) ?? [], (id, index) => {
+    void moveStoredSkill(browser.storage.local, id, index);
+  });
   /** Why a skill cannot start: a CV or letter skill needs the library and its files in it; null when it can. */
   const blocked = (skill: Skill): string | null => {
     if (!writesCv(skill) && !writesLetter(skill)) return null;
@@ -503,45 +510,66 @@ export function JobAnalysis(props: {
               </button>
             </p>
           )}
-          <div className="skill-list">
-            {skills?.map((skill) => {
-              const problem = blocked(skill);
-              return (
-                // A skill that cannot run opens its settings instead, to fix it there.
-                <span key={skill.id} className="skill-item">
-                  <Tooltip text={problem === null ? skillLine(skill.capabilities) : `${problem} Click to open it in Skills.`}>
+          {skills !== null && skills.length > 0 && (
+            <ol className="skill-list" aria-label="Skills">
+              {skills.map((skill, index) => {
+                const problem = blocked(skill);
+                return (
+                  <li
+                    key={skill.id}
+                    className={['skill-item', ...order.classes(skill.id, index)].join(' ')}
+                    {...order.item(skill.id, index, skill.name)}
+                  >
+                    {skills.length > 1 && (
+                      <button
+                        type="button"
+                        className="skill-handle"
+                        aria-label={`Move skill "${skill.name}": drag it, or press the up or down arrow`}
+                        {...order.handle(skill.id, index)}
+                      >
+                        <GripIcon />
+                      </button>
+                    )}
+                    {/* A skill that cannot run opens its settings instead, to fix it there. */}
                     <button
                       type="button"
-                      className="skill"
+                      className={problem === null ? 'skill' : 'skill skill-blocked'}
                       onClick={() => (problem === null ? start(skill) : onOpen('skills', skill.id))}
                       disabled={problem === null && cannotStart}
                     >
-                      {problem === null ? (
-                        <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
-                          <path
-                            d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z"
-                            fill="currentColor"
-                          />
-                        </svg>
-                      ) : (
-                        <span className="skill-attention" aria-hidden="true" />
+                      <span className="skill-tile">
+                        <SkillIcon icon={skillIcon(skill)} />
+                      </span>
+                      <span className="skill-text">
+                        <span className="skill-name">{skill.name}</span>
+                        <small className="skill-steps">
+                          {problem === null ? skillLine(skill.capabilities) : `${problem} Fix it in Skills.`}
+                        </small>
+                      </span>
+                      {problem === null && (
+                        <span className="skill-go" aria-hidden="true">
+                          <svg width="9" height="11" viewBox="0 0 10 12" aria-hidden="true">
+                            <path
+                              d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </span>
                       )}
-                      {skill.name}
-                      {problem !== null && <span className="visually-hidden"> · needs attention</span>}
                     </button>
-                  </Tooltip>
-                  <button
-                    type="button"
-                    className="skill-edit"
-                    aria-label={`Edit skill "${skill.name}"`}
-                    onClick={() => onOpen('skills', skill.id)}
-                  >
-                    <PencilIcon />
-                  </button>
-                </span>
-              );
-            })}
-          </div>
+                    <button
+                      type="button"
+                      className="skill-edit"
+                      aria-label={`Edit skill "${skill.name}"`}
+                      onClick={() => onOpen('skills', skill.id)}
+                    >
+                      <PencilIcon />
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </div>
         {/* What a skill will read: a sentence under the buttons, not a control, since the selection on the page decides it. */}
         <p className="scope-line" role="status">

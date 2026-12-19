@@ -61,10 +61,12 @@ export {
   MAX_SKILLS,
   RECOMMENDED_RULES,
   recommendedRulesSchema,
+  SKILL_ICONS,
+  skillIcon,
   skillSchema,
   skillsSchema,
 } from './skill';
-export type { Capability, RecommendedRules, Skill, Skills } from './skill';
+export type { Capability, RecommendedRules, Skill, SkillIcon, Skills } from './skill';
 export {
   formFieldKindSchema,
   formFieldOptionSchema,

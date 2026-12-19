@@ -256,7 +256,10 @@ function SkillCard(props: {
   const [draft, setDraft] = useState(skill);
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
 
-  useEffect(() => setDraft(skill), [skill]);
+  // Skills are read again on every save, even of another skill: only a change of this one replaces the draft.
+  const savedText = JSON.stringify(skill);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the text stands for the skill.
+  useEffect(() => setDraft(skill), [savedText]);
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(skill);
   const problems = skillProblems(draft, library);

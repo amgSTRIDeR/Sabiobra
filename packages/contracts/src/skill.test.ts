@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_SKILLS, MAX_SKILL_INSTRUCTION_LENGTH, MAX_SKILLS, RECOMMENDED_RULES, skillSchema, skillsSchema } from './skill';
+import {
+  EMPTY_SKILLS,
+  MAX_SKILL_INSTRUCTION_LENGTH,
+  MAX_SKILLS,
+  RECOMMENDED_RULES,
+  SKILL_ICONS,
+  skillIcon,
+  skillSchema,
+  skillsSchema,
+} from './skill';
 
 const skill = {
   id: '0b3f6a52-8d1e-4c7a-9f2e-3a6d5c4b2e10',
@@ -52,6 +61,11 @@ describe('skillSchema', () => {
     expect(skillSchema.parse({ ...skill, letterTextId: id }).letterTextId).toBe(id);
   });
 
+  it('keeps the icon the user chose, and reads a skill without one', () => {
+    expect(skillSchema.parse({ ...skill, icon: 'rocket' }).icon).toBe('rocket');
+    expect(skillSchema.parse(skill).icon).toBeUndefined();
+  });
+
   it('keeps a recommended rule the user switched off', () => {
     expect(skillSchema.parse(skill).rules.keepLength).toBe(false);
   });
@@ -74,6 +88,7 @@ describe('skillSchema', () => {
     ['a template ID that is not a slug', { ...skill, templateId: 'CV and letter' }],
     ['a text sample letter ID that is not a UUID', { ...skill, letterTextId: 'notes.txt' }],
     ['"read the page" that is not on or off', { ...skill, readPage: 'yes' }],
+    ['an unknown icon', { ...skill, icon: 'skull' }],
     ['an extra field', { ...skill, model: 'claude-opus-5-5' }],
   ])('rejects %s', (_case, input) => {
     expect(skillSchema.safeParse(input).success).toBe(false);
@@ -101,5 +116,26 @@ describe('skillsSchema', () => {
     ],
   ])('rejects %s', (_case, input) => {
     expect(skillsSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('skillIcon', () => {
+  it('is the chosen icon', () => {
+    expect(skillIcon({ icon: 'star', capabilities: ['analyze'] })).toBe('star');
+  });
+
+  // Until the user picks one, the icon follows the last step, so it changes with the steps.
+  it.each([
+    [['analyze'], 'target'],
+    [['analyze', 'cv'], 'doc'],
+    [['analyze', 'cv', 'cover-letter'], 'envelope'],
+    [['cv', 'text'], 'bubble'],
+  ] as const)('is %j → %s by default', (capabilities, icon) => {
+    expect(skillIcon({ capabilities: [...capabilities] })).toBe(icon);
+  });
+
+  it('has twenty icons, each once', () => {
+    expect(SKILL_ICONS).toHaveLength(20);
+    expect(new Set(SKILL_ICONS).size).toBe(20);
   });
 });

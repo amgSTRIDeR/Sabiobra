@@ -69,31 +69,79 @@
   color: var(--faint);
 }
 /*
- * Skills are buttons with their name only, alike and several in a row; the details live in
- * settings. A play mark, an edge and a shadow below say they run something.
+ * Skills are rows (variant A of the canvas page "Skills"): the skill's icon, its name and steps; the
+ * row is the button. A play mark on hover, and an edge and a shadow below, say it runs something.
  */
 .skill-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .skill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 16px 0 13px;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px 8px 8px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 11px;
   box-shadow: 0 2px 0 var(--line);
-  font-weight: 600;
-  font-size: 14px;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   background: var(--surface2);
   color: var(--text);
 }
-.skill svg {
+.skill-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--bg);
   color: var(--cue);
+}
+.skill-blocked .skill-tile {
+  color: var(--check);
+}
+.skill-text {
+  flex: 1;
+  min-width: 0;
+}
+.skill-name {
+  display: block;
+  font-weight: 600;
+}
+.skill-steps {
+  display: block;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.skill-blocked .skill-steps {
+  color: var(--check-text);
+}
+.skill-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.skill:hover .skill-go,
+.skill:focus-visible .skill-go {
+  opacity: 1;
 }
 .skill:disabled {
   cursor: default;
@@ -1403,10 +1451,38 @@
   margin-top: 8px;
 }
 
-/* A skill with its pencil: the pencil shows on hover or keyboard focus, so the buttons stay alike at rest. */
+/*
+ * A row with its handle on the left edge and its pencil on the right corner: both show on hover or
+ * keyboard focus, so the rows stay alike at rest.
+ */
 .skill-item {
   position: relative;
-  display: inline-flex;
+}
+.skill-handle {
+  position: absolute;
+  top: 50%;
+  left: -18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  cursor: grab;
+  touch-action: none;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.skill-handle:active {
+  cursor: grabbing;
+}
+.skill-handle:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: 1px;
 }
 .skill-edit {
   position: absolute;
@@ -1434,23 +1510,38 @@
   outline: 2px solid var(--cue);
   outline-offset: 2px;
 }
-.skill-item:hover .skill-edit,
-.skill-item:focus-within .skill-edit {
+.skill-item:hover :is(.skill-edit, .skill-handle),
+.skill-item:focus-within :is(.skill-edit, .skill-handle) {
   opacity: 1;
 }
+/* Dragging: the row stays as a dashed place; a cue line shows where it lands. */
+.skill-item.dragging > .skill {
+  opacity: 0.4;
+  border-style: dashed;
+  box-shadow: none;
+}
+.skill-item.drop-before::before,
+.skill-item.drop-after::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  left: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cue);
+}
+.skill-item.drop-before::before {
+  top: -6px;
+}
+.skill-item.drop-after::after {
+  bottom: -6px;
+}
 @media (prefers-reduced-motion: reduce) {
-  .skill-edit {
+  .skill-edit,
+  .skill-handle,
+  .skill-go {
     transition: none;
   }
-}
-
-/* In place of the play mark: the skill cannot run until it is fixed in settings. */
-.skill-attention {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--check);
-  box-shadow: var(--glow-check);
 }
 
 /*
