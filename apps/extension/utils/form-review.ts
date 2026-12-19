@@ -26,6 +26,7 @@ const UNSUPPORTED_REASONS = {
   sensitive: 'Not filled by the app: fill it on the page',
   consent: 'Your consent: tick it yourself',
   widget: 'Needs clicks on the page: fill it there',
+  hidden: 'Hidden on the page: likely a trap for bots, left empty',
 } as const;
 
 /** One row per field, in the order of the form, from the plan of `planFill`. */

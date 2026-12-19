@@ -89,7 +89,7 @@ export function inspectForm(document: Document): InspectedForm {
   );
   for (const element of found) {
     if (isAriaChoice(element)) {
-      if (!isUsable(element, view) || element.closest('[aria-disabled="true"]') || isHiddenFromPeople(element, view)) continue;
+      if (!isUsable(element, view) || element.closest('[aria-disabled="true"]') || insideAriaHidden(element)) continue;
       const container = choiceContainer(element);
       const existing = container ? ariaGroups.get(container) : undefined;
       if (existing) {
@@ -103,12 +103,12 @@ export function inspectForm(document: Document): InspectedForm {
       continue;
     }
     if (isDropdown(element)) {
-      if (isUsable(element, view) && !isHiddenFromPeople(element, view)) add(describeDropdown(element, document), [element]);
+      if (isUsable(element, view) && !insideAriaHidden(element)) add(describeDropdown(element, document), [element]);
       continue;
     }
     if (!isControl(element)) {
       // A custom select drawn without a native control; a wrapper around an input is described by that input.
-      if (element.querySelector(FIELD_SELECTOR) === null && isUsable(element, view) && !isHiddenFromPeople(element, view)) {
+      if (element.querySelector(FIELD_SELECTOR) === null && isUsable(element, view) && !insideAriaHidden(element)) {
         add(describeCombobox(element, document), [element]);
       }
       continue;
@@ -116,7 +116,13 @@ export function inspectForm(document: Document): InspectedForm {
     const control = element;
     if (control.getAttribute('aria-hidden') === 'true') continue;
     if (isInput(control) && SKIPPED_TYPES.has(control.type)) continue;
-    if (!isUsable(control, view) || isHiddenFromPeople(control, view)) continue;
+    if (!isUsable(control, view)) continue;
+    // Described so the user sees it was found, never filled (ADR 0010).
+    if (looksLikeTrap(control, view)) {
+      add({ ...describeControl(control, document), options: [], filled: null, unsupported: 'hidden' }, [control]);
+      continue;
+    }
+    if (insideAriaHidden(control)) continue;
 
     if (isInput(control) && (control.type === 'radio' || control.type === 'checkbox')) {
       const sameName =
@@ -438,14 +444,18 @@ function comboboxFilled(element: HTMLElement): boolean {
   return (element.textContent ?? '').replace(/[\s\u200b]+/g, '') !== '';
 }
 
+/** Inside aria-hidden: hidden from people, as the page behind an open dialog is. */
+function insideAriaHidden(element: Element): boolean {
+  return element.parentElement?.closest('[aria-hidden="true"]') != null;
+}
+
 /**
- * A field people cannot see though it is displayed, as a honeypot is drawn: inside aria-hidden, or for
- * a field typed into, moved off the screen, at most 1 px in size or transparent. A form that finds
- * such a field filled takes the submission for a bot's (ADR 0010). Radios and checkboxes are drawn
- * over transparent inputs, so only aria-hidden counts for them.
+ * A field typed into that is displayed but drawn where people cannot see it, as a honeypot is: moved
+ * off the screen, at most 1 px in size or transparent. A form that finds such a field filled takes the
+ * submission for a bot's (ADR 0010). Radios and checkboxes are drawn over transparent inputs, so they
+ * never count.
  */
-export function isHiddenFromPeople(element: Element, view: Window): boolean {
-  if (element.parentElement?.closest('[aria-hidden="true"]')) return true;
+function looksLikeTrap(element: Element, view: Window): boolean {
   const typed =
     element.localName === 'textarea' ||
     (element.localName === 'input' && !['radio', 'checkbox', 'file'].includes((element as HTMLInputElement).type));
