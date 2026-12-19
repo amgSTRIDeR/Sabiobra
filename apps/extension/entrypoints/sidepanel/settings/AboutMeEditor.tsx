@@ -9,6 +9,8 @@ import {
 import { IMPORTANCE_MARK, nextImportance } from '@/utils/criterion-importance';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
 import type { UserContextState } from '@/hooks/use-user-context';
+import { repeats, factsFromText } from '@/utils/fact-list';
+import { AddFacts } from './AddFacts';
 import { FactList } from './FactList';
 
 const MAX_ABOUT_ME = 4_000;
@@ -59,6 +61,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         ...(row.rule && { rule: row.rule }),
       })),
   };
+  const repeatCount = repeats(factsFromText(aboutMe)).filter((earlier) => earlier !== null).length;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || state.status === 'unreadable';
   // A ready criterion is offered until the list holds its text.
   const templates = CRITERION_TEMPLATES.filter((criterion) => !rows.some((row) => row.text.trim() === criterion.text));
@@ -90,6 +93,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         </p>
       )}
 
+      <AddFacts value={aboutMe} maxLength={MAX_ABOUT_ME} onChange={setAboutMe} />
       <div className="field">
         <small>Enter starts the next fact.</small>
         <FactList
@@ -100,6 +104,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         />
         <small className="counter">
           {aboutMe.length}/{MAX_ABOUT_ME}
+          {repeatCount > 0 && ` · ${repeatCount} ${repeatCount === 1 ? 'repeat' : 'repeats'}`}
         </small>
       </div>
 

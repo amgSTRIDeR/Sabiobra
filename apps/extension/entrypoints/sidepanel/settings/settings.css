@@ -606,3 +606,49 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings .upload-notice {
   color: var(--check-text);
 }
+
+/* Background: delete a fact, a repeat marked in ochre, and the box that adds facts from a text. */
+.settings .fact-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.settings .fact-row-repeat {
+  background: color-mix(in srgb, var(--check) 10%, var(--field));
+}
+.settings .fact-row-repeat .fact-dot {
+  background: var(--check);
+}
+.settings .fact-repeat {
+  padding-bottom: 7px;
+  color: var(--check-text);
+}
+.settings .fact-repeat .link {
+  color: inherit;
+  font-size: inherit;
+}
+.settings button.fact-remove {
+  width: 28px;
+  min-height: 28px;
+  flex: none;
+  color: var(--faint);
+}
+.settings button.fact-remove:hover {
+  color: var(--text);
+}
+.settings .fact-tools {
+  margin-bottom: 10px;
+}
+.settings .add-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.settings .add-facts .actions {
+  margin: 0;
+}
