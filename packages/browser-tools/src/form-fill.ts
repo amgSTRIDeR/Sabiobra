@@ -11,6 +11,8 @@ interface RegisteredField {
   state: string;
   filled: boolean;
   options: ReadonlySet<string>;
+  /** A file input, which takes only an attached PDF. */
+  file: boolean;
 }
 
 /** The fields of one inspection, kept in the page script's isolated world until the next one. */
@@ -29,14 +31,18 @@ export function registerForm(inspected: InspectedForm, revision: string): FormRe
     const elements = inspected.elements.get(field.id);
     const first = elements?.[0];
     if (first) places.set(field.id, first);
-    if (field.unsupported !== null || field.filled === null || !elements) continue;
+    if (!elements) continue;
+    // A file input is left to the user unless they approve a PDF for it (ADR 0010).
+    const file = field.unsupported === 'file';
+    if ((field.unsupported !== null && !file) || (field.filled === null && !file)) continue;
     fields.set(field.id, {
       kind: field.kind,
       elements,
       shape: shapeOf(elements),
       state: stateOf(elements),
-      filled: field.filled,
+      filled: field.filled ?? false,
       options: new Set(field.options.map((option) => option.value)),
+      file,
     });
   }
   return { revision, fields, places };
@@ -71,7 +77,11 @@ export async function fillForm(registry: FormRegistry | undefined, request: Form
   const outcomes: Array<{ fieldId: string; outcome: FieldOutcome }> = [];
   // One at a time: a custom select opens a list that another one would close.
   for (const [write, field] of targets) {
-    const outcome = field.kind === 'combobox' ? await chooseIn(field, write.value) : writeField(field, write.value);
+    const outcome = write.file
+      ? attachFile(field, write.file)
+      : field.kind === 'combobox'
+        ? await chooseIn(field, write.value)
+        : writeField(field, write.value);
     outcomes.push({ fieldId: write.fieldId, outcome });
   }
   return { status: 'done', outcomes };
@@ -79,6 +89,9 @@ export async function fillForm(registry: FormRegistry | undefined, request: Form
 
 function allows(field: RegisteredField, write: FormFillWrite): boolean {
   if (field.filled && !write.overwrite) return false;
+  if (field.file || write.file !== undefined) {
+    return field.file && write.file !== undefined && write.value === write.file.name && /\.pdf$/i.test(write.file.name);
+  }
   switch (field.kind) {
     case 'select':
     case 'radio-group':
@@ -121,6 +134,31 @@ function writeField(field: RegisteredField, value: string): FieldOutcome {
   element.dispatchEvent(new view.Event('input', { bubbles: true }));
   element.dispatchEvent(new view.Event('change', { bubbles: true }));
   return element.value === value ? 'filled' : 'not_verified';
+}
+
+/**
+ * Puts the approved PDF in a file input, as a drop of the file would: through a DataTransfer, then the
+ * input and change events the page listens to. A field whose `accept` takes no PDF is left alone.
+ */
+function attachFile(field: RegisteredField, file: { name: string; data: string }): FieldOutcome {
+  const input = field.elements[0] as HTMLInputElement | undefined;
+  const view = input?.ownerDocument.defaultView as (Window & typeof globalThis) | null | undefined;
+  if (!input || !view || !takesPdf(input.accept)) return 'not_verified';
+  const bytes = Uint8Array.from(view.atob(file.data), (char) => char.charCodeAt(0));
+  const transfer = new view.DataTransfer();
+  transfer.items.add(new view.File([bytes], file.name, { type: 'application/pdf' }));
+  input.files = transfer.files;
+  input.dispatchEvent(new view.Event('input', { bubbles: true }));
+  input.dispatchEvent(new view.Event('change', { bubbles: true }));
+  return input.files?.[0]?.name === file.name ? 'filled' : 'not_verified';
+}
+
+function takesPdf(accept: string): boolean {
+  const kinds = accept
+    .split(',')
+    .map((kind) => kind.trim().toLowerCase())
+    .filter((kind) => kind !== '');
+  return kinds.length === 0 || kinds.some((kind) => ['.pdf', 'application/pdf', 'application/*', '*/*'].includes(kind));
 }
 
 /**

@@ -14,6 +14,19 @@ export const formFillWriteSchema = z.strictObject({
   value: z.string().max(10_000),
   /** The user chose to replace a value that was there at inspection. */
   overwrite: z.boolean(),
+  /** For a file input: the PDF to attach, its name also in `value` (ADR 0010). */
+  file: z
+    .strictObject({
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .regex(/\.pdf$/i, 'A PDF'),
+      /** Base64 of the bytes; about 7.5 MB of PDF at most. */
+      data: z.base64().max(10_000_000),
+    })
+    .optional(),
 });
 
 /** What the side panel asks the page to write, after the user approved exactly these writes. */

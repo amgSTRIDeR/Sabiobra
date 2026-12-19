@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { FormFillWrite } from '@sabiobra/contracts';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fillForm, type FormRegistry, registerForm } from './form-fill';
 import { inspectForm } from './form-inspect';
 
@@ -170,6 +170,64 @@ describe('fillForm', () => {
     expect(await fill(write('f1', '[1]'))).toEqual({ status: 'invalid' });
     expect(await fill(write('f1', '[1]', true))).toMatchObject({ status: 'done' });
     expect(boxes.map((box) => box.checked)).toEqual([true, true]);
+  });
+
+  describe('attaching a file', () => {
+    const PDF = { name: 'Jordan Rivera CV.pdf', data: btoa('%PDF-1.7 test') };
+    const attach = (fieldId: string, file = PDF): FormFillWrite => ({ fieldId, value: file.name, overwrite: false, file });
+
+    /** jsdom has no DataTransfer and takes only its own FileList, so the page's input keeps what it is given. */
+    function stubFiles(input: HTMLInputElement): { events: string[] } {
+      const events: string[] = [];
+      let files: File[] = [];
+      Object.defineProperty(input, 'files', { get: () => files, set: (list: File[]) => (files = [...list]), configurable: true });
+      for (const type of ['input', 'change']) input.addEventListener(type, () => events.push(type));
+      return { events };
+    }
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'DataTransfer',
+        class {
+          readonly files: File[] = [];
+          readonly items = { add: (file: File) => this.files.push(file) };
+        },
+      );
+    });
+
+    it('puts the approved PDF in the file input and fires input and change', async () => {
+      setForm('<label>Resume/CV <input type="file" name="cv" accept=".pdf,.doc"></label>');
+      const input = $<HTMLInputElement>('[name=cv]');
+      const { events } = stubFiles(input);
+
+      expect(await fill(attach('f1'))).toEqual({ status: 'done', outcomes: [{ fieldId: 'f1', outcome: 'filled' }] });
+      const [file] = input.files as unknown as File[];
+      expect(file?.name).toBe('Jordan Rivera CV.pdf');
+      expect(file?.type).toBe('application/pdf');
+      expect(await file?.text()).toBe('%PDF-1.7 test');
+      expect(events).toEqual(['input', 'change']);
+    });
+
+    it('leaves a field that takes no PDF alone and says so', async () => {
+      setForm('<label>Photo <input type="file" name="photo" accept="image/*"></label>');
+      const input = $<HTMLInputElement>('[name=photo]');
+      stubFiles(input);
+
+      expect(await fill(attach('f1'))).toEqual({ status: 'done', outcomes: [{ fieldId: 'f1', outcome: 'not_verified' }] });
+      expect(input.files).toHaveLength(0);
+    });
+
+    it.each([
+      ['a file for a field that is not a file input', '<input name="city">', attach('f1')],
+      ['a file input without a file', '<input type="file" name="cv">', write('f1', 'cv.pdf')],
+      ['a name the file does not have', '<input type="file" name="cv">', { ...attach('f1'), value: 'other.pdf' }],
+      ['a file that is not a PDF', '<input type="file" name="cv">', attach('f1', { name: 'cv.exe', data: PDF.data })],
+    ])('rejects %s and writes nothing', async (_name, html, bad) => {
+      setForm(`<input name="ok">${html}`);
+
+      expect(await fill(write('f1', 'fine'), { ...bad, fieldId: 'f2' })).toEqual({ status: 'invalid' });
+      expect($<HTMLInputElement>('[name=ok]').value).toBe('');
+    });
   });
 
   it('replaces a value that was there at inspection only when the user chose to', async () => {
