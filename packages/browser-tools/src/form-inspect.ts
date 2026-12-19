@@ -78,13 +78,30 @@ export function inspectForm(document: Document): InspectedForm {
   };
 
   const found = [
-    ...document.querySelectorAll<HTMLElement>('input, select, textarea, [role="combobox"], [aria-haspopup="listbox"]'),
+    ...document.querySelectorAll<HTMLElement>(
+      'input, select, textarea, [role="combobox"], [aria-haspopup="listbox"], [role="radio"], [role="checkbox"]',
+    ),
   ];
+  const ariaGroups = new Map<Element, FormField>();
   // A hidden input that only stores a custom widget's value, as Material UI keeps one, is not a field.
   const controls = found.filter(
     (element): element is Control => isControl(element) && element.getAttribute('aria-hidden') !== 'true',
   );
   for (const element of found) {
+    if (isAriaChoice(element)) {
+      if (!isUsable(element, view) || element.closest('[aria-disabled="true"]')) continue;
+      const container = choiceContainer(element);
+      const existing = container ? ariaGroups.get(container) : undefined;
+      if (existing) {
+        addAriaToGroup(existing, element, elements);
+      } else if (element.getAttribute('role') === 'checkbox' && (container === null || ariaChoicesIn(container) < 2)) {
+        add(describeAriaCheckbox(element, document), [element]);
+      } else {
+        const group = add(startAriaGroup(element, container, document), [element]);
+        if (group && container) ariaGroups.set(container, group);
+      }
+      continue;
+    }
     if (!isControl(element)) {
       // A custom select drawn without a native control; a wrapper around an input is described by that input.
       if (element.querySelector(FIELD_SELECTOR) === null && isUsable(element, view)) {
@@ -205,6 +222,84 @@ function addToGroup(group: FormField, control: HTMLInputElement, elements: Map<s
   if (group.unsupported !== null) return;
   if (group.options.length < MAX_FIELD_OPTIONS) group.options.push(optionOf(control, document));
   group.filled ||= control.checked;
+}
+
+/**
+ * A radio or checkbox drawn without an input, as Google Forms draws them: an element with
+ * role="radio" or "checkbox" and aria-checked, which the page toggles on a click (ADR 0010).
+ */
+function isAriaChoice(element: HTMLElement): boolean {
+  const role = element.getAttribute('role');
+  return (role === 'radio' || role === 'checkbox') && !isControl(element) && element.querySelector(FIELD_SELECTOR) === null;
+}
+
+/** The element that holds the choices of one question: a radiogroup, or for checkboxes a group or a list. */
+function choiceContainer(element: HTMLElement): Element | null {
+  return element.getAttribute('role') === 'radio'
+    ? element.closest('[role="radiogroup"]')
+    : element.closest('[role="group"], [role="list"], [role="radiogroup"]');
+}
+
+function ariaChoicesIn(container: Element): number {
+  return [...container.querySelectorAll<HTMLElement>('[role="checkbox"]')].filter(isAriaChoice).length;
+}
+
+/** Whether a radio or checkbox, an input or an ARIA one, is chosen. */
+export function isChecked(element: HTMLElement): boolean {
+  return element.localName === 'input' ? (element as HTMLInputElement).checked : element.getAttribute('aria-checked') === 'true';
+}
+
+/** The value of a choice: an input's value, else the data-value or the name of an ARIA one. */
+export function choiceValue(element: HTMLElement): string {
+  if (element.localName === 'input') return (element as HTMLInputElement).value;
+  return clip(element.getAttribute('data-value') ?? ariaChoiceLabel(element, element.ownerDocument), 200);
+}
+
+function ariaChoiceLabel(element: HTMLElement, document: Document): string {
+  const aria = cleanLabel(element.getAttribute('aria-label') ?? '');
+  if (aria !== '') return aria;
+  const byIds = labelledBy(element, document);
+  if (byIds !== '') return byIds;
+  const label = element.closest('label');
+  return cleanLabel(textOf(label ?? element));
+}
+
+function ariaBase(label: string, required: boolean) {
+  return { label: clip(label, 300), name: '', autocomplete: '', placeholder: '', required, maxLength: null };
+}
+
+function ariaOption(element: HTMLElement, document: Document): FormFieldOption {
+  const label = ariaChoiceLabel(element, document);
+  return { value: choiceValue(element), label: clip(label || choiceValue(element), 200) };
+}
+
+function describeAriaCheckbox(element: HTMLElement, document: Document): Omit<FormField, 'id'> {
+  const base = ariaBase(ariaChoiceLabel(element, document), element.getAttribute('aria-required') === 'true');
+  const unsupported = isSensitive(base) ? 'sensitive' : CONSENT_WORDS.test(words(base.label)) ? 'consent' : null;
+  return { ...base, kind: 'checkbox', options: [], filled: unsupported === null ? isChecked(element) : null, unsupported };
+}
+
+function startAriaGroup(element: HTMLElement, container: Element | null, document: Document): Omit<FormField, 'id'> {
+  const label = container
+    ? labelledBy(container, document) || cleanLabel(container.getAttribute('aria-label') ?? '') || textBefore(container)
+    : textBefore(element);
+  const required = container?.getAttribute('aria-required') === 'true' || element.getAttribute('aria-required') === 'true';
+  const base = ariaBase(label, required);
+  const sensitive = isSensitive(base);
+  return {
+    ...base,
+    kind: element.getAttribute('role') === 'radio' ? 'radio-group' : 'checkbox-group',
+    options: sensitive ? [] : [ariaOption(element, document)],
+    filled: sensitive ? null : isChecked(element),
+    unsupported: sensitive ? 'sensitive' : null,
+  };
+}
+
+function addAriaToGroup(group: FormField, element: HTMLElement, elements: Map<string, HTMLElement[]>): void {
+  elements.get(group.id)?.push(element);
+  if (group.unsupported !== null) return;
+  if (group.options.length < MAX_FIELD_OPTIONS) group.options.push(ariaOption(element, element.ownerDocument));
+  group.filled ||= isChecked(element);
 }
 
 function baseOf(control: Control, label: string) {

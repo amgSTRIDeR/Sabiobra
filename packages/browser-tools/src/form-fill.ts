@@ -1,6 +1,6 @@
 import type { FieldOutcome, FormFieldKind, FormFillRequest, FormFillResult, FormFillWrite } from '@sabiobra/contracts';
 import { normalized, openedList, optionFor, press, shownLists, waitFor } from './combobox';
-import { type Control, type InspectedForm, isUsable } from './form-inspect';
+import { type Control, choiceValue, type InspectedForm, isChecked, isUsable } from './form-inspect';
 
 interface RegisteredField {
   kind: FormFieldKind;
@@ -109,22 +109,19 @@ function allows(field: RegisteredField, write: FormFillWrite): boolean {
 
 function writeField(field: RegisteredField, value: string): FieldOutcome {
   if (field.kind === 'checkbox-group') {
-    const targets = (chosenPositions(value, field.elements.length) ?? []).map(
-      (position) => field.elements[position] as HTMLInputElement,
-    );
+    const targets = (chosenPositions(value, field.elements.length) ?? []).flatMap((position) => field.elements[position] ?? []);
     // Ticks the chosen boxes the way a person would; a box already ticked is left alone, none is unticked.
-    for (const target of targets) if (!target.checked) target.click();
-    return targets.length > 0 && targets.every((target) => target.checked) ? 'filled' : 'not_verified';
+    for (const target of targets) if (!isChecked(target)) target.click();
+    return targets.length > 0 && targets.every(isChecked) ? 'filled' : 'not_verified';
   }
   if (field.kind === 'radio-group' || field.kind === 'checkbox') {
-    const target = field.elements.find((element) => field.kind === 'checkbox' || (element as HTMLInputElement).value === value) as
-      | HTMLInputElement
-      | undefined;
+    const target = field.elements.find((element) => field.kind === 'checkbox' || choiceValue(element) === value);
     if (!target) return 'not_verified';
     // A click is how the page itself sees a choice change: it sets the state and fires click, input
-    // and change, which a controlled radio or checkbox needs. A checked one is left alone.
-    if (!target.checked) target.click();
-    return target.checked ? 'filled' : 'not_verified';
+    // and change, which a controlled radio or checkbox needs; an ARIA one is toggled by the page's own
+    // click handler. A checked one is left alone.
+    if (!isChecked(target)) target.click();
+    return isChecked(target) ? 'filled' : 'not_verified';
   }
 
   const element = field.elements[0] as Control | undefined;
@@ -193,14 +190,17 @@ function setNativeValue(element: Control, value: string): void {
 }
 
 function shapeOf(elements: HTMLElement[]): string {
-  return elements.map((element) => `${element.localName}:${'type' in element ? element.type : ''}`).join('|');
+  return elements
+    .map((element) => `${element.localName}:${'type' in element ? element.type : (element.getAttribute('role') ?? '')}`)
+    .join('|');
 }
 
 function stateOf(elements: HTMLElement[]): string {
   return JSON.stringify(
     elements.map((element) =>
-      element.localName === 'input' && ['radio', 'checkbox'].includes((element as HTMLInputElement).type)
-        ? (element as HTMLInputElement).checked
+      (element.localName === 'input' && ['radio', 'checkbox'].includes((element as HTMLInputElement).type)) ||
+      ['radio', 'checkbox'].includes(element.getAttribute('role') ?? '')
+        ? isChecked(element)
         : element.localName === 'select'
           ? [...(element as HTMLSelectElement).selectedOptions].map((option) => option.value)
           : 'value' in element
