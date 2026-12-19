@@ -247,6 +247,8 @@ Decided in ADR 0002 (cloud providers) and ADR 0004 (cloud only, one model).
 | Form card | Name, email, phone, links, city and country, work authorization, visa sponsorship, relocation, notice period, availability date, salary expectation | Autofill; the header of a letter without a PDF sample (§10.3) |
 | Instruction for forms | How Autofill answers form questions; a default text (brief, first person, no stock phrases, nothing invented), up to 4,000 characters (ADR 0010) | Autofill answers |
 
+**Background tools** (2026-12-19). Each fact has a delete; code marks a fact that repeats an earlier one (same significant words, numbers as digits). Facts are added from pasted text or a .txt or .md file, a line each, by code, leaving out what Background already says. Two tools use the model (`text-writer.background`), and nothing changes until the user accepts: "From library" reads a library file as plain text and proposes facts, ticked only when new and when code finds their numbers and names in the file; "Tidy up" proposes merges, shorter wording and splits, each shown before and after, and code names the numbers and names a change would drop or add, so such a change is not accepted by default.
+
 Criteria are not facts about the user: they are never cited as evidence in a CV or letter. The form card is inserted into forms and letter headers by code, never sent to the model. The profile is user-authored but still treated as data in prompts, separated from instructions.
 
 ### 9.2. Library
@@ -403,7 +405,7 @@ On any ambiguity the action is refused and the user fills manually.
 - `Dockerfile.dev`, `docker-compose.dev.yml` and `.devcontainer/` provide Node.js LTS, pnpm (pinned by `packageManager` in `package.json` through Corepack), git and agent tooling.
 - The WXT dev server listens on port 3000 in the container, published on host loopback only (`127.0.0.1:3000`). Chrome runs on the host and loads the unpacked build from `apps/extension/.output/chrome-mv3/`.
 - A development manifest `key` (public key only) gives a stable extension ID; the private key is never committed.
-- Unit and integration tests mock every provider. LLM evals (`pnpm eval`) run in the one-off `eval` service, started from the host with `docker compose -f docker-compose.dev.yml run --rm eval`, with the key from the host environment of that run. Evals: extraction on `tests/fixtures/job-postings`, fit (matching, eligibility and criteria) on `tests/fixtures/fit`, location on `tests/fixtures/location`, CV tailoring on `tests/fixtures/cv-tailoring` and texts on `tests/fixtures/texts`; `run --rm eval pnpm eval fit` runs one. `SABIOBRA_EVAL_PROVIDER`, `SABIOBRA_EVAL_MODEL` and `SABIOBRA_EVAL_EFFORT` choose the model; runs send the synthetic fixtures only and report counts.
+- Unit and integration tests mock every provider. LLM evals (`pnpm eval`) run in the one-off `eval` service, started from the host with `docker compose -f docker-compose.dev.yml run --rm eval`, with the key from the host environment of that run. Evals: extraction on `tests/fixtures/job-postings`, fit (matching, eligibility and criteria) on `tests/fixtures/fit`, location on `tests/fixtures/location`, CV tailoring on `tests/fixtures/cv-tailoring` and texts on `tests/fixtures/texts` and Background's tools on `tests/fixtures/background`; `run --rm eval pnpm eval fit` runs one. `SABIOBRA_EVAL_PROVIDER`, `SABIOBRA_EVAL_MODEL` and `SABIOBRA_EVAL_EFFORT` choose the model; runs send the synthetic fixtures only and report counts.
 
 ### 14.2. Commands
 

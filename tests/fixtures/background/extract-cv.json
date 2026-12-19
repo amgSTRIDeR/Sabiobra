@@ -1,0 +1,11 @@
+{
+  "kind": "extract",
+  "description": "Synthetic CV as the library writes it, with contacts to leave out and a fact Background already has",
+  "document": "Alex Example\nQA Lead · Lisbon, Portugal\nalex@example.com · +351 900 000 000 · example.com/alex\n\nExperience\nQA Lead | Example Shop · 2019–2024\n- Led a team of 5 testers across 3 product squads\n- Cut regression time from 2 days to 3 hours with Playwright\nQA Engineer | Northwind Travel · 2015–2019\n- Built API test suites in Postman and k6\n\nEducation\nBSc Computer Science | University of Example · 2011–2015\n\nCertificates\nISTQB Foundation, 2016\n\nLanguages\nEnglish C1, Portuguese native",
+  "aboutMe": "Lives in Lisbon, Portugal",
+  "expect": {
+    "mentioned": ["Example Shop", "Northwind Travel", "ISTQB", "C1", "Playwright"],
+    "excluded": ["alex@example.com", "+351", "example.com/alex"],
+    "minFacts": 6
+  }
+}

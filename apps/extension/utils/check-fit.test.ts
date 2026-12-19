@@ -93,6 +93,7 @@ const models = {
   'text-writer.write': haiku,
   'text-writer.letter': haiku,
   'text-writer.form': haiku,
+  'text-writer.background': haiku,
 };
 const input = { capture, models, context, skillInstruction: 'Answer in Russian.' };
 

@@ -82,6 +82,7 @@ describe('stepModels', () => {
       'text-writer.write': haiku,
       'text-writer.letter': haiku,
       'text-writer.form': haiku,
+      'text-writer.background': haiku,
     });
   });
 });

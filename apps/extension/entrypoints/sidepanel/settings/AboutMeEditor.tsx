@@ -10,7 +10,8 @@ import { IMPORTANCE_MARK, nextImportance } from '@/utils/criterion-importance';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
 import type { UserContextState } from '@/hooks/use-user-context';
 import { repeats, factsFromText } from '@/utils/fact-list';
-import { AddFacts } from './AddFacts';
+import { BackgroundTools } from './BackgroundTools';
+import type { DocumentLibraryState } from './use-document-library';
 import { FactList } from './FactList';
 
 const MAX_ABOUT_ME = 4_000;
@@ -32,8 +33,13 @@ let nextKey = 0;
 const toRows = (context: UserContext): CriterionRow[] => context.criteria.map((criterion) => ({ key: nextKey++, ...criterion }));
 
 /** Settings → Profile → About me and criteria: what analysis sends to the model with the job. */
-export function AboutMeEditor(props: { state: UserContextState; onSave: (context: UserContext) => Promise<void> }) {
-  const { state, onSave } = props;
+export function AboutMeEditor(props: {
+  state: UserContextState;
+  onSave: (context: UserContext) => Promise<void>;
+  /** The files the model may read facts from. */
+  library: DocumentLibraryState;
+}) {
+  const { state, onSave, library } = props;
   const saved = state.status === 'loaded' ? state.context : EMPTY_USER_CONTEXT;
 
   const [aboutMe, setAboutMe] = useState(saved.aboutMe);
@@ -93,7 +99,7 @@ export function AboutMeEditor(props: { state: UserContextState; onSave: (context
         </p>
       )}
 
-      <AddFacts value={aboutMe} maxLength={MAX_ABOUT_ME} onChange={setAboutMe} />
+      <BackgroundTools value={aboutMe} maxLength={MAX_ABOUT_ME} onChange={setAboutMe} library={library} />
       <div className="field">
         <small>Enter starts the next fact.</small>
         <FactList

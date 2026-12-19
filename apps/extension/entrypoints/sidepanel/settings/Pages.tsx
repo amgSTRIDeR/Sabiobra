@@ -32,7 +32,7 @@ export function Pages(props: {
     <div className="settings">
       {/* Every page stays mounted, hidden when not shown, so that a switch never drops unsaved edits. */}
       <Page id="profile" view={view}>
-        <AboutMeEditor state={userContext.state} onSave={userContext.save} />
+        <AboutMeEditor state={userContext.state} onSave={userContext.save} library={library.state} />
         <FormCardEditor />
         <FormInstructionEditor />
       </Page>

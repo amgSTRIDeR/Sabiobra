@@ -62,3 +62,23 @@ export {
   rewriteAnswer,
   rewritePrompt,
 } from './rewrite-answer';
+export {
+  applyTidy,
+  buildExtractRequest,
+  buildTidyRequest,
+  EXTRACT_FACTS_PROMPT_VERSION,
+  type ExtractInput,
+  extractFacts,
+  extractFactsPrompt,
+  factChanges,
+  MAX_DOCUMENT_LENGTH,
+  MAX_FACT_LENGTH,
+  parseExtract,
+  parseTidy,
+  type ProposedFact,
+  TIDY_PROMPT_VERSION,
+  type TidyChange,
+  type TidyKind,
+  tidyBackground,
+  tidyPrompt,
+} from './background-facts';

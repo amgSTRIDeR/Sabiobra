@@ -1,0 +1,10 @@
+{
+  "kind": "tidy",
+  "description": "Synthetic background that is already short and clear: no changes expected",
+  "aboutMe": "Lives in Lisbon, Portugal; EU citizen\n6 years of backend with Go and PostgreSQL\nLed a team of 4 engineers at Example Bank, 2021–2024\nEnglish C1, Portuguese native\nAWS Solutions Architect Associate, 2022",
+  "expect": {
+    "merged": [],
+    "untouched": ["f1", "f2", "f3", "f4", "f5"],
+    "maxChanges": 0
+  }
+}

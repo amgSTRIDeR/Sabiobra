@@ -637,18 +637,71 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings button.fact-remove:hover {
   color: var(--text);
 }
-.settings .fact-tools {
-  margin-bottom: 10px;
+
+/* Background's tools: a box per tool under its buttons; Tidy up shows each change before and after. */
+.settings .background-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
 }
-.settings .add-facts {
+.settings .background-tools .actions {
+  margin: 0;
+}
+.settings .tool-box {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 14px;
   padding: 12px;
   border: 1px dashed var(--line);
   border-radius: 10px;
 }
-.settings .add-facts .actions {
+.settings .tool-title {
   margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.settings .tool-status {
+  margin: 0;
+  color: var(--muted);
+}
+.settings .tidy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+}
+.settings .tidy-kind {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.settings .tidy-before {
+  color: var(--faint);
+  font-size: 13px;
+}
+.settings .tidy-warning {
+  color: var(--check-text);
+}
+.settings button.toggle[aria-pressed="true"] {
+  border-color: var(--cue);
+  color: var(--text);
+  font-weight: 600;
+}
+.settings .proposed-fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 400;
+}
+.settings .proposed-fact input {
+  margin-top: 4px;
+}
+.settings .proposed-note {
+  color: var(--faint);
 }

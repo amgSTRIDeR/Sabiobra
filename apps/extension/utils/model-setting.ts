@@ -15,6 +15,7 @@ export const ACTIONS = [
   'text-writer.write',
   'text-writer.letter',
   'text-writer.form',
+  'text-writer.background',
 ] as const;
 export type ActionId = (typeof ACTIONS)[number];
 
@@ -35,6 +36,8 @@ const STEP_EFFORT: Record<ActionId, Effort | undefined> = {
   'text-writer.letter': undefined,
   // The model's default until a form eval shows that a lower effort holds.
   'text-writer.form': undefined,
+  // Tidying Background and reading facts from a document: the model's default until the background eval shows that a lower effort holds.
+  'text-writer.background': undefined,
 };
 
 export const MODELS_KEY = 'settings.models';
