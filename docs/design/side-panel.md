@@ -45,6 +45,12 @@ The theme switch (sun or moon), then Settings (a gear on a raised background), o
 
 Under the header: Run · Profile · Skills · Library. Run is the skills and the result; Profile, Skills and Library hold the forms that were settings tabs and use the quiet settings tokens. Every tab stays mounted, so a switch never drops unsaved edits. Back in the settings returns to the last tab. Chrome already shows the name, "Sabiobra – Application Assistant", and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
 
+### Skills tab
+
+The canvas page "Skills" (decided 2026-12-19). A short list, in the order of Run: a row per skill with its handle, icon, name and steps (or the first thing to fix, in ochre, with "Needs attention"), and a chevron; a row opens the skill on a screen of its own. The handle reorders by drag or the arrows. "+ New skill" opens a sheet of templates as cards with their steps, Blank last; Create opens the new skill on its screen.
+
+The skill screen: "‹ Skills", the name as the title, and ⋯ for Duplicate and Delete. What stops the skill from running sits in an ochre box on top. Then numbered sections, each a framed group with a short summary by its title: 1 Name and icon (the icon button before the name opens the set; "By steps" lets the icon follow the last step), 2 Steps, 3 Starts from (the files of each place), 4 CV rules (only for a CV, folded behind "Change"), 5 Instruction with its cost. While something is unsaved, "Unsaved changes" with Undo and Save stays at the bottom; leaving the skill then, by "‹ Skills" or a pencil on Run, asks first to discard the changes or keep editing.
+
 ## Themes
 
 | Token | Graphite (dark, default) | Day (light) |

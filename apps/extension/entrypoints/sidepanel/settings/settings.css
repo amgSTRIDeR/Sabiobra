@@ -369,16 +369,6 @@ html:root[data-view="settings"][data-theme="day"] {
   color: var(--muted);
 }
 
-/* A template and its Add button, joined in one line. */
-.settings .template-pick {
-  display: flex;
-  gap: 8px;
-}
-.settings .template-pick > select {
-  flex: 1;
-  min-width: 0;
-}
-
 /* Text material as it will be sent: plain, wrapped, scrolled when long. */
 .settings .text-preview {
   max-height: 16rem;
@@ -417,9 +407,8 @@ html:root[data-view="settings"][data-theme="day"] {
   color: var(--check-text);
 }
 
-/* Skills and library files are items of their zone: an edge, no surface of their own. */
-.settings .library-file,
-.settings .skill-card {
+/* Library files are items of their zone: an edge, no surface of their own. */
+.settings .library-file {
   margin: 10px 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -427,91 +416,361 @@ html:root[data-view="settings"][data-theme="day"] {
 }
 
 /*
- * A skill card is one row: its name and form, then the handle and the ×, centred on the closed card
- * and level with the name of an open one. The question before a delete takes a line of its own on top.
+ * The Skills tab (canvas page "Skills"): a short list in the order of Run, one skill per screen,
+ * and a sheet of templates for a new one.
  */
-.settings .skill-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 2px;
-  padding-right: 4px;
-  /* A card opened from the run scrolls into view below the sticky tabs. */
+.settings .skills-page,
+.settings .skill-screen {
+  position: relative;
+  /* Opened from Run, the screen scrolls in below the sticky tabs. */
   scroll-margin-top: 56px;
 }
-.settings .skill-card > details {
-  flex: 1;
-  min-width: 0;
+.settings .skills-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
 }
-.settings .skill-card > .drag-handle {
-  order: 1;
+.settings .skills-head h2 {
+  margin: 0;
+}
+.settings .skill-rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  list-style: none;
+}
+.settings .skill-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+}
+.settings .skill-row + .skill-row {
+  border-top: 1px solid var(--line);
+}
+.settings .skill-row > .drag-handle {
+  flex: none;
+  width: 24px;
   margin: 0;
   color: var(--faint);
   cursor: grab;
   touch-action: none;
 }
-.settings .skill-card > .card-remove {
-  order: 2;
-}
-.settings .card-remove > button {
-  margin: 0;
-}
-.settings .skill-card:has(> details[open]) > :is(.drag-handle, .card-remove) {
-  align-self: flex-start;
-}
-
-/* The order of the skills: a list without markers; a card moves by the handle next to its ×. */
-.settings .skill-order {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.settings .hint-line {
-  margin: 0 0 4px;
-  color: var(--faint);
-  font-size: 12.5px;
-}
-.settings .skill-card > .drag-handle:active {
+.settings .skill-row > .drag-handle:active {
   cursor: grabbing;
 }
-.settings .skill-slot.dragging > .skill-card {
+.settings .skill-row-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 56px;
+  margin: 0;
+  padding: 8px 12px 8px 4px;
+  border: none;
+  border-radius: 0;
+  font-weight: 400;
+  text-align: left;
+}
+.settings .skill-row-open:hover {
+  background: var(--field);
+}
+.settings .skill-row-open .skill-tile {
+  width: 30px;
+  height: 30px;
+}
+.settings .skill-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.settings .skill-row-text > b {
+  display: block;
+  font-weight: 600;
+}
+.settings .skill-row-text > small {
+  display: block;
+  font-size: 12.5px;
+}
+.settings .chevron {
+  color: var(--faint);
+  font-size: 18px;
+}
+.settings .skill-row.dragging {
   opacity: 0.5;
 }
-/* Where the dragged card lands: a bar in the cue colour on the edge it goes to. */
-.settings .skill-slot.drop-before > .skill-card {
-  box-shadow: 0 -3px 0 var(--cue);
+/* Where the dragged row lands: a bar in the cue colour on the edge it goes to. */
+.settings .skill-row.drop-before {
+  box-shadow: inset 0 3px 0 var(--cue);
 }
-.settings .skill-slot.drop-after > .skill-card {
-  box-shadow: 0 3px 0 var(--cue);
+.settings .skill-row.drop-after {
+  box-shadow: inset 0 -3px 0 var(--cue);
 }
-/* While the card asks whether to delete it, its question takes the top line and the handle steps aside. */
-.settings .skill-card:has(> .card-remove.asking) > .drag-handle {
-  display: none;
-}
-.settings .skill-card > .card-remove.asking {
-  order: -1;
-  flex-basis: 100%;
-  display: flex;
-  margin-bottom: 8px;
+.settings .hint-line {
+  margin: 8px 0 0;
+  color: var(--faint);
+  font-size: 12.5px;
 }
 
 /* A skill that cannot run yet: the ochre of "check" (never red), with the first thing to fix. */
 .settings .badge-attention {
-  margin-left: 6px;
   border-color: var(--check-text);
   color: var(--check-text);
   font-weight: 600;
 }
-.settings .skill-problem,
-.settings .skill-problems {
+.settings .skill-problem {
   color: var(--check-text);
 }
 
-/* What a skill does, under its name. */
-.settings .skill-line {
+/* The skill screen: back, the name as the title, and ⋯ for Duplicate and Delete. */
+.settings .screen-bar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 12px;
+}
+.settings .screen-bar h2 {
+  margin: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings .screen-bar .back {
+  padding: 0 8px;
+}
+.settings .screen-menu {
+  position: relative;
+}
+.settings .menu-pop {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: max-content;
+  max-width: 260px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 35%);
+}
+.settings .menu-pop button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.settings .warn-box,
+.settings .leave-question {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--check-text);
+  border-radius: 10px;
+  color: var(--check-text);
+}
+.settings .warn-box ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.settings .leave-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.settings .leave-question > span {
+  flex-basis: 100%;
+}
+
+/* Numbered sections in a fixed order, each a framed group with a short summary by its title. */
+.settings .skill-section {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.settings .skill-section > legend {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.settings .skill-section > legend > small {
+  font-weight: 400;
+}
+.settings .section-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--bg);
+  font:
+    700 12px "Space Grotesk",
+    Inter,
+    sans-serif;
+}
+.settings .sub-option {
+  margin-left: 24px;
+}
+.settings .slot + .slot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.settings .slot h4 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.settings .rules > summary {
+  margin-bottom: 6px;
+}
+
+/* The name with the icon before it; the icon opens the set in a popover. */
+.settings .name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings .name-row > input {
+  flex: 1;
+  min-width: 0;
+}
+.settings .icon-picker {
+  position: relative;
+  flex: none;
+}
+.settings .icon-pick {
+  width: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border-color: var(--accent);
+  background: var(--field);
+  color: var(--cue);
+}
+.settings .icon-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 3;
+  width: 280px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 35%);
+}
+.settings .icon-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.settings .icon-choice {
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border-color: transparent;
+  color: var(--muted);
+}
+.settings .icon-choice:hover {
+  color: var(--text);
+  border-color: var(--line);
+}
+.settings .icon-choice[aria-pressed="true"],
+.settings .by-steps[aria-pressed="true"] {
+  border-color: var(--cue);
+  color: var(--cue);
+}
+.settings .by-steps {
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* Save and Undo stay at the bottom of the panel while the skill has changes. */
+.settings .save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px -20px -20px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.settings .save-bar > span {
+  flex: 1;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* "New skill": templates as cards on a sheet over the list. */
+.settings .sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+}
+.settings .sheet-dim {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: rgb(0 0 0 / 45%);
+  cursor: default;
+}
+.settings .sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 85vh;
+  overflow: auto;
+  padding: 16px 20px 20px;
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+}
+.settings .sheet h3 {
+  margin: 0 0 10px;
+}
+.settings .template-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.settings .template-card.chosen {
+  border-color: var(--cue);
+}
+.settings .template-card > span > :is(b, small) {
   display: block;
-  margin-left: 14px;
-  font-size: 12px;
+}
+.settings .template-steps {
+  color: var(--text);
+}
+.settings .sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 12px 0 0;
 }
 
 /* A plain reading of the parsed document, on paper as in the run, so the user can check it. */
