@@ -1,57 +1,29 @@
-import type { Theme } from '@/utils/theme-setting';
-import { GearIcon, ThemeSwitch } from '@/components/brand';
-import { Tooltip } from '@/components/Tooltip';
+import type { ReactNode } from 'react';
 
 /**
- * On the right the theme switch, then Settings. While settings are shown: Back and their title on
- * the left, the theme switch on the right. Chrome shows the name and the logo above the panel, so
- * the header does not repeat them (docs/design/side-panel.md).
+ * The panel's header, the same on every tab: what the panel may read on this tab and what a skill
+ * will read there. Chrome shows the name and the logo above the panel, so the header does not
+ * repeat them (docs/design/side-panel.md).
  */
-export function Header(props: { theme: Theme; settingsOpen: boolean; onSettings: () => void }) {
-  const { theme, settingsOpen, onSettings } = props;
-  if (settingsOpen) {
-    return (
-      <header className="header">
-        <div className="header-start">
-          <Tooltip text="Back">
-            <button type="button" className="icon-button" aria-label="Back" onClick={onSettings}>
-              <BackIcon />
-            </button>
-          </Tooltip>
-          <h1 className="header-title">Settings</h1>
-        </div>
-        <ThemeSwitch theme={theme} />
-      </header>
-    );
-  }
-  return (
-    <header className="header header-end">
-      <div className="header-actions">
-        <ThemeSwitch theme={theme} />
-        <Tooltip text="Settings">
-          <button type="button" className="icon-button" aria-label="Settings" onClick={onSettings}>
-            <GearIcon />
-          </button>
-        </Tooltip>
-      </div>
-    </header>
-  );
+export function Header(props: { children: ReactNode }) {
+  return <header className="header">{props.children}</header>;
 }
 
-function BackIcon() {
+const HINTS = {
+  page: 'select text to narrow it',
+  selection: 'clear it to use the whole page',
+} as const;
+
+/** What a skill will read: a sentence, not a control, since the selection on the page decides it. */
+export function ScopeLine(props: { selected: boolean }) {
+  const { selected } = props;
   return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M19 12H5M12 19l-7-7 7-7" />
-    </svg>
+    <p className="scope-line" role="status">
+      Runs on{' '}
+      <strong className={selected ? 'scope-value scope-selected' : 'scope-value'}>
+        {selected ? 'the selected text' : 'the whole page'}
+      </strong>
+      <span className="scope-hint">· {selected ? HINTS.selection : HINTS.page}</span>
+    </p>
   );
 }

@@ -85,11 +85,6 @@ const writesCv = (skill: Skill) => skill.capabilities.includes('cv');
 const writesLetter = (skill: Skill) => skill.capabilities.includes('cover-letter');
 const writesText = (skill: Skill) => skill.capabilities.includes('text');
 
-const HINTS = {
-  page: 'select text to narrow it',
-  selection: 'clear it to use the whole page',
-} as const;
-
 /**
  * Step 1, the skills, and step 2, the result (docs/design/side-panel.md). A skill reads the page when
  * it starts: the selection when there is one, else the whole page. With About me or criteria a skill
@@ -101,8 +96,6 @@ const HINTS = {
 export function JobAnalysis(props: {
   /** The active tab when it can be read, else null. */
   tabId: number | null;
-  /** Text is selected on the page, as far as the panel can tell. */
-  selected: boolean;
   ready: ReadyModels | null;
   userContext: UserContext | null;
   skills: Skill[] | null;
@@ -111,7 +104,7 @@ export function JobAnalysis(props: {
   /** Shows a tab of the panel or the settings; on Skills, with the given skill open. */
   onOpen: (view: PanelView, skillId?: string) => void;
 }) {
-  const { tabId, selected, ready, userContext, skills, library, onOpen } = props;
+  const { tabId, ready, userContext, skills, library, onOpen } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   // Autofill shows in place of the result while open; each read of the form has its own number.
   const [formRun, setFormRun] = useState<number | null>(null);
@@ -568,14 +561,6 @@ export function JobAnalysis(props: {
             </ol>
           )}
         </div>
-        {/* What a skill will read: a sentence under the buttons, not a control, since the selection on the page decides it. */}
-        <p className="scope-line" role="status">
-          Runs on{' '}
-          <strong className={selected ? 'scope-value scope-selected' : 'scope-value'}>
-            {selected ? 'the selected text' : 'the whole page'}
-          </strong>
-          <span className="scope-hint">· {selected ? HINTS.selection : HINTS.page}</span>
-        </p>
         {/* Autofill is not a skill: no model, only the form card (PROJECT.md §10.6). */}
         <div className="form-line">
           <span className="note">A form on this page?</span>

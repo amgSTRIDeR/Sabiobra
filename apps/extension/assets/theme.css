@@ -1,6 +1,6 @@
 /*
  * Tokens of docs/design/side-panel.md, shared by the side panel and Options; Graphite is the default,
- * Day is its light pair. The theme is set on <html> by `useTheme`.
+ * Day is its light pair. The theme is set on <html> by `useTheme`, from the system unless the user chose one.
  */
 :root,
 :root[data-theme="graphite"] {
@@ -73,31 +73,18 @@ small {
   color: var(--muted);
 }
 
+/*
+ * The header, the same on every tab: the site's access and what a skill will read, two quiet lines
+ * above the tabs.
+ */
 .header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 20px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 20px 8px;
 }
-.header-title {
+.header .site-line {
   margin: 0;
-  font:
-    600 16px "Space Grotesk",
-    Inter,
-    system-ui,
-    sans-serif;
-}
-.header-end {
-  justify-content: flex-end;
-}
-.header-start {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.header-actions {
-  display: flex;
-  gap: 8px;
 }
 
 /* The panel's tabs under the header: they stay at the top while a tab scrolls, sideways when narrow. */
@@ -140,22 +127,6 @@ small {
   outline: 2px solid var(--cue);
   outline-offset: -2px;
 }
-.icon-button {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  border: none;
-  background: var(--surface);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.icon-button:focus-visible {
-  outline: 2px solid var(--cue);
-  outline-offset: 2px;
-}
-
 /*
  * The extension's own tooltip (components/Tooltip.tsx): soft, in the theme's raised colour, easing
  * in a little after the pointer stops and going at once. Placed by code, fixed to the viewport.

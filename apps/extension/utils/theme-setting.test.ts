@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SettingsStorage } from './model-setting';
-import { loadTheme, saveTheme, THEME_KEY } from './theme-setting';
+import { appliedTheme, loadTheme, saveTheme, THEME_KEY } from './theme-setting';
 
 function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage & { data: Record<string, unknown> } {
   const data = { ...initial };
@@ -14,19 +14,30 @@ function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage &
 }
 
 describe('the panel theme', () => {
-  it('is Graphite until the user switches it', async () => {
-    await expect(loadTheme(memoryStorage())).resolves.toBe('graphite');
+  it('follows the system until the user chooses one', async () => {
+    await expect(loadTheme(memoryStorage())).resolves.toBe('system');
   });
 
-  it('round-trips', async () => {
+  it('round-trips each choice', async () => {
     const storage = memoryStorage();
-
-    await saveTheme(storage, 'day');
-
-    await expect(loadTheme(storage)).resolves.toBe('day');
+    for (const theme of ['day', 'graphite', 'system'] as const) {
+      await saveTheme(storage, theme);
+      await expect(loadTheme(storage)).resolves.toBe(theme);
+    }
   });
 
-  it('falls back to Graphite for a corrupted value', async () => {
-    await expect(loadTheme(memoryStorage({ [THEME_KEY]: 'neon' }))).resolves.toBe('graphite');
+  it('falls back to the system for a corrupted value', async () => {
+    await expect(loadTheme(memoryStorage({ [THEME_KEY]: 'neon' }))).resolves.toBe('system');
+  });
+});
+
+describe('appliedTheme', () => {
+  it('takes the system colours for "system" and keeps a chosen theme whatever the system says', () => {
+    expect(appliedTheme('system', true)).toBe('graphite');
+    expect(appliedTheme('system', false)).toBe('day');
+    for (const dark of [true, false]) {
+      expect(appliedTheme('graphite', dark)).toBe('graphite');
+      expect(appliedTheme('day', dark)).toBe('day');
+    }
   });
 });

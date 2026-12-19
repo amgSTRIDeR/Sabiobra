@@ -394,7 +394,7 @@ On any ambiguity the action is refused and the user fills manually.
 
 ## 13. UX and errors
 
-**Side Panel, run:** work with the open page: what is missing in settings with a link to them, access to the tab with "Always allow on this site", what was read (the whole page or the selection) and how to change it, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Side Panel, settings** (the gear in the header, ADR 0008): every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, allowed sites, data export and deletion. The run follows changes saved in the settings at once.
+**Side Panel, run:** work with the open page: what is missing in settings with a link to them, access to the tab with "Always allow on this site", what was read (the whole page or the selection) and how to change it, what will be analysed, skill buttons, "suggest a skill", progress, cancel, results, cost, approvals. **Side Panel, settings** (the Settings tab, ADR 0008): every setting: the Claude API key and model, About me, criteria and the form card, skills, the library, allowed sites, data export and deletion. The run follows changes saved in the settings at once.
 
 **First run:** enter the Claude API key → choose a model → write About me and criteria → upload a CV → pick a skill template.
 

@@ -1,48 +1,58 @@
-import { Tooltip } from './Tooltip';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useStored } from '@/hooks/use-stored';
-import { loadTheme, saveTheme, THEME_KEY, type Theme } from '@/utils/theme-setting';
+import { appliedTheme, loadTheme, saveTheme, THEME_KEY, type Theme, type ThemeChoice } from '@/utils/theme-setting';
 import '@/assets/theme.css';
 
 const loadSavedTheme = () => loadTheme(browser.storage.local);
 
-/** The saved theme, applied to the whole page; Graphite while it is read. Shared by the run and the settings in the panel. */
-export function useTheme(): Theme {
-  const theme = useStored([THEME_KEY], loadSavedTheme) ?? 'graphite';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+const subscribeToSystem = (listener: () => void) => {
+  const query = window.matchMedia(DARK_QUERY);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+};
+const systemDark = () => window.matchMedia(DARK_QUERY).matches;
+
+/**
+ * The saved theme choice and the theme applied to the whole page; "system" follows the system's
+ * colours as they change. Shared by the run and the settings in the panel.
+ */
+export function useTheme(): { choice: ThemeChoice; theme: Theme } {
+  const choice = useStored([THEME_KEY], loadSavedTheme) ?? 'system';
+  const dark = useSyncExternalStore(subscribeToSystem, systemDark);
+  const theme = appliedTheme(choice, dark);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
-  return theme;
+  return { choice, theme };
 }
 
-/** The sun on Graphite, the moon on Day; the choice is saved and shows in every open page of the extension. */
-export function ThemeSwitch(props: { theme: Theme }) {
-  const dark = props.theme === 'graphite';
-  const label = dark ? 'Light theme' : 'Dark theme';
+const THEME_TEXT: Record<ThemeChoice, string> = { system: 'System', graphite: 'Dark', day: 'Light' };
+
+/** Settings → Theme: three choices in a row; the choice is saved and shows in every open page of the extension. */
+export function ThemeChoices(props: { choice: ThemeChoice }) {
   return (
-    <Tooltip text={label}>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={label}
-        onClick={() => void saveTheme(browser.storage.local, dark ? 'day' : 'graphite')}
-      >
-        {dark ? <SunIcon /> : <MoonIcon />}
-      </button>
-    </Tooltip>
+    <section aria-labelledby="theme-heading">
+      <h2 id="theme-heading">Theme</h2>
+      <fieldset className="theme-choices">
+        <legend className="visually-hidden">Theme</legend>
+        {(['system', 'graphite', 'day'] as const).map((choice) => (
+          <label key={choice} className="theme-choice">
+            <input
+              type="radio"
+              name="theme"
+              checked={props.choice === choice}
+              onChange={() => void saveTheme(browser.storage.local, choice)}
+            />
+            {choice === 'system' ? <SystemIcon /> : choice === 'graphite' ? <MoonIcon /> : <SunIcon />}
+            {THEME_TEXT[choice]}
+          </label>
+        ))}
+      </fieldset>
+      <p className="lead">System follows the colours of your computer, light by day and dark by night if it switches.</p>
+    </section>
   );
 }
-
-const iconProps = {
-  width: 20,
-  height: 20,
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const;
 
 /*
  * The theme icons are solid shapes with round ends, like the zorzal of the logo: a sun of a disc and
@@ -71,11 +81,13 @@ function MoonIcon() {
   );
 }
 
-export function GearIcon() {
+/** A screen half light, half dark: the system decides. */
+function SystemIcon() {
   return (
-    <svg {...iconProps} aria-hidden="true">
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-      <circle cx="12" cy="12" r="3" />
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="4.5" width="18" height="12.5" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M12 6.5h7v8.5h-7z" fill="currentColor" />
+      <path d="M8.5 20.5h7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }

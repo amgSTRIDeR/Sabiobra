@@ -10,7 +10,7 @@ import { APP_TABS, type AppTab, type PanelView } from '@/utils/panel-view';
 import type { SetupStatus } from '@/utils/setup-status';
 import { useTheme } from '@/components/brand';
 import { Tooltip } from '@/components/Tooltip';
-import { Header } from './Header';
+import { Header, ScopeLine } from './Header';
 import { JobAnalysis } from './JobAnalysis';
 import './panel.css';
 import { Pages } from './settings/Pages';
@@ -29,15 +29,12 @@ export function App() {
   const tabId = access.status === 'granted' ? access.tabId : null;
   const selected = useSelectionHint(tabId);
   const [view, setView] = useState<PanelView>('run');
-  // The tab Back in the settings returns to.
-  const [lastTab, setLastTab] = useState<AppTab>('run');
   // The pages load on the first visit and then stay mounted, like the run, so none loses its state.
   const [pagesVisited, setPagesVisited] = useState(false);
   // The skill to open on the Skills tab; `at` makes the same skill open again on a later click.
   const [skillFocus, setSkillFocus] = useState<{ id: string; at: number } | null>(null);
   const open = (next: PanelView, skillId?: string) => {
     if (skillId !== undefined) setSkillFocus({ id: skillId, at: Date.now() });
-    if (next !== 'settings') setLastTab(next);
     if (next !== 'run') setPagesVisited(true);
     setView(next);
   };
@@ -69,20 +66,17 @@ export function App() {
 
   return (
     <>
-      <Header
-        theme={theme}
-        settingsOpen={view === 'settings'}
-        onSettings={() => open(view === 'settings' ? lastTab : 'settings')}
-      />
-      {view !== 'settings' && <AppTabs view={view} onOpen={open} />}
+      {accessShown === 'skills' && access.status === 'granted' && (
+        <Header>
+          <SiteLine key={access.site ?? 'none'} access={access} />
+          <ScopeLine selected={selected} />
+        </Header>
+      )}
+      <AppTabs view={view} onOpen={open} />
       <main className="panel-body" id="page-run" role="tabpanel" aria-labelledby="app-tab-run" hidden={view !== 'run'}>
         <SetupLine setup={setup} onOpen={() => open('settings')} />
         {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open Skills to see them.</p>}
-        <AccessStatus
-          key={access.status === 'granted' ? (access.site ?? 'none') : access.status}
-          access={access}
-          view={accessShown}
-        />
+        {accessShown === 'ask' && <AccessAsk />}
         {/* Without access there is nothing to run a skill on: only the way to give access shows. */}
         {accessShown === 'wait' && <AccessWait />}
         {accessShown === 'skills' && (
@@ -90,7 +84,6 @@ export function App() {
             // Each tab shows its own result; a skill still running for it is joined again.
             key={tabId ?? 'none'}
             tabId={tabId}
-            selected={selected}
             ready={ready}
             userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
             skills={skills === 'unreadable' ? null : skills}
@@ -101,7 +94,7 @@ export function App() {
       </main>
       {pagesVisited && (
         <main className="panel-body" hidden={view === 'run'}>
-          <Pages view={view} skillFocus={skillFocus} />
+          <Pages view={view} skillFocus={skillFocus} theme={theme.choice} />
         </main>
       )}
     </>
@@ -175,47 +168,46 @@ function SetupLine(props: { setup: SetupStatus | undefined; onOpen: () => void }
  * access, with "Always allow" when it is read for this visit only; without access, the icon or its
  * shortcut once (activeTab), so later visits need no click (ADR 0005).
  */
-function AccessStatus(props: { access: PageAccess; view: ReturnType<typeof accessView> }) {
-  const { access, view } = props;
+/** Without access: the way to give it, with Chrome's toolbar drawn. */
+function AccessAsk() {
   const shortcut = useActionShortcut();
   const onToolbar = useIconOnToolbar();
-  const [refused, setRefused] = useState(false);
+  return (
+    <section className="access-ask" role="status" aria-label="Access to this tab">
+      {/* Until Chrome says, the pinned icon is drawn: most people who opened the panel see it. */}
+      <ToolbarHint pinned={onToolbar !== false} />
+      <p className="access-title">Click the Sabiobra icon to read this page</p>
+      {onToolbar === false ? (
+        <p className="access-text">
+          Not in the toolbar? Open the puzzle menu and click Sabiobra
+          {shortcut !== null && (
+            <>
+              {', or press '}
+              <kbd>{shortcut}</kbd>
+            </>
+          )}
+          . Pin it there to keep it one click away. Chrome pages and the Web Store cannot be read.
+        </p>
+      ) : (
+        <p className="access-text">
+          In Chrome's toolbar, above this panel
+          {shortcut !== null && (
+            <>
+              {', or press '}
+              <kbd>{shortcut}</kbd>
+            </>
+          )}
+          . Chrome pages and the Web Store cannot be read.
+        </p>
+      )}
+    </section>
+  );
+}
 
-  if (view === 'wait') return null;
-  if (view === 'ask') {
-    return (
-      <section className="access-ask" role="status" aria-label="Access to this tab">
-        {/* Until Chrome says, the pinned icon is drawn: most people who opened the panel see it. */}
-        <ToolbarHint pinned={onToolbar !== false} />
-        <p className="access-title">Click the Sabiobra icon to read this page</p>
-        {onToolbar === false ? (
-          <p className="access-text">
-            Not in the toolbar? Open the puzzle menu and click Sabiobra
-            {shortcut !== null && (
-              <>
-                {', or press '}
-                <kbd>{shortcut}</kbd>
-              </>
-            )}
-            . Pin it there to keep it one click away. Chrome pages and the Web Store cannot be read.
-          </p>
-        ) : (
-          <p className="access-text">
-            In Chrome's toolbar, above this panel
-            {shortcut !== null && (
-              <>
-                {', or press '}
-                <kbd>{shortcut}</kbd>
-              </>
-            )}
-            . Chrome pages and the Web Store cannot be read.
-          </p>
-        )}
-      </section>
-    );
-  }
-  // A tab known to be readable while it is checked again: the line comes back with the answer.
-  if (access.status !== 'granted') return null;
+/** In the header: whether the site is always allowed, with the way to change it. */
+function SiteLine(props: { access: Extract<PageAccess, { status: 'granted' }> }) {
+  const { access } = props;
+  const [refused, setRefused] = useState(false);
   if (access.site === null) {
     return (
       <p className="site-line">

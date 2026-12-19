@@ -1017,3 +1017,40 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings .proposed-note {
   color: var(--faint);
 }
+
+/* Settings → Theme: three choices in one segmented row; System first, the default. */
+.settings .theme-choices {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+.settings .theme-choice {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.settings .theme-choice > input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.settings .theme-choice:has(> input:checked) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.settings .theme-choice:has(> input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

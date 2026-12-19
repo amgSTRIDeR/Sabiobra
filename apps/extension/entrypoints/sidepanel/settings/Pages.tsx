@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { ThemeChoices } from '@/components/brand';
+import type { ThemeChoice } from '@/utils/theme-setting';
 import { useUserContext } from '@/hooks/use-user-context';
 import type { PanelView } from '@/utils/panel-view';
 import { AboutMeEditor } from './AboutMeEditor';
@@ -13,7 +15,7 @@ import { useSkills } from './use-skills';
 import './settings.css';
 
 /**
- * The Profile, Skills and Library tabs and the settings (Model and Allowed sites), inside the side
+ * The Profile, Skills, Library and Settings tabs (Model, Allowed sites and Theme), inside the side
  * panel (ADR 0008). One shown at a time; the run is the panel's own.
  */
 export function Pages(props: {
@@ -21,8 +23,9 @@ export function Pages(props: {
   view: PanelView;
   /** A skill to open and scroll to on the Skills tab, from its pencil in the run. */
   skillFocus: SkillFocus | null;
+  theme: ThemeChoice;
 }) {
-  const { view, skillFocus } = props;
+  const { view, skillFocus, theme } = props;
   // One library for both tabs: a file deleted in the library shows at once in the skills that use it.
   const library = useDocumentLibrary();
   const skills = useSkills();
@@ -51,6 +54,7 @@ export function Pages(props: {
       <Page id="settings" view={view}>
         <ModelSettings />
         <SitesSettings />
+        <ThemeChoices choice={theme} />
       </Page>
     </div>
   );
@@ -58,11 +62,8 @@ export function Pages(props: {
 
 function Page(props: { id: Exclude<PanelView, 'run'>; view: PanelView; children: ReactNode }) {
   const { id, view, children } = props;
-  // The settings have no tab: they are named by the header's title.
-  const tab =
-    id === 'settings' ? { role: 'region', 'aria-label': 'Settings' } : { role: 'tabpanel', 'aria-labelledby': `app-tab-${id}` };
   return (
-    <div className="page" id={`page-${id}`} {...tab} hidden={view !== id}>
+    <div className="page" id={`page-${id}`} role="tabpanel" aria-labelledby={`app-tab-${id}`} hidden={view !== id}>
       {children}
     </div>
   );
