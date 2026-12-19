@@ -2,7 +2,16 @@ import type { ReactNode } from 'react';
 import type { Verdict } from '@sabiobra/job-analyzer';
 import { Tooltip } from '@/components/Tooltip';
 import type { FitReport } from '@/utils/check-fit';
-import { type CheckItem, type CheckSection, type CheckStatus, fitChecks, type SkillsCheck } from '@/utils/fit-checks';
+import {
+  type CheckItem,
+  type CheckSection,
+  type CheckStatus,
+  type CriteriaGroup,
+  fitChecks,
+  type SkillsCheck,
+  type SoftMark,
+} from '@/utils/fit-checks';
+import { type FitOverall, fitOverall } from '@/utils/fit-overall';
 import { ExtractionView, Sources } from './ExtractionView';
 import { TimelineStep, type Mark } from './Timeline';
 
@@ -12,11 +21,20 @@ const VERDICTS: Record<Verdict, { text: string; mark: Mark }> = {
   fits: { text: 'Fits your criteria', mark: 'fits' },
 };
 
-const STATUS_TEXT: Record<CheckStatus, string> = {
+const STATUS_TEXT: Record<CheckStatus | SoftMark, string> = {
   met: 'met',
   not_met: 'not met',
   unclear: 'unclear',
   not_checked: 'not checked',
+  gap: 'gap',
+  no_bonus: 'no bonus',
+};
+
+/** What each level means for the verdict and the score, under its name. */
+const GROUP_HINT: Record<CriteriaGroup['level'], string> = {
+  dealbreaker: 'decides the verdict',
+  important: 'lowers the score',
+  nice_to_have: 'a small plus',
 };
 
 /**
@@ -27,15 +45,21 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
   const { report, notWritten = [], last } = props;
   const { extraction, verdict } = report;
   const checks = fitChecks(report);
+  const overall = fitOverall(report);
   const view = verdict === null ? null : VERDICTS[verdict.verdict];
   return (
     <TimelineStep mark={view?.mark ?? 'idle'} title="Fit" last={last}>
       {view === null ? (
         <p className="note">No verdict: add a background or criteria in Profile.</p>
       ) : (
-        <div className="verdict" role="status">
-          <span className={`verdict-lamp lamp-${view.mark}`} aria-hidden="true" />
-          <span className={`verdict-text verdict-${view.mark}`}>{view.text}</span>
+        <div className="fit-head">
+          <FitRing overall={overall} mark={view.mark} />
+          <div className="fit-head-text">
+            <span className={`verdict-text verdict-${view.mark}`} role="status">
+              {view.text}
+            </span>
+            <RingLegend counts={overall.counts} />
+          </div>
         </div>
       )}
       {checks.stop !== null && (
@@ -59,8 +83,18 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
           )}
           {checks.criteria !== null && (
             <Check label="Criteria" section={checks.criteria} open={checks.open === 'criteria'}>
-              <Items items={checks.criteria.items} />
-              <p className="check-note">Reasons are written by the model; check them against the sources.</p>
+              {(checks.criteria.groups ?? []).map((group) => (
+                <div key={group.level} className="check-group">
+                  <p className="check-group-head">
+                    <span className="check-group-name">{group.label}</span> {GROUP_HINT[group.level]}
+                  </p>
+                  <Items items={group.items} grouped />
+                </div>
+              ))}
+              <p className="check-note">
+                Only dealbreakers decide the verdict; important and nice to have lower the score. Reasons are written by the
+                model; check them against the sources.
+              </p>
             </Check>
           )}
           {checks.skills !== null && (
@@ -84,7 +118,7 @@ function Check(props: { label: string; section: CheckSection; open: boolean; chi
   return (
     <details className="check" open={open}>
       <summary className="check-head">
-        <StatusIcon status={section.status} />
+        <StatusIcon status={section.soft ?? section.status} />
         <span className="check-label">{label}</span>
         <span className="check-sum">{section.summary}</span>
         <Chevron />
@@ -124,18 +158,22 @@ function SkillsLine(props: { skills: SkillsCheck; open: boolean; children: React
   );
 }
 
-function Items({ items, quoted = false }: { items: CheckItem[]; quoted?: boolean }) {
+/** The level is said by the group's name; a soft mark is said in words next to the title. */
+function Items({ items, quoted = false, grouped = false }: { items: CheckItem[]; quoted?: boolean; grouped?: boolean }) {
   if (items.length === 0) return <p className="check-note">The job states none.</p>;
   return (
     <ul className="check-items">
       {items.map((item) => (
         <li key={item.id} className="check-item">
-          <StatusIcon status={item.status} />
+          <StatusIcon status={item.soft ?? item.status} />
           <div>
             <Tooltip text={item.full ?? null}>
               <strong>{quoted ? `“${item.title}”` : item.title}</strong>
             </Tooltip>
-            {item.tag !== undefined && <small className="check-tag"> · {item.tag}</small>}
+            {item.soft !== undefined && (
+              <small className={`check-soft soft-${item.soft.replace('_', '-')}`}> {STATUS_TEXT[item.soft]}</small>
+            )}
+            {item.tag !== undefined && !grouped && <small className="check-tag"> · {item.tag}</small>}
             {(item.quote !== '' || item.detail !== '') && (
               <span className="check-detail">
                 {item.quote !== '' && <>“{item.quote}”</>}
@@ -152,12 +190,14 @@ function Items({ items, quoted = false }: { items: CheckItem[]; quoted?: boolean
 }
 
 /** A status as a small round mark: a tick, a question, a cross or a dash, named for screen readers. */
-function StatusIcon({ status }: { status: CheckStatus }) {
+function StatusIcon({ status }: { status: CheckStatus | SoftMark }) {
   const path = {
     met: 'M3.5 7.2l2.3 2.3 4.7-5',
     unclear: 'M5.2 5.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4M7 10.6v.1',
     not_met: 'M4.5 4.5l5 5M9.5 4.5l-5 5',
     not_checked: 'M4.5 7h5',
+    gap: 'M4.5 7h5',
+    no_bonus: 'M4.5 7h5',
   }[status];
   return (
     <span className={`status status-${status.replace('_', '-')}`} role="img" aria-label={STATUS_TEXT[status]}>
@@ -175,6 +215,71 @@ function StatusIcon({ status }: { status: CheckStatus }) {
         <path d={path} />
       </svg>
     </span>
+  );
+}
+
+/** The ring's statuses in the panel's order, with the colour class of each segment. */
+const RING: { status: CheckStatus; label: string }[] = [
+  { status: 'not_met', label: 'not met' },
+  { status: 'met', label: 'met' },
+  { status: 'unclear', label: 'unclear' },
+  { status: 'not_checked', label: 'skipped' },
+];
+
+/**
+ * Every check of the run as a ring, a segment per status in proportion to its count, and the
+ * overall score in its middle in the verdict's colour (canvas page "Workspace").
+ */
+function FitRing(props: { overall: FitOverall; mark: Mark }) {
+  const { overall, mark } = props;
+  const total = RING.reduce((sum, { status }) => sum + overall.counts[status], 0);
+  const shown = RING.filter(({ status }) => overall.counts[status] > 0);
+  // A thin gap between segments, none when one status fills the ring.
+  const gap = shown.length > 1 ? 1.2 : 0;
+  let start = 0;
+  const segments = shown.map(({ status }) => {
+    const length = (overall.counts[status] / total) * 100;
+    const segment = { status, offset: start, length: Math.max(length - gap, 0.5) };
+    start += length;
+    return segment;
+  });
+  const label = `${overall.score === null ? 'No score' : `Score ${overall.score} of 100`}: ${RING.map(
+    ({ status, label: name }) => `${overall.counts[status]} ${name}`,
+  ).join(', ')}`;
+  return (
+    <div className="fit-ring" role="img" aria-label={label}>
+      <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+        <circle className="ring-track" cx="44" cy="44" r="37" />
+        <g transform="rotate(-90 44 44)">
+          {segments.map(({ status, offset, length }) => (
+            <circle
+              key={status}
+              className={`ring-segment ring-${status.replace('_', '-')}`}
+              cx="44"
+              cy="44"
+              r="37"
+              pathLength={100}
+              strokeDasharray={`${length} 100`}
+              strokeDashoffset={-offset}
+            />
+          ))}
+        </g>
+      </svg>
+      <span className={`ring-score verdict-${mark}`}>{overall.score ?? '–'}</span>
+    </div>
+  );
+}
+
+function RingLegend(props: { counts: FitOverall['counts'] }) {
+  return (
+    <ul className="ring-legend">
+      {RING.map(({ status, label }) => (
+        <li key={status}>
+          <span className={`ring-key ring-${status.replace('_', '-')}`} aria-hidden="true" />
+          {props.counts[status]} {label}
+        </li>
+      ))}
+    </ul>
   );
 }
 

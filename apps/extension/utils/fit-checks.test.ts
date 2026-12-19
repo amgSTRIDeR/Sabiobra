@@ -70,13 +70,13 @@ describe('fitChecks', () => {
     });
   });
 
-  it('names criteria by their titles and levels, not met, met, then unclear, the line marked by the worst of them all', () => {
-    // A nice-to-have not met does not change the verdict, but the line still shows it.
+  it('names criteria by their titles and levels, not met, met, then unclear, the line marked by the worst dealbreaker', () => {
+    // A nice-to-have not met does not change the verdict: it is no bonus, not a cross on the line.
     expect(checks.criteria).toMatchObject({
-      status: 'not_met',
-      summary: '1 not met · 1 met · 1 unclear',
+      status: 'unclear',
+      summary: '1 no bonus · 1 met · 1 unclear',
       items: [
-        { id: 'c3', status: 'not_met', title: 'Salary stated', quote: 'Remote, LATAM', tag: 'Nice to have' },
+        { id: 'c3', status: 'not_met', soft: 'no_bonus', title: 'Salary stated', quote: 'Remote, LATAM', tag: 'Nice to have' },
         { id: 'c2', status: 'met', title: 'No relocation', detail: 'No such condition.', tag: 'Dealbreaker' },
         {
           id: 'c1',
@@ -89,6 +89,42 @@ describe('fitChecks', () => {
       ],
     });
     expect(checks.criteria?.items[1]).not.toHaveProperty('full');
+    expect(checks.criteria).not.toHaveProperty('soft');
+  });
+
+  it('groups criteria by level, dealbreakers first, each in the order of statuses', () => {
+    expect(checks.criteria?.groups?.map((group) => [group.level, group.label, group.items.map((item) => item.id)])).toEqual([
+      ['dealbreaker', 'Dealbreaker', ['c2', 'c1']],
+      ['nice_to_have', 'Nice to have', ['c3']],
+    ]);
+  });
+
+  it('calls an important criterion not met a gap, and marks the line with it when no dealbreaker needs a look', () => {
+    const gap = fitChecks({
+      ...report,
+      criteria: [
+        { text: 'No relocation', importance: 'dealbreaker' },
+        { title: 'Fully remote', text: 'Fully remote work', importance: 'important' },
+        { title: 'Salary stated', text: 'The posting states the salary', importance: 'nice_to_have' },
+      ],
+      criteriaResults: [
+        { id: 'c1', status: 'met', sources: [], quote: '', reason: '' },
+        { id: 'c2', status: 'not_met', sources: [], quote: '2 office days', reason: '' },
+        { id: 'c3', status: 'not_met', sources: [], quote: '', reason: '' },
+      ],
+      verdict: { verdict: 'fits', reasons: [] },
+    });
+    expect(gap.criteria).toMatchObject({
+      status: 'met',
+      soft: 'gap',
+      summary: '1 gap · 1 no bonus · 1 met',
+      items: [
+        { id: 'c2', soft: 'gap' },
+        { id: 'c3', soft: 'no_bonus' },
+        { id: 'c1', status: 'met' },
+      ],
+    });
+    expect(gap.criteria?.groups?.map((group) => group.level)).toEqual(['dealbreaker', 'important', 'nice_to_have']);
   });
 
   it('lists the requirements as items, gaps first and required before preferred, with the Background behind each', () => {

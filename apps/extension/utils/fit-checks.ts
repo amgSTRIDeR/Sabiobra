@@ -5,6 +5,7 @@ import {
   type EligibilityStatus,
   type RequirementImportance,
 } from '@sabiobra/job-analyzer';
+import type { CriterionImportance } from '@sabiobra/contracts';
 import type { FitReport } from './check-fit';
 import { IMPORTANCE_MARK } from './criterion-importance';
 
@@ -24,14 +25,33 @@ export interface CheckItem {
   detail: string;
   /** How much it weighs: a criterion's level, or whether a requirement is required. */
   tag?: string;
+  /**
+   * A criterion not met that cannot rule the job out, said softly: a gap for an important one, no
+   * bonus for a nice-to-have (decided 2026-12-19). Its status stays not met.
+   */
+  soft?: SoftMark;
   sourceBlockIds: string[];
+}
+
+export type SoftMark = 'gap' | 'no_bonus';
+
+/** The criteria of one level, under its name in the Fit step. */
+export interface CriteriaGroup {
+  level: Exclude<CriterionImportance, 'off'>;
+  label: string;
+  items: CheckItem[];
 }
 
 /** One line of the Fit step: what it adds to the verdict, its counts, and its items. */
 export interface CheckSection {
+  /** The worst status of the items that are not soft. */
   status: CheckStatus;
+  /** Set when soft marks are the worst the line has, so it shows them instead of a tick. */
+  soft?: SoftMark;
   summary: string;
   items: CheckItem[];
+  /** The criteria by level, dealbreakers first; only on the criteria line. */
+  groups?: CriteriaGroup[];
 }
 
 export interface SkillsCheck {
@@ -72,27 +92,35 @@ const CRITERION_STATUS: Record<CriterionStatus, CheckStatus> = {
   not_checked: 'not_checked',
 };
 
+type Mark = CheckStatus | SoftMark;
+const markOf = (item: CheckItem): Mark => item.soft ?? item.status;
+
+/**
+ * The panel's order of statuses everywhere (decided 2026-12-19): not met, met, unclear, skipped;
+ * the soft kinds of not met right after it.
+ */
+const MARK_ORDER: [Mark, string][] = [
+  ['not_met', 'not met'],
+  ['gap', 'gap'],
+  ['no_bonus', 'no bonus'],
+  ['met', 'met'],
+  ['unclear', 'unclear'],
+  ['not_checked', 'not checked'],
+];
+const MARK_RANK = new Map(MARK_ORDER.map(([mark], index) => [mark, index]));
+
 /** "1 not met · 4 met · 1 unclear", in the panel's order of statuses; "not checked" when nothing was. */
-function summary(statuses: CheckStatus[]): string {
-  if (statuses.length > 0 && statuses.every((status) => status === 'not_checked')) return 'not checked';
-  const order: [CheckStatus, string][] = [
-    ['not_met', 'not met'],
-    ['met', 'met'],
-    ['unclear', 'unclear'],
-    ['not_checked', 'not checked'],
-  ];
-  return order
-    .map(([status, label]) => [statuses.filter((each) => each === status).length, label] as const)
+function summary(items: CheckItem[]): string {
+  const marks = items.map(markOf);
+  if (marks.length > 0 && marks.every((mark) => mark === 'not_checked')) return 'not checked';
+  return MARK_ORDER.map(([mark, label]) => [marks.filter((each) => each === mark).length, label] as const)
     .filter(([count]) => count > 0)
     .map(([count, label]) => `${count} ${label}`)
     .join(' · ');
 }
 
-/** The panel's order of statuses everywhere (decided 2026-12-19): not met, met, unclear, skipped. */
-const STATUS_ORDER: Record<CheckStatus, number> = { not_met: 0, met: 1, unclear: 2, not_checked: 3 };
-
 /** Not met first, then met, unclear and not checked; the order is kept within a status. */
-const byStatus = (items: CheckItem[]) => [...items].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
+const byStatus = (items: CheckItem[]) => [...items].sort((a, b) => MARK_RANK.get(markOf(a))! - MARK_RANK.get(markOf(b))!);
 
 /** The worst status of a line. */
 function worst(statuses: CheckStatus[]): CheckStatus {
@@ -127,9 +155,11 @@ function eligibilitySection(report: FitReport): CheckSection | null {
       sourceBlockIds: sourceBlockIdsOf(report.extraction, [check.id]),
     }),
   );
-  const statuses = items.map((item) => item.status);
-  return { status: worst(statuses), summary: summary(statuses), items: byStatus(items) };
+  return { status: worst(items.map((item) => item.status)), summary: summary(items), items: byStatus(items) };
 }
+
+const SOFT: Partial<Record<CriterionImportance, SoftMark>> = { important: 'gap', nice_to_have: 'no_bonus' };
+const LEVELS = ['dealbreaker', 'important', 'nice_to_have'] as const;
 
 function criteriaSection(report: FitReport): CheckSection | null {
   if (report.criteria.length === 0) return null;
@@ -143,12 +173,27 @@ function criteriaSection(report: FitReport): CheckSection | null {
       quote: result.quote,
       detail: result.reason,
       ...(criterion && { tag: IMPORTANCE_MARK[criterion.importance].label }),
+      ...(result.status === 'not_met' && criterion && SOFT[criterion.importance] && { soft: SOFT[criterion.importance] }),
       sourceBlockIds: sourceBlockIdsOf(report.extraction, result.sources),
     };
   });
-  // The line shows the worst of all; each item's level tells whether it changes the verdict.
-  const statuses = items.map((item) => item.status);
-  return { status: worst(statuses), summary: summary(statuses), items: byStatus(items) };
+  // Only what can rule the job out marks the line; soft marks show when nothing worse is there.
+  const hard = items.filter((item) => item.soft === undefined);
+  const status = worst(hard.map((item) => item.status));
+  const softest = items.some((item) => item.soft === 'gap') ? 'gap' : items.some((item) => item.soft) ? 'no_bonus' : null;
+  const levelOf = (index: number) => report.criteria[index]?.importance;
+  const groups = LEVELS.map((level) => ({
+    level,
+    label: IMPORTANCE_MARK[level].label,
+    items: byStatus(items.filter((_, index) => levelOf(index) === level)),
+  })).filter((group) => group.items.length > 0);
+  return {
+    status,
+    ...(status === 'met' && softest !== null && { soft: softest }),
+    summary: summary(items),
+    items: byStatus(items),
+    groups,
+  };
 }
 
 const MATCH_STATUS = { matched: 'met', partial: 'unclear', unknown: 'unclear', not_evidenced: 'not_met' } as const;

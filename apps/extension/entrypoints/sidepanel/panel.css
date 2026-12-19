@@ -196,16 +196,91 @@
 }
 
 /* Fit: the verdict, then one line per check that opens to its items. */
-.verdict {
+/*
+ * The verdict beside a ring of every check: a segment per status in proportion to its count, in
+ * the panel's order (not met, met, unclear, skipped), and the overall score in the verdict's colour.
+ */
+.fit-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
-.verdict-lamp {
-  width: 12px;
-  height: 12px;
+.fit-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.fit-ring {
+  position: relative;
+  width: 88px;
+  height: 88px;
   flex: none;
-  border-radius: 999px;
+}
+.fit-ring svg {
+  display: block;
+}
+.ring-track,
+.ring-segment {
+  fill: none;
+  stroke-width: 9;
+}
+.ring-track {
+  stroke: var(--surface2);
+}
+.ring-segment.ring-not-met,
+.ring-key.ring-not-met {
+  stroke: var(--not-fit-mark);
+  background: var(--not-fit-mark);
+}
+.ring-segment.ring-met,
+.ring-key.ring-met {
+  stroke: var(--fits);
+  background: var(--fits);
+}
+.ring-segment.ring-unclear,
+.ring-key.ring-unclear {
+  stroke: var(--muted);
+  background: var(--muted);
+}
+.ring-segment.ring-not-checked,
+.ring-key.ring-not-checked {
+  stroke: var(--line);
+  background: var(--line);
+}
+.ring-score {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    700 26px / 1 "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+.ring-legend {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ring-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ring-key {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 2px;
 }
 .verdict-text {
   font:
@@ -222,17 +297,6 @@
 }
 .verdict-not-fit {
   color: var(--not-fit-text);
-}
-.lamp-fits {
-  background: var(--fits);
-}
-.lamp-check {
-  background: var(--check);
-  box-shadow: var(--glow-check);
-}
-.lamp-not-fit {
-  background: var(--not-fit-mark);
-  box-shadow: var(--glow-not-fit);
 }
 /* Why the job is not a fit, right under the verdict. */
 .stop {
@@ -351,6 +415,41 @@
 .status-not-checked {
   border: 1.5px dashed var(--faint);
   color: var(--faint);
+}
+/* A criterion not met that cannot rule the job out: an outlined minus, ochre for a gap, grey for no bonus. */
+.status-gap {
+  border: 2px solid var(--check);
+  color: var(--check);
+}
+.status-no-bonus {
+  border: 2px solid var(--faint);
+  color: var(--faint);
+}
+.check-soft {
+  font-weight: 600;
+}
+.soft-gap {
+  color: var(--check-text);
+}
+.soft-no-bonus {
+  color: var(--faint);
+}
+/* Criteria by level: the level's name and what it means, then its items. */
+.check-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.check-group-head {
+  margin: 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+.check-group-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 .status-neutral {
   border: 2px solid var(--faint);
