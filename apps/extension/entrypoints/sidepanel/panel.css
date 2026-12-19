@@ -1313,13 +1313,18 @@ textarea.form-value {
   height: 14px;
 }
 
-/* Rewrite from a note: under the answer, across the question and value columns. */
+/* Rewrite from a note: right under the answer, in its column. */
 .form-note {
-  grid-column: 2 / -1;
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+@container (min-width: 460px) {
+  .form-note {
+    grid-column: 3;
+  }
 }
 .form-note-links {
   display: flex;
