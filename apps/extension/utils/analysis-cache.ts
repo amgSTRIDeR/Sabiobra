@@ -68,6 +68,8 @@ export interface TabResult {
   textDraft: string | null;
   /** Null when the result was reused from earlier in this session. */
   durationMs: number | null;
+  /** The current job this result is (`CurrentJob.id`), so the user's edits reach it too. */
+  jobId?: string;
 }
 
 export const tabResults = new TabResults<TabResult>();

@@ -1397,3 +1397,45 @@ textarea.form-value {
   margin: 3px 0 0;
   accent-color: var(--lime);
 }
+
+/* The job the user works on, under the header on every page. */
+.job-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.job-line-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.job-line-name {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.job-line-parts {
+  color: var(--muted);
+}
+.job-line-clear {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.job-line-clear:hover {
+  color: var(--text);
+}

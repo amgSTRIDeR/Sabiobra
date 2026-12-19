@@ -40,6 +40,8 @@ import { answerForm, rewriteAnswer } from '@sabiobra/text-writer';
 import { loadFormInstruction } from '@/utils/form-instruction';
 import { addToBackground } from '@/utils/form-rewrite';
 import { attachChoices, type CvChoice } from '@/utils/form-attach';
+import { type CurrentJob, currentJobOf, jobParts, saveCurrentJob, updateCurrentJob } from '@/utils/current-job';
+import { useCurrentJob } from '@/hooks/use-current-job';
 import { tailoredFileName } from '@/utils/cv-file-name';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from '@/hooks/use-ready-models';
@@ -110,6 +112,15 @@ export function JobAnalysis(props: {
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   // Autofill shows in place of the result while open; each read of the form has its own number.
   const [formRun, setFormRun] = useState<number | null>(null);
+  const currentJob = useCurrentJob();
+  /** The user's edits reach the current job when the shown result is it. */
+  const keepInJob = (change: (result: TabResult) => TabResult) => {
+    if (state.status === 'done' && state.jobId !== undefined) void updateCurrentJob(browser.storage.session, state.jobId, change);
+  };
+  const openJob = (job: CurrentJob) => {
+    setFormRun(null);
+    setState({ status: 'done', ...job.result, jobId: job.id });
+  };
   // The form's questions go to the user's model with Background and the instruction for forms (ADR 0010).
   const aboutMe = userContext?.aboutMe ?? '';
   const answerQuestions = useMemo<AnswerQuestions | null>(() => {
@@ -163,6 +174,12 @@ export function JobAnalysis(props: {
         letterDraft: null,
         textDraft: null,
       };
+      // The job the user works on now, for the form and other pages; a joined run was saved by the one that started it.
+      if (visit !== null) {
+        const job = currentJobOf(done);
+        done.jobId = job.id;
+        void saveCurrentJob(browser.storage.session, job);
+      }
       // Kept even when the user left the tab meanwhile; a joined run was kept by the one that started it.
       if (visit !== null) tabResults.set(meta.tabId, visit, done);
       setState({ status: 'done', ...done });
@@ -423,6 +440,14 @@ export function JobAnalysis(props: {
 
   return (
     <>
+      {currentJob && (
+        <JobLine
+          job={currentJob}
+          shown={state.status === 'done' && state.jobId === currentJob.id && formRun === null}
+          onOpen={() => openJob(currentJob)}
+          onClear={() => void saveCurrentJob(browser.storage.session, null)}
+        />
+      )}
       <section className="skills" aria-label="Run a skill">
         {/* The action first: the label sits close to its buttons. */}
         <div className="skills-main">
@@ -597,6 +622,7 @@ export function JobAnalysis(props: {
                   setState((shown) => (shown.status === 'done' ? { ...shown, cvDraft } : shown));
                   // Kept for this tab, so the edits are still there when the user comes back to it.
                   if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, cvDraft }));
+                  keepInJob((kept) => ({ ...kept, cvDraft }));
                 }}
                 onChoose={(fileId) => {
                   if (state.skill !== null) start(state.skill, fileId, { scope: state.scope, capture: state.capture });
@@ -613,6 +639,7 @@ export function JobAnalysis(props: {
                   setState((shown) => (shown.status === 'done' ? { ...shown, letterDraft } : shown));
                   // Kept for this tab, so the edits are still there when the user comes back to it.
                   if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, letterDraft }));
+                  keepInJob((kept) => ({ ...kept, letterDraft }));
                 }}
                 last={written(state.result.text) === null}
               />
@@ -625,6 +652,7 @@ export function JobAnalysis(props: {
                   setState((shown) => (shown.status === 'done' ? { ...shown, textDraft } : shown));
                   // Kept for this tab, so the edit is still there when the user comes back to it.
                   if (tabId !== null) tabResults.update(tabId, (kept) => ({ ...kept, textDraft }));
+                  keepInJob((kept) => ({ ...kept, textDraft }));
                 }}
                 last
               />
@@ -663,6 +691,32 @@ function tailoredCv(state: AnalysisState): CvChoice | null {
   const document = state.cvDraft?.document ?? cv.tailored.document;
   if (cv.factsLocked && draftFactNotes(cv.base, cv.violations, document).blocking.length > 0) return null;
   return { fileName: tailoredFileName(cv.fileName, company(state.result)), document, style: cv.style };
+}
+
+/**
+ * The job the user works on, under the header on every page: its name, what the skill made for it,
+ * a way to open it and one to put it away (docs/design/side-panel.md).
+ */
+function JobLine(props: { job: CurrentJob; shown: boolean; onOpen: () => void; onClear: () => void }) {
+  const { job, shown, onOpen, onClear } = props;
+  const parts = jobParts(job);
+  return (
+    <p className="job-line">
+      <span className="job-line-label">Job</span>
+      <span className="job-line-name" title={job.url}>
+        {job.label}
+      </span>
+      {parts.length > 0 && <span className="job-line-parts">{parts.join(' · ')} ready</span>}
+      {!shown && (
+        <button type="button" className="link" onClick={onOpen}>
+          Open
+        </button>
+      )}
+      <button type="button" className="job-line-clear" aria-label="Put this job away" title="Put this job away" onClick={onClear}>
+        ×
+      </button>
+    </p>
+  );
 }
 
 function company(result: PanelResult): string | null {
