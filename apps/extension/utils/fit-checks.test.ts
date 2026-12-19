@@ -70,13 +70,14 @@ describe('fitChecks', () => {
     });
   });
 
-  it('names criteria by their titles and levels, worst first, the line marked by the worst of them all', () => {
+  it('names criteria by their titles and levels, not met, met, then unclear, the line marked by the worst of them all', () => {
     // A nice-to-have not met does not change the verdict, but the line still shows it.
     expect(checks.criteria).toMatchObject({
       status: 'not_met',
-      summary: '1 not met · 1 unclear · 1 met',
+      summary: '1 not met · 1 met · 1 unclear',
       items: [
         { id: 'c3', status: 'not_met', title: 'Salary stated', quote: 'Remote, LATAM', tag: 'Nice to have' },
+        { id: 'c2', status: 'met', title: 'No relocation', detail: 'No such condition.', tag: 'Dealbreaker' },
         {
           id: 'c1',
           status: 'unclear',
@@ -85,10 +86,9 @@ describe('fitChecks', () => {
           detail: 'Contract type not stated.',
           tag: 'Dealbreaker',
         },
-        { id: 'c2', status: 'met', title: 'No relocation', detail: 'No such condition.', tag: 'Dealbreaker' },
       ],
     });
-    expect(checks.criteria?.items[2]).not.toHaveProperty('full');
+    expect(checks.criteria?.items[1]).not.toHaveProperty('full');
   });
 
   it('lists the requirements as items, gaps first and required before preferred, with the Background behind each', () => {
@@ -140,9 +140,9 @@ describe('fitChecks', () => {
     });
 
     expect(partly.skills?.items).toMatchObject([
+      { id: 'r3', status: 'met' },
       { id: 'r1', status: 'unclear', detail: 'Partly · Background: TypeScript, 6 years' },
       { id: 'r2', status: 'unclear', detail: 'Your background does not tell' },
-      { id: 'r3', status: 'met' },
     ]);
   });
 

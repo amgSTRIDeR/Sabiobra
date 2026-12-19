@@ -197,7 +197,7 @@ function Chevron() {
   );
 }
 
-/** The requirements as items, gaps first, and what the score means. */
+/** The requirements as items, not met first, and what the score means. */
 function SkillsBody({ skills }: { skills: SkillsCheck }) {
   if (skills.skipped) {
     return <p className="check-note">Not matched: an eligibility condition or a dealbreaker is not met.</p>;

@@ -43,7 +43,7 @@ export interface SkillsCheck {
   missing: string[];
   /** Matching was skipped because the job is ruled out. */
   skipped: boolean;
-  /** The requirements, gaps first. */
+  /** The requirements: not met, met, unclear. */
   items: CheckItem[];
 }
 
@@ -72,13 +72,13 @@ const CRITERION_STATUS: Record<CriterionStatus, CheckStatus> = {
   not_checked: 'not_checked',
 };
 
-/** "1 not met · 1 unclear · 4 met", worst first; "not checked" when nothing was. */
+/** "1 not met · 4 met · 1 unclear", in the panel's order of statuses; "not checked" when nothing was. */
 function summary(statuses: CheckStatus[]): string {
   if (statuses.length > 0 && statuses.every((status) => status === 'not_checked')) return 'not checked';
   const order: [CheckStatus, string][] = [
     ['not_met', 'not met'],
-    ['unclear', 'unclear'],
     ['met', 'met'],
+    ['unclear', 'unclear'],
     ['not_checked', 'not checked'],
   ];
   return order
@@ -88,10 +88,11 @@ function summary(statuses: CheckStatus[]): string {
     .join(' · ');
 }
 
-const STATUS_ORDER: Record<CheckStatus, number> = { not_met: 0, unclear: 1, met: 2, not_checked: 3 };
+/** The panel's order of statuses everywhere (decided 2026-12-19): not met, met, unclear, skipped. */
+const STATUS_ORDER: Record<CheckStatus, number> = { not_met: 0, met: 1, unclear: 2, not_checked: 3 };
 
-/** Worst first, so what needs a look comes first; the order is kept within a status. */
-const worstFirst = (items: CheckItem[]) => [...items].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
+/** Not met first, then met, unclear and not checked; the order is kept within a status. */
+const byStatus = (items: CheckItem[]) => [...items].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
 
 /** The worst status of a line. */
 function worst(statuses: CheckStatus[]): CheckStatus {
@@ -127,7 +128,7 @@ function eligibilitySection(report: FitReport): CheckSection | null {
     }),
   );
   const statuses = items.map((item) => item.status);
-  return { status: worst(statuses), summary: summary(statuses), items: worstFirst(items) };
+  return { status: worst(statuses), summary: summary(statuses), items: byStatus(items) };
 }
 
 function criteriaSection(report: FitReport): CheckSection | null {
@@ -147,7 +148,7 @@ function criteriaSection(report: FitReport): CheckSection | null {
   });
   // The line shows the worst of all; each item's level tells whether it changes the verdict.
   const statuses = items.map((item) => item.status);
-  return { status: worst(statuses), summary: summary(statuses), items: worstFirst(items) };
+  return { status: worst(statuses), summary: summary(statuses), items: byStatus(items) };
 }
 
 const MATCH_STATUS = { matched: 'met', partial: 'unclear', unknown: 'unclear', not_evidenced: 'not_met' } as const;
@@ -198,7 +199,7 @@ function skillsCheck(report: FitReport): SkillsCheck | null {
     coverage: report.score?.coverage ?? 0,
     missing,
     skipped: false,
-    items: worstFirst(items),
+    items: byStatus(items),
   };
 }
 
