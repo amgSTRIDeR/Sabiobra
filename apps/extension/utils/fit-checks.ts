@@ -63,6 +63,13 @@ export interface SkillsCheck {
   missing: string[];
   /** Matching was skipped because the job is ruled out. */
   skipped: boolean;
+  /**
+   * The line's mark, soft as the skills never decide the verdict (decided 2026-12-19): a gap when a
+   * required skill is missing, no bonus when only preferred ones are, else unclear, else met.
+   */
+  mark: CheckStatus | SoftMark;
+  /** What the mark is about, after the score: "1 missing", "2 preferred missing", "2 unclear". */
+  note: string | null;
   /** The requirements: not met, met, unclear. */
   items: CheckItem[];
 }
@@ -205,7 +212,9 @@ const REQUIREMENT_TAG: Record<RequirementImportance, string | undefined> = {
 const IMPORTANCE_ORDER: Record<RequirementImportance, number> = { required: 0, preferred: 1, unclear: 2 };
 
 function skillsCheck(report: FitReport): SkillsCheck | null {
-  if (report.matchSkipped) return { score: null, coverage: 0, missing: [], skipped: true, items: [] };
+  if (report.matchSkipped) {
+    return { score: null, coverage: 0, missing: [], skipped: true, mark: 'not_checked', note: null, items: [] };
+  }
   const { matches } = report;
   if (matches === null) return null;
   const factTexts = new Map(report.facts.map((fact) => [fact.id, fact.text]));
@@ -232,6 +241,7 @@ function skillsCheck(report: FitReport): SkillsCheck | null {
         quote: '',
         detail,
         ...(tag !== undefined && { tag }),
+        ...(match.status === 'not_evidenced' && { soft: requirement.importance === 'required' ? 'gap' : 'no_bonus' }),
         sourceBlockIds: requirement.sourceBlockIds,
       },
     ];
@@ -239,11 +249,24 @@ function skillsCheck(report: FitReport): SkillsCheck | null {
   const missing = requirements
     .filter(({ requirement, match }) => requirement.importance === 'required' && match?.status === 'not_evidenced')
     .map(({ requirement }) => requirement.text);
+  const count = (test: (item: CheckItem) => boolean) => items.filter(test).length;
+  const preferred = count((item) => item.soft === 'no_bonus');
+  const unclear = count((item) => item.status === 'unclear');
+  const [mark, note]: [CheckStatus | SoftMark, string | null] =
+    missing.length > 0
+      ? ['gap', `${missing.length} missing`]
+      : preferred > 0
+        ? ['no_bonus', `${preferred} preferred missing`]
+        : unclear > 0
+          ? ['unclear', `${unclear} unclear`]
+          : ['met', null];
   return {
     score: report.score?.score ?? null,
     coverage: report.score?.coverage ?? 0,
     missing,
     skipped: false,
+    mark,
+    note,
     items: byStatus(items),
   };
 }

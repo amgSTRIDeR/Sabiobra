@@ -133,6 +133,8 @@ describe('fitChecks', () => {
       coverage: 1,
       missing: ['Kafka'],
       skipped: false,
+      mark: 'gap',
+      note: '1 missing',
       items: [
         {
           id: 'r2',
@@ -141,6 +143,7 @@ describe('fitChecks', () => {
           quote: '',
           detail: 'Not in your background',
           tag: 'Required',
+          soft: 'gap',
           sourceBlockIds: ['b3'],
         },
         {
@@ -150,6 +153,7 @@ describe('fitChecks', () => {
           quote: '',
           detail: 'Not in your background',
           tag: 'Preferred',
+          soft: 'no_bonus',
           sourceBlockIds: ['b3'],
         },
         {
@@ -180,6 +184,16 @@ describe('fitChecks', () => {
       { id: 'r1', status: 'unclear', detail: 'Partly · Background: TypeScript, 6 years' },
       { id: 'r2', status: 'unclear', detail: 'Your background does not tell' },
     ]);
+    expect(partly.skills).toMatchObject({ mark: 'unclear', note: '2 unclear' });
+  });
+
+  it('marks the skills softly, as they never decide the verdict: a gap, no bonus, unclear or met', () => {
+    const skills = (statuses: ('matched' | 'not_evidenced' | 'partial')[]) =>
+      fitChecks({ ...report, matches: statuses.map((status, index) => ({ id: `r${index + 1}`, status, factIds: [] })) }).skills;
+
+    expect(skills(['matched', 'matched', 'not_evidenced'])).toMatchObject({ mark: 'no_bonus', note: '1 preferred missing' });
+    expect(skills(['matched', 'matched', 'matched'])).toMatchObject({ mark: 'met', note: null });
+    expect(skills(['not_evidenced', 'partial', 'not_evidenced'])).toMatchObject({ mark: 'gap', note: '1 missing' });
   });
 
   it('opens the check that decides the verdict', () => {
@@ -277,6 +291,14 @@ describe('fitChecks', () => {
     const skipped = fitChecks({ ...report, matches: null, score: null, matchSkipped: true });
 
     expect(bare).toMatchObject({ criteria: null, skills: null });
-    expect(skipped.skills).toEqual({ score: null, coverage: 0, missing: [], skipped: true, items: [] });
+    expect(skipped.skills).toEqual({
+      score: null,
+      coverage: 0,
+      missing: [],
+      skipped: true,
+      mark: 'not_checked',
+      note: null,
+      items: [],
+    });
   });
 });

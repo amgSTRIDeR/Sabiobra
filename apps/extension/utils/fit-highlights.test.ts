@@ -29,7 +29,9 @@ function checks(parts: {
     { level: 'nice_to_have' as const, label: 'Nice to have', items: parts.nice ?? [] },
   ].filter((group) => group.items.length > 0);
   const skills: SkillsCheck | null =
-    parts.skills === undefined ? null : { score: 60, coverage: 1, missing: [], skipped: false, items: parts.skills };
+    parts.skills === undefined
+      ? null
+      : { score: 60, coverage: 1, missing: [], skipped: false, mark: 'met', note: null, items: parts.skills };
   return {
     eligibility: parts.eligibility === undefined ? null : section(parts.eligibility),
     criteria: groups.length === 0 ? null : { ...section(groups.flatMap((group) => group.items)), groups },

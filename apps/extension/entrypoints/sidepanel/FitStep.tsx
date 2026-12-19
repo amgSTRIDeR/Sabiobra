@@ -159,8 +159,8 @@ function SkillsLine(props: {
   return (
     <details className="check" open={open} ref={line}>
       <summary className="check-head">
-        {/* The skills score never decides the verdict, so it has no status colour. */}
-        <span className="status status-neutral" aria-hidden="true" />
+        {/* Soft marks only: the skills never decide the verdict. Not matched keeps an empty mark. */}
+        {skills.skipped ? <span className="status status-neutral" aria-hidden="true" /> : <StatusIcon status={skills.mark} />}
         <span className="check-label">Skills</span>
         <span className="check-sum">
           {skills.skipped ? (
@@ -173,7 +173,7 @@ function SkillsLine(props: {
                 <span style={{ width: `${Math.max(skills.score, 3)}%` }} />
               </span>
               <span className="meter-score">{skills.score}</span>
-              {skills.missing.length > 0 && <span>· {skills.missing.length} missing</span>}
+              {skills.note !== null && <span>· {skills.note}</span>}
             </>
           )}
         </span>
