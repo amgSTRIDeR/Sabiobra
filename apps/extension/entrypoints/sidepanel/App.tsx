@@ -68,8 +68,8 @@ export function App() {
     <>
       {accessShown === 'skills' && access.status === 'granted' && (
         <Header>
-          <SiteLine key={access.site ?? 'none'} access={access} />
           <ScopeLine selected={selected} />
+          <SiteLine key={access.site ?? 'none'} access={access} />
         </Header>
       )}
       <AppTabs view={view} onOpen={open} />

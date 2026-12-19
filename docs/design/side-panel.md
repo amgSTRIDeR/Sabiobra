@@ -39,7 +39,7 @@ The "Captured text" preview moves under "Details".
 
 ## Header
 
-Two quiet parts above the tabs, on one line when they fit and one under the other when not, set apart by a wide gap, the same on every tab, while the tab can be read (decided 2026-12-19): the site's access ("<host> · always allowed" with Remove, or "this visit only" with Always allow), then what a skill will read ("Runs on the whole page" or "the selected text", with its hint). Without access there is no header; the run shows the way to give access. The header has no buttons: Settings are a tab, and the theme is chosen there.
+Two quiet parts above the tabs, the same on every tab, while the tab can be read (decided 2026-12-19): first what a skill will read ("Runs on the whole page" or "the selected text", with its hint), then the site's access ("<host> · always allowed" with Remove, or "this visit only" with Always allow). They sit at the two ends of one line when they fit with at least 48 px between them, else one under the other. Without access there is no header; the run shows the way to give access. The header has no buttons: Settings are a tab, and the theme is chosen there.
 
 ## Tabs
 
