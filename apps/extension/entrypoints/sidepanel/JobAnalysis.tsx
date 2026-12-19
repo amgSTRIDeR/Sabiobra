@@ -35,9 +35,12 @@ import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv
 import { letterRunKey, letterSkipReason, localDate, writeJobLetter, type LetterResult } from '@/utils/write-letter';
 import { textRunKey, textSkipReason, writeJobText, type TextResult } from '@/utils/write-text';
 import { generateFor } from '@sabiobra/llm';
+import { draftFactNotes } from '@sabiobra/cv-builder';
 import { answerForm, rewriteAnswer } from '@sabiobra/text-writer';
 import { loadFormInstruction } from '@/utils/form-instruction';
 import { addToBackground } from '@/utils/form-rewrite';
+import { attachChoices, type CvChoice } from '@/utils/form-attach';
+import { tailoredFileName } from '@/utils/cv-file-name';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from '@/hooks/use-ready-models';
 import { CvStep } from './CvStep';
@@ -522,6 +525,7 @@ export function JobAnalysis(props: {
             tabId={tabId}
             answerQuestions={answerQuestions}
             rewrite={rewrite}
+            cvChoices={attachChoices(tailoredCv(state), library)}
             onReadAgain={() => setFormRun((run) => (run ?? 0) + 1)}
           />
         </section>
@@ -648,6 +652,19 @@ export function JobAnalysis(props: {
 }
 
 /** The hiring company, for the file names of the CV and the letter; null when the job does not name it. */
+/**
+ * The CV tailored in this panel's run, as the user left it, to attach to a form; null without one,
+ * or while a changed fact blocks its download (ADR 0007).
+ */
+function tailoredCv(state: AnalysisState): CvChoice | null {
+  if (state.status !== 'done') return null;
+  const cv = state.result.cv;
+  if (cv === null || cv === undefined || cv.status !== 'written') return null;
+  const document = state.cvDraft?.document ?? cv.tailored.document;
+  if (cv.factsLocked && draftFactNotes(cv.base, cv.violations, document).blocking.length > 0) return null;
+  return { fileName: tailoredFileName(cv.fileName, company(state.result)), document, style: cv.style };
+}
+
 function company(result: PanelResult): string | null {
   return (result.kind === 'fit' ? result.report.extraction : result.extraction).company?.text ?? null;
 }

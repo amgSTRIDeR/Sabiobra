@@ -3,6 +3,7 @@ import type { FieldOutcome, FormInspection } from '@sabiobra/contracts';
 import type { FormAnswer, FormQuestion, RewrittenAnswer } from '@sabiobra/text-writer';
 import { ApprovalError, FillApprovals, type FillBinding } from '@/utils/fill-approval';
 import { applyAnswers, formQuestions } from '@/utils/form-answers';
+import { type CvChoice, fileWrite, offerCv } from '@/utils/form-attach';
 import { canRewrite, restorePrevious, rewriteQuestion, rewriteRow } from '@/utils/form-rewrite';
 import { type FormExecuteScript, FormAccessError, fillTabForm, inspectTabForm, showTabField } from '@/utils/form-access';
 import { loadFormCard } from '@/utils/form-card';
@@ -35,6 +36,9 @@ type Update = (id: string, change: (row: ReviewRow) => ReviewRow) => void;
 /** Shows a field on the page: its name in the panel is a button that scrolls the page to it. */
 const ShowField = createContext<((fieldId: string) => void) | null>(null);
 
+/** The CVs a CV upload may get, for its choice in the row. */
+const CvChoices = createContext<readonly CvChoice[]>([]);
+
 type FormState =
   | { status: 'reading' }
   | { status: 'answering'; inspection: FormInspection; questions: number }
@@ -61,13 +65,17 @@ export function FormFill(props: {
   tabId: number;
   answerQuestions: AnswerQuestions | null;
   rewrite: RewriteAnswer | null;
+  /** The CV tailored for this job, then the library's (ADR 0010). */
+  cvChoices: readonly CvChoice[];
   onReadAgain: () => void;
 }) {
-  const { tabId, answerQuestions, rewrite, onReadAgain } = props;
+  const { tabId, answerQuestions, rewrite, cvChoices, onReadAgain } = props;
   const [state, setState] = useState<FormState>({ status: 'reading' });
   // Read once per mount: a fact added to Background changes the function, not the form.
   const answerRef = useRef(answerQuestions);
   answerRef.current = answerQuestions;
+  const cvRef = useRef(cvChoices);
+  cvRef.current = cvChoices;
 
   useEffect(() => {
     let current = true;
@@ -82,7 +90,7 @@ export function FormFill(props: {
       }
       try {
         const { binding, inspection } = await inspectTabForm(executeScript, tabId);
-        const rows = reviewRows(inspection, planFill(inspection, loaded.card));
+        const rows = offerCv(reviewRows(inspection, planFill(inspection, loaded.card)), cvRef.current);
         const questions = formQuestions(rows);
         if (questions.length === 0) return { status: 'review', binding, inspection, rows };
         const answerQuestions = answerRef.current;
@@ -195,6 +203,8 @@ export function FormFill(props: {
 
   const { binding, rows } = state;
   const writes = rowsToWrites(rows);
+  const files = rows.filter((row) => row.selected && row.group !== 'yours' && row.field.unsupported === 'file');
+  const toFill = writes.length + files.length;
   const busy = state.status === 'filling';
   const update: Update = (id, change) =>
     setState((shown) =>
@@ -204,7 +214,8 @@ export function FormFill(props: {
   const fill = async () => {
     setState({ ...state, status: 'filling' });
     try {
-      const id = approvals.approve(binding, writes);
+      const attached = await Promise.all(files.map(async (row) => fileWrite(row, await renderCv(cvChoices, row.value))));
+      const id = approvals.approve(binding, [...writes, ...attached]);
       const result = await fillTabForm(executeScript, approvals, id, binding);
       if (result.status === 'done') {
         setState({
@@ -225,6 +236,9 @@ export function FormFill(props: {
       } else if (error instanceof FormAccessError) {
         console.error(error);
         setState({ status: 'failed', message: error.message });
+      } else if (error instanceof CvRenderError) {
+        console.error(error);
+        setState({ status: 'failed', message: 'The CV PDF could not be made, so nothing was filled. Read the form again.' });
       } else {
         throw error;
       }
@@ -233,41 +247,60 @@ export function FormFill(props: {
 
   const groups = groupRows(rows);
   return (
-    <ShowField.Provider value={show}>
-      {read}
-      <TimelineStep mark="cue" title="Fill" last>
-        <p className="form-warn">
-          <InfoIcon />
-          <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
-        </p>
-        <p className="note">
-          Click a name to see the field on the page, a value to change it; a changed one has a blue bar. A guess is the model's
-          best guess: check it.
-        </p>
-        {state.status === 'review' && state.note !== undefined && (
-          <p className="note" role="status">
-            {state.note}
+    <CvChoices.Provider value={cvChoices}>
+      <ShowField.Provider value={show}>
+        {read}
+        <TimelineStep mark="cue" title="Fill" last>
+          <p className="form-warn">
+            <InfoIcon />
+            <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>
           </p>
-        )}
-        <FieldGroup title="Ready" rows={groups.ready} update={update} rewrite={rewrite} />
-        <FieldGroup
-          title="Check before filling"
-          hint="Answers a site may judge you by. Tick the ones to fill."
-          rows={groups.check}
-          update={update}
-          rewrite={rewrite}
-        />
-        <FieldGroup title="Already filled" rows={groups.filled} update={update} rewrite={rewrite} replace />
-        <YoursGroup rows={groups.yours} update={update} rewrite={rewrite} />
-        <div className="form-actions">
-          <button type="button" className="form-go" disabled={busy || writes.length === 0} onClick={() => void fill()}>
-            {busy ? 'Filling…' : writes.length === 0 ? 'Tick a field to fill' : `Fill ${count(writes.length, 'field')}`}
-          </button>
-          <ReadAgain onClick={onReadAgain} disabled={busy} />
-        </div>
-      </TimelineStep>
-    </ShowField.Provider>
+          <p className="note">
+            Click a name to see the field on the page, a value to change it; a changed one has a blue bar. A guess is the model's
+            best guess: check it.
+          </p>
+          {state.status === 'review' && state.note !== undefined && (
+            <p className="note" role="status">
+              {state.note}
+            </p>
+          )}
+          <FieldGroup title="Ready" rows={groups.ready} update={update} rewrite={rewrite} />
+          <FieldGroup
+            title="Check before filling"
+            hint="Answers a site may judge you by. Tick the ones to fill."
+            rows={groups.check}
+            update={update}
+            rewrite={rewrite}
+          />
+          <FieldGroup title="Already filled" rows={groups.filled} update={update} rewrite={rewrite} replace />
+          <YoursGroup rows={groups.yours} update={update} rewrite={rewrite} />
+          <div className="form-actions">
+            <button type="button" className="form-go" disabled={busy || toFill === 0} onClick={() => void fill()}>
+              {busy ? 'Filling…' : toFill === 0 ? 'Tick a field to fill' : `Fill ${count(toFill, 'field')}`}
+            </button>
+            <ReadAgain onClick={onReadAgain} disabled={busy} />
+          </div>
+        </TimelineStep>
+      </ShowField.Provider>
+    </CvChoices.Provider>
   );
+}
+
+class CvRenderError extends Error {}
+
+/** The PDF of the chosen CV, in the design of its base CV; the renderer loads on the first fill. */
+async function renderCv(choices: readonly CvChoice[], fileName: string): Promise<Uint8Array> {
+  const choice = choices.find((each) => each.fileName === fileName);
+  if (choice === undefined) throw new CvRenderError(`No CV named ${fileName}`);
+  try {
+    const [{ renderDocument }, { loadFonts }] = await Promise.all([
+      import('@sabiobra/documents'),
+      import('@sabiobra/documents/browser'),
+    ]);
+    return await renderDocument(choice.document, choice.style, await loadFonts());
+  } catch (cause) {
+    throw new CvRenderError('The CV could not be rendered', { cause });
+  }
 }
 
 function ReadForm(props: { inspection: FormInspection }) {
@@ -331,6 +364,18 @@ function FieldGroup(props: {
 function ValueEditor(props: { row: ReviewRow; name: string; onChange: (value: string) => void }) {
   const { row, name, onChange } = props;
   const { field } = row;
+  const cvChoices = useContext(CvChoices);
+  if (field.unsupported === 'file') {
+    return (
+      <select className="form-value" aria-label={name} value={row.value} onChange={(event) => onChange(event.target.value)}>
+        {cvChoices.map((choice) => (
+          <option key={choice.fileName} value={choice.fileName}>
+            {choice.fileName}
+          </option>
+        ))}
+      </select>
+    );
+  }
   if (field.kind === 'checkbox') return <span className="form-value form-value-fixed">{shownValue(row)}</span>;
   if (field.kind === 'checkbox-group') {
     const chosen = new Set(groupPositions(row.value));

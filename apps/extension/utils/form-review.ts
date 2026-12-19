@@ -76,10 +76,13 @@ export function isEdited(row: ReviewRow): boolean {
   return row.proposed !== null && row.value !== row.proposed;
 }
 
-/** What the user approves: the ticked fields with their values; a value already there is replaced only so. */
+/**
+ * What the user approves: the ticked fields with their values; a value already there is replaced only so.
+ * A file is written apart, once its PDF is made (`fileWrite`).
+ */
 export function rowsToWrites(rows: ReviewRow[]): FormFillWrite[] {
   return rows
-    .filter((row) => row.selected && row.group !== 'yours' && row.value.trim() !== '')
+    .filter((row) => row.selected && row.group !== 'yours' && row.value.trim() !== '' && row.field.unsupported !== 'file')
     .map((row) => ({ fieldId: row.field.id, value: row.value, overwrite: row.field.filled === true }));
 }
 

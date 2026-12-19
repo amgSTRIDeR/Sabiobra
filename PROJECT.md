@@ -330,8 +330,8 @@ A separate button outside skills. **Goal:** propose and safely fill an applicati
 | Supported | Not supported (marked `unsupported`, filled manually) |
 | --- | --- |
 | Standard HTML forms; React/Vue/Angular controlled inputs | Closed Shadow DOM, canvas-based widgets |
-| Native `select`, radio and checkbox groups; custom selects and autocompletes, by the text of their option (ADR 0010) | Date pickers and other widgets that open a dialog |
-| Open Shadow DOM | File upload — the user attaches the CV |
+| Native `select`, radio and checkbox groups (select all that apply); custom selects and autocompletes, by the text of their option (ADR 0010) | Date pickers and other widgets that open a dialog |
+| Open Shadow DOM; a CV PDF in a file input, under Check before filling (ADR 0010) | Other file uploads, and drop zones without a usable file input — the user attaches them |
 | Same-origin iframes | Multi-step navigation — the user moves on and runs Autofill again |
 | Cross-origin iframes after a per-origin grant | CAPTCHA and anti-bot challenges |
 
