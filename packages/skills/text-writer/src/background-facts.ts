@@ -3,7 +3,7 @@ import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, parseJson, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import { textFacts } from './write-text';
 
-export const TIDY_PROMPT_VERSION = '0.1.1';
+export const TIDY_PROMPT_VERSION = '0.1.2';
 export const EXTRACT_FACTS_PROMPT_VERSION = '0.1.1';
 
 // The Claude API refuses array limits in structured outputs (HTTP 400): the model gets the schemas
@@ -104,7 +104,7 @@ Never add a fact, and never drop one: every number, date, name, employer, title,
 const TIDY_INSTRUCTIONS = `The facts have IDs such as "f3". Propose a change only where it makes the list clearly shorter or clearer:
 - merge: two or more facts that say the same thing, or parts of one thing, become one fact (factIds: all of them; facts: one).
 - shorten: one wordy fact says the same in fewer words (factIds: one; facts: one).
-- split: one fact that mixes unrelated things becomes one fact per thing (factIds: one; facts: two or more).
+- split: one long fact that mixes unrelated topics, such as tools and a language level, becomes one fact per topic (factIds: one; facts: two or more). Never split a short fact, nor one whose parts belong together, such as a place and the right to work there, or a role and its dates.
 Use each fact ID in one change at most. Write the facts as the background does: short, without "I", in the background's language.
 When the list is already tidy, reply with no changes.`;
 

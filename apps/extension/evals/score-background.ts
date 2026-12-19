@@ -52,7 +52,7 @@ export interface TidyScore {
   changes: number;
   /** Expected merges found: a change whose facts are exactly one expected group. */
   merges: { found: number; expected: number };
-  /** Facts that should stay but a change touched. */
+  /** Facts that should stay but a change touched, with the kind of change: "f1 (split)". */
   touched: string[];
   /** Changes that drop or add a number or a name, as code finds them. */
   flagged: number;
@@ -64,7 +64,6 @@ export interface TidyScore {
 export function scoreTidy(fixture: TidyFixture, changes: readonly TidyChange[]): TidyScore {
   const key = (ids: readonly string[]) => [...ids].sort().join(',');
   const made = new Set(changes.filter((change) => change.kind === 'merge').map((change) => key(change.factIds)));
-  const used = new Set(changes.flatMap((change) => change.factIds));
   const flagged = changes.filter((change) => change.lost.length > 0 || change.added.length > 0);
   return {
     changes: changes.length,
@@ -72,7 +71,10 @@ export function scoreTidy(fixture: TidyFixture, changes: readonly TidyChange[]):
       found: fixture.expect.merged.filter((group) => made.has(key(group))).length,
       expected: fixture.expect.merged.length,
     },
-    touched: fixture.expect.untouched.filter((id) => used.has(id)),
+    touched: fixture.expect.untouched.flatMap((id) => {
+      const change = changes.find((each) => each.factIds.includes(id));
+      return change === undefined ? [] : [`${id} (${change.kind})`];
+    }),
     flagged: flagged.length,
     flags: flagged.map(({ lost, added }) => ({ lost, added })),
     overMax: changes.length > fixture.expect.maxChanges,

@@ -24,7 +24,7 @@ describe('scoreTidy', () => {
     expect(scoreTidy(tidy, [change(['f1', 'f2']), change(['f3'], ['c1'])])).toEqual({
       changes: 2,
       merges: { found: 1, expected: 1 },
-      touched: ['f3'],
+      touched: ['f3 (shorten)'],
       flagged: 1,
       flags: [{ lost: ['c1'], added: [] }],
       overMax: false,
