@@ -31,7 +31,7 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
   return (
     <TimelineStep mark={view?.mark ?? 'idle'} title="Fit" last={last}>
       {view === null ? (
-        <p className="note">No verdict: add a background or criteria in settings.</p>
+        <p className="note">No verdict: add a background or criteria in Profile.</p>
       ) : (
         <div className="verdict" role="status">
           <span className={`verdict-lamp lamp-${view.mark}`} aria-hidden="true" />

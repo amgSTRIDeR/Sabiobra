@@ -4,7 +4,8 @@
  * Settings are read and filled in longer than a run, so their themes are quiet (canvas page
  * "Settings", variant B): three near-neutral levels (page, zone, field), text as strong as in the
  * panel, every field with a visible edge, and the accent only on the main action and focus. The
- * panel sets data-view="settings" on <html> while they are shown.
+ * panel sets data-view="settings" on <html> while they, or the Profile, Skills and Library tabs that
+ * share their forms, are shown.
  */
 html:root[data-view="settings"] {
   --bg: #1c1e22;
@@ -33,47 +34,11 @@ html:root[data-view="settings"][data-theme="day"] {
   line-height: 1.5;
 }
 
-/* The tabs stay at the top while a tab scrolls; they scroll sideways when the panel is narrow. */
-.settings .tabs {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  gap: 2px;
-  margin: 0 -20px 16px;
-  padding: 0 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
-}
-.settings .tab {
-  flex: none;
-  min-height: 40px;
-  margin-bottom: -1px;
-  padding: 0 10px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  color: var(--muted);
-  font-weight: 500;
-  cursor: pointer;
-}
-.settings .tab:hover {
-  color: var(--text);
-}
-.settings .tab[aria-selected="true"] {
-  border-bottom-color: var(--cue);
-  color: var(--text);
-  font-weight: 600;
-}
-
 /*
  * Each setting is a zone on a raised surface as wide as the panel, like the skills zone of the run,
  * so the panel edge and the zone do not both take a padding; groups are set apart by a line.
  */
-.settings [role="tabpanel"] > section {
+.settings .page > section {
   margin: 0 -20px 12px;
   padding: 16px 20px 20px;
   background: var(--surface);

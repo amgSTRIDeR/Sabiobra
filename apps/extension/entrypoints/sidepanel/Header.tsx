@@ -3,23 +3,37 @@ import { GearIcon, ThemeSwitch } from '@/components/brand';
 import { Tooltip } from '@/components/Tooltip';
 
 /**
- * Settings on the left, which turns into Back while settings are shown, then the theme switch; the
- * title of the settings on the right. Chrome shows the name and the logo above the panel, so the
- * header does not repeat them (docs/design/side-panel.md).
+ * On the right the theme switch, then Settings. While settings are shown: Back and their title on
+ * the left, the theme switch on the right. Chrome shows the name and the logo above the panel, so
+ * the header does not repeat them (docs/design/side-panel.md).
  */
 export function Header(props: { theme: Theme; settingsOpen: boolean; onSettings: () => void }) {
-  const label = props.settingsOpen ? 'Back to skills' : 'Settings';
+  const { theme, settingsOpen, onSettings } = props;
+  if (settingsOpen) {
+    return (
+      <header className="header">
+        <div className="header-start">
+          <Tooltip text="Back">
+            <button type="button" className="icon-button" aria-label="Back" onClick={onSettings}>
+              <BackIcon />
+            </button>
+          </Tooltip>
+          <h1 className="header-title">Settings</h1>
+        </div>
+        <ThemeSwitch theme={theme} />
+      </header>
+    );
+  }
   return (
-    <header className="header">
+    <header className="header header-end">
       <div className="header-actions">
-        <Tooltip text={label}>
-          <button type="button" className="icon-button" aria-label={label} onClick={props.onSettings}>
-            {props.settingsOpen ? <BackIcon /> : <GearIcon />}
+        <ThemeSwitch theme={theme} />
+        <Tooltip text="Settings">
+          <button type="button" className="icon-button" aria-label="Settings" onClick={onSettings}>
+            <GearIcon />
           </button>
         </Tooltip>
-        <ThemeSwitch theme={props.theme} />
       </div>
-      {props.settingsOpen && <h1 className="header-title">Settings</h1>}
     </header>
   );
 }

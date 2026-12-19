@@ -39,7 +39,11 @@ The "Captured text" preview moves under "Details".
 
 ## Header
 
-Settings (a gear on a raised background, Back while settings are shown) on the left, then the theme switch (sun or moon); the title "Settings" on the right while they are shown. Chrome already shows the name, "Sabiobra – Application Assistant", and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
+The theme switch (sun or moon), then Settings (a gear on a raised background), on the right. While settings are shown: Back and the title "Settings" on the left, the theme switch on the right. Settings hold only Model and Allowed sites (decided 2026-12-19, canvas page "Workspace").
+
+## Tabs
+
+Under the header: Run · Profile · Skills · Library. Run is the skills and the result; Profile, Skills and Library hold the forms that were settings tabs and use the quiet settings tokens. Every tab stays mounted, so a switch never drops unsaved edits. Back in the settings returns to the last tab. Chrome already shows the name, "Sabiobra – Application Assistant", and the logo (Logo A, a zorzal on a lime square) above the panel, so the panel does not repeat them; the logo is the extension icon.
 
 ## Themes
 

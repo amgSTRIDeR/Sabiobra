@@ -221,7 +221,7 @@ function DownloadPdf(props: { document: LetterDocument; style: LetterStyle | nul
       </button>
       {state === 'failed' && (
         <p className="cv-note cv-note-check" role="alert">
-          The PDF could not be made. Try again; if it fails again, check the sample letter in settings.
+          The PDF could not be made. Try again; if it fails again, check the sample letter in Library.
         </p>
       )}
     </>

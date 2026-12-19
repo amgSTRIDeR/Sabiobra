@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
-import type { SettingsTab } from '@/utils/settings-tab';
+import type { PanelView } from '@/utils/panel-view';
 import {
   modelChoiceKey,
   type DocumentLibrary,
@@ -105,10 +105,10 @@ export function JobAnalysis(props: {
   skills: Skill[] | null;
   /** Null while it is read or when it cannot be read: skills that write a CV wait for it. */
   library: DocumentLibrary | null;
-  /** Shows the settings in the panel, on the given tab; on Skills, with the given skill open. */
-  onOpenSettings: (tab: SettingsTab, skillId?: string) => void;
+  /** Shows a tab of the panel or the settings; on Skills, with the given skill open. */
+  onOpen: (view: PanelView, skillId?: string) => void;
 }) {
-  const { tabId, selected, ready, userContext, skills, library, onOpenSettings } = props;
+  const { tabId, selected, ready, userContext, skills, library, onOpen } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   // Autofill shows in place of the result while open; each read of the form has its own number.
   const [formRun, setFormRun] = useState<number | null>(null);
@@ -490,7 +490,7 @@ export function JobAnalysis(props: {
           <div className="zone-head">
             <h2 className="zone-label">Run a skill</h2>
             {skills !== null && skills.length > 0 && (
-              <button type="button" className="link zone-link" onClick={() => onOpenSettings('skills')}>
+              <button type="button" className="link zone-link" onClick={() => onOpen('skills')}>
                 Edit skills
               </button>
             )}
@@ -498,8 +498,8 @@ export function JobAnalysis(props: {
           {skills?.length === 0 && (
             <p>
               No skills yet.{' '}
-              <button type="button" className="link" onClick={() => onOpenSettings('skills')}>
-                Add one in settings
+              <button type="button" className="link" onClick={() => onOpen('skills')}>
+                Add one in Skills
               </button>
             </p>
           )}
@@ -509,11 +509,11 @@ export function JobAnalysis(props: {
               return (
                 // A skill that cannot run opens its settings instead, to fix it there.
                 <span key={skill.id} className="skill-item">
-                  <Tooltip text={problem === null ? skillLine(skill.capabilities) : `${problem} Click to open it in settings.`}>
+                  <Tooltip text={problem === null ? skillLine(skill.capabilities) : `${problem} Click to open it in Skills.`}>
                     <button
                       type="button"
                       className="skill"
-                      onClick={() => (problem === null ? start(skill) : onOpenSettings('skills', skill.id))}
+                      onClick={() => (problem === null ? start(skill) : onOpen('skills', skill.id))}
                       disabled={problem === null && cannotStart}
                     >
                       {problem === null ? (
@@ -534,7 +534,7 @@ export function JobAnalysis(props: {
                     type="button"
                     className="skill-edit"
                     aria-label={`Edit skill "${skill.name}"`}
-                    onClick={() => onOpenSettings('skills', skill.id)}
+                    onClick={() => onOpen('skills', skill.id)}
                   >
                     <PencilIcon />
                   </button>
@@ -566,7 +566,7 @@ export function JobAnalysis(props: {
         </div>
         {!hasProfile && userContext !== null && (
           <p className="note">
-            Without a background or criteria a skill only reads the job's requirements. Add them in settings to check fit.
+            Without a background or criteria a skill only reads the job's requirements. Add them in Profile to check fit.
           </p>
         )}
         {busyElsewhere && (
@@ -595,7 +595,7 @@ export function JobAnalysis(props: {
                 setState({ status: 'done', ...formJob.result, jobId: formJob.id });
                 setReviewing(true);
               },
-              onMakeSkill: () => onOpenSettings('skills'),
+              onMakeSkill: () => onOpen('skills'),
             }}
             job={formJob === null ? null : formJob.label}
             onNotThisJob={() => readForm(false)}
@@ -834,7 +834,7 @@ function JobStep(props: { extraction: JobExtraction; last: boolean }) {
   return (
     <TimelineStep mark="idle" title="Job" last={last}>
       <p className="note">
-        {count} {count === 1 ? 'requirement' : 'requirements'} read. Add a background or criteria in settings to check fit.
+        {count} {count === 1 ? 'requirement' : 'requirements'} read. Add a background or criteria in Profile to check fit.
       </p>
       <details className="details">
         <summary>Job details</summary>

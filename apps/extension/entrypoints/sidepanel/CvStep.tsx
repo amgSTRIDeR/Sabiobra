@@ -165,7 +165,7 @@ function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; company: stri
       console.error(error);
       setState({
         status: 'failed',
-        message: 'The PDF could not be made. Try again; if it fails again, check the base CV in settings.',
+        message: 'The PDF could not be made. Try again; if it fails again, check the base CV in Library.',
       });
     }
   };

@@ -104,7 +104,7 @@ export function FormFill(props: {
     const read = async (): Promise<FormState> => {
       const loaded = await loadFormCard(browser.storage.local);
       if (loaded.status === 'unreadable') {
-        return { status: 'failed', message: 'Your form card could not be read. Open it in settings to fix it.' };
+        return { status: 'failed', message: 'Your form card could not be read. Open it in Profile to fix it.' };
       }
       try {
         const { binding, inspection } = await inspectTabForm(executeScript, tabId);

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useUserContext } from '@/hooks/use-user-context';
-import { SETTINGS_TABS, type SettingsTab } from '@/utils/settings-tab';
+import type { PanelView } from '@/utils/panel-view';
 import { AboutMeEditor } from './AboutMeEditor';
 import { FormCardEditor } from './FormCardEditor';
 import { FormInstructionEditor } from './FormInstructionEditor';
@@ -12,14 +12,17 @@ import { useDocumentLibrary } from './use-document-library';
 import { useSkills } from './use-skills';
 import './settings.css';
 
-/** Every setting, one tab at a time, inside the side panel (PROJECT.md §13). */
-export function Settings(props: {
-  tab: SettingsTab;
-  onTab: (tab: SettingsTab) => void;
+/**
+ * The Profile, Skills and Library tabs and the settings (Model and Allowed sites), inside the side
+ * panel (ADR 0008). One shown at a time; the run is the panel's own.
+ */
+export function Pages(props: {
+  /** The page shown; none while the run is. */
+  view: PanelView;
   /** A skill to open and scroll to on the Skills tab, from its pencil in the run. */
   skillFocus: SkillFocus | null;
 }) {
-  const { tab, onTab, skillFocus } = props;
+  const { view, skillFocus } = props;
   // One library for both tabs: a file deleted in the library shows at once in the skills that use it.
   const library = useDocumentLibrary();
   const skills = useSkills();
@@ -27,32 +30,13 @@ export function Settings(props: {
 
   return (
     <div className="settings">
-      <div className="tabs" role="tablist" aria-label="Settings">
-        {SETTINGS_TABS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`settings-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`settings-panel-${id}`}
-            className="tab"
-            onClick={() => onTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {/* Every tab stays mounted, hidden when not shown, so that a switch never drops unsaved edits. */}
-      <Panel id="model" tab={tab}>
-        <ModelSettings />
-      </Panel>
-      <Panel id="profile" tab={tab}>
+      {/* Every page stays mounted, hidden when not shown, so that a switch never drops unsaved edits. */}
+      <Page id="profile" view={view}>
         <AboutMeEditor state={userContext.state} onSave={userContext.save} />
         <FormCardEditor />
         <FormInstructionEditor />
-      </Panel>
-      <Panel id="skills" tab={tab}>
+      </Page>
+      <Page id="skills" view={view}>
         <SkillsPage
           state={skills.state}
           save={skills.save}
@@ -60,21 +44,25 @@ export function Settings(props: {
           saveLibrary={library.save}
           focus={skillFocus}
         />
-      </Panel>
-      <Panel id="library" tab={tab}>
+      </Page>
+      <Page id="library" view={view}>
         <LibraryPage state={library.state} save={library.save} />
-      </Panel>
-      <Panel id="sites" tab={tab}>
+      </Page>
+      <Page id="settings" view={view}>
+        <ModelSettings />
         <SitesSettings />
-      </Panel>
+      </Page>
     </div>
   );
 }
 
-function Panel(props: { id: SettingsTab; tab: SettingsTab; children: ReactNode }) {
-  const { id, tab, children } = props;
+function Page(props: { id: Exclude<PanelView, 'run'>; view: PanelView; children: ReactNode }) {
+  const { id, view, children } = props;
+  // The settings have no tab: they are named by the header's title.
+  const tab =
+    id === 'settings' ? { role: 'region', 'aria-label': 'Settings' } : { role: 'tabpanel', 'aria-labelledby': `app-tab-${id}` };
   return (
-    <div role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} hidden={tab !== id}>
+    <div className="page" id={`page-${id}`} {...tab} hidden={view !== id}>
       {children}
     </div>
   );

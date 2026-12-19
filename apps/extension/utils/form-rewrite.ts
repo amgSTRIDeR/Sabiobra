@@ -45,12 +45,12 @@ export function restorePrevious(row: ReviewRow): ReviewRow {
 /** "Also add to background": the fact of the note as a new line of Background, once. */
 export async function addToBackground(storage: SettingsStorage, fact: string): Promise<void> {
   const loaded = await loadUserContext(storage);
-  if (loaded.status !== 'loaded') throw new Error('Your background could not be read. Open it in settings to fix it.');
+  if (loaded.status !== 'loaded') throw new Error('Your background could not be read. Open it in Profile to fix it.');
   const line = fact.trim();
   const lines = loaded.context.aboutMe.split('\n').map((each) => each.trim());
   if (line === '' || lines.includes(line)) return;
   const aboutMe = loaded.context.aboutMe.trimEnd() === '' ? line : `${loaded.context.aboutMe.trimEnd()}\n${line}`;
-  if (aboutMe.length > MAX_BACKGROUND_LENGTH) throw new Error('Background is full: shorten it in settings to add this fact.');
+  if (aboutMe.length > MAX_BACKGROUND_LENGTH) throw new Error('Background is full: shorten it in Profile to add this fact.');
   await saveUserContext(storage, { ...loaded.context, aboutMe });
 }
 

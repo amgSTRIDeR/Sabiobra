@@ -6,14 +6,14 @@ import { useUserContext } from '@/hooks/use-user-context';
 import { accessView } from '@/utils/access-view';
 import { PANEL_PORT } from '@/utils/action-icon';
 import { tabResults } from '@/utils/analysis-cache';
-import type { SettingsTab } from '@/utils/settings-tab';
+import { APP_TABS, type AppTab, type PanelView } from '@/utils/panel-view';
 import type { SetupStatus } from '@/utils/setup-status';
 import { useTheme } from '@/components/brand';
 import { Tooltip } from '@/components/Tooltip';
 import { Header } from './Header';
 import { JobAnalysis } from './JobAnalysis';
 import './panel.css';
-import { Settings } from './settings/Settings';
+import { Pages } from './settings/Pages';
 import { useActionShortcut, usePageAccess, useSelectionHint, type PageAccess } from './use-page-access';
 
 export function App() {
@@ -27,22 +27,23 @@ export function App() {
   const theme = useTheme();
   const tabId = access.status === 'granted' ? access.tabId : null;
   const selected = useSelectionHint(tabId);
-  const [view, setView] = useState<'run' | 'settings'>('run');
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>('model');
-  // Settings load on the first visit and then stay mounted, like the run, so neither loses its state.
-  const [settingsVisited, setSettingsVisited] = useState(false);
+  const [view, setView] = useState<PanelView>('run');
+  // The tab Back in the settings returns to.
+  const [lastTab, setLastTab] = useState<AppTab>('run');
+  // The pages load on the first visit and then stay mounted, like the run, so none loses its state.
+  const [pagesVisited, setPagesVisited] = useState(false);
   // The skill to open on the Skills tab; `at` makes the same skill open again on a later click.
   const [skillFocus, setSkillFocus] = useState<{ id: string; at: number } | null>(null);
-  const openSettings = (tab?: SettingsTab, skillId?: string) => {
-    if (tab !== undefined) setSettingsTab(tab);
+  const open = (next: PanelView, skillId?: string) => {
     if (skillId !== undefined) setSkillFocus({ id: skillId, at: Date.now() });
-    setSettingsVisited(true);
-    setView('settings');
+    if (next !== 'settings') setLastTab(next);
+    if (next !== 'run') setPagesVisited(true);
+    setView(next);
   };
 
-  // Settings use the quieter tokens of settings.css while they are shown.
+  // Everything but the run uses the quieter tokens of settings.css: its forms are read longer.
   useEffect(() => {
-    document.documentElement.dataset.view = view;
+    document.documentElement.dataset.view = view === 'run' ? 'run' : 'settings';
   }, [view]);
 
   // While this port is open the toolbar icon asks for a click on tabs the panel cannot read.
@@ -70,11 +71,12 @@ export function App() {
       <Header
         theme={theme}
         settingsOpen={view === 'settings'}
-        onSettings={() => (view === 'settings' ? setView('run') : openSettings())}
+        onSettings={() => open(view === 'settings' ? lastTab : 'settings')}
       />
-      <main className="panel-body" hidden={view !== 'run'}>
-        <SetupLine setup={setup} onOpen={() => openSettings('model')} />
-        {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open settings to see them.</p>}
+      {view !== 'settings' && <AppTabs view={view} onOpen={open} />}
+      <main className="panel-body" id="page-run" role="tabpanel" aria-labelledby="app-tab-run" hidden={view !== 'run'}>
+        <SetupLine setup={setup} onOpen={() => open('settings')} />
+        {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open Skills to see them.</p>}
         <AccessStatus
           key={access.status === 'granted' ? (access.site ?? 'none') : access.status}
           access={access}
@@ -92,16 +94,39 @@ export function App() {
             userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
             skills={skills === 'unreadable' ? null : skills}
             library={library === 'unreadable' ? null : library}
-            onOpenSettings={openSettings}
+            onOpen={open}
           />
         )}
       </main>
-      {settingsVisited && (
-        <main className="panel-body" hidden={view !== 'settings'}>
-          <Settings tab={settingsTab} onTab={setSettingsTab} skillFocus={skillFocus} />
+      {pagesVisited && (
+        <main className="panel-body" hidden={view === 'run'}>
+          <Pages view={view} skillFocus={skillFocus} />
         </main>
       )}
     </>
+  );
+}
+
+/** The panel's tabs under the header (canvas page "Workspace"); Settings open from the header. */
+function AppTabs(props: { view: AppTab; onOpen: (view: PanelView) => void }) {
+  const { view, onOpen } = props;
+  return (
+    <div className="app-tabs" role="tablist" aria-label="Sabiobra">
+      {APP_TABS.map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          id={`app-tab-${id}`}
+          aria-selected={view === id}
+          aria-controls={`page-${id}`}
+          className="app-tab"
+          onClick={() => onOpen(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 
