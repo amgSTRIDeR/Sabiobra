@@ -470,9 +470,13 @@ export function JobAnalysis(props: {
     if (ready !== null && tabId !== null) void run(ready, tabId, skill, fileId, again);
   };
   // The same order as on the Skills tab: a move here is saved over the saved skills, not over an edit there.
-  const order = useDragOrder(skills?.map((skill) => skill.id) ?? [], (id, index) => {
-    void moveStoredSkill(browser.storage.local, id, index);
-  });
+  const order = useDragOrder(
+    skills?.map((skill) => skill.id) ?? [],
+    (id, index) => {
+      void moveStoredSkill(browser.storage.local, id, index);
+    },
+    { byHandle: true },
+  );
   /** Why a skill cannot start: a CV or letter skill needs the library and its files in it; null when it can. */
   const blocked = (skill: Skill): string | null => {
     if (!writesCv(skill) && !writesLetter(skill)) return null;
@@ -522,26 +526,23 @@ export function JobAnalysis(props: {
                       .join(' ')}
                     {...order.item(skill.id, index, skill.name)}
                   >
-                    {skills.length > 1 && (
-                      // The row drags from anywhere; the dots are its cue, and the arrows move it from the keyboard.
-                      <button
-                        type="button"
-                        className="skill-handle"
-                        aria-label={`Move skill "${skill.name}": drag the row, or press the up or down arrow`}
-                        {...order.handle(skill.id, index)}
-                      >
-                        <GripIcon />
-                      </button>
-                    )}
-                    <span className="skill-tile">
-                      <SkillIcon icon={skillIcon(skill)} />
-                    </span>
-                    <span className="skill-text">
-                      <span className="skill-name">{skill.name}</span>
-                      <small className="skill-steps">
-                        {problem === null ? skillLine(skill.capabilities) : `${problem} Fix it in Skills.`}
-                      </small>
-                    </span>
+                    {/* A skill that cannot run opens its settings instead, to fix it there. */}
+                    <button
+                      type="button"
+                      className="skill"
+                      onClick={() => (problem === null ? start(skill) : onOpen('skills', skill.id))}
+                      disabled={problem === null && cannotStart}
+                    >
+                      <span className="skill-tile">
+                        <SkillIcon icon={skillIcon(skill)} />
+                      </span>
+                      <span className="skill-text">
+                        <span className="skill-name">{skill.name}</span>
+                        <small className="skill-steps">
+                          {problem === null ? skillLine(skill.capabilities) : `${problem} Click to fix it in Skills.`}
+                        </small>
+                      </span>
+                    </button>
                     <button
                       type="button"
                       className="skill-edit"
@@ -550,30 +551,15 @@ export function JobAnalysis(props: {
                     >
                       <PencilIcon />
                     </button>
-                    {/* A skill that cannot run opens its settings instead, to fix it there. */}
-                    {problem === null ? (
+                    {skills.length > 1 && (
+                      // The row drags only by its dots, since a click on the row runs the skill.
                       <button
                         type="button"
-                        className="skill-run"
-                        aria-label={`Run "${skill.name}"`}
-                        onClick={() => start(skill)}
-                        disabled={cannotStart}
+                        className="skill-handle"
+                        aria-label={`Move skill "${skill.name}": drag the dots, or press the up or down arrow`}
+                        {...order.handle(skill.id, index)}
                       >
-                        <svg width="12" height="14" viewBox="0 0 10 12" aria-hidden="true">
-                          <path
-                            d="M1.5 1.6v8.8a.8.8 0 0 0 1.2.7l6.6-4.4a.8.8 0 0 0 0-1.4L2.7.9a.8.8 0 0 0-1.2.7z"
-                            fill="currentColor"
-                          />
-                        </svg>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="skill-fix"
-                        aria-label={`Fix "${skill.name}" in Skills`}
-                        onClick={() => onOpen('skills', skill.id)}
-                      >
-                        Fix
+                        <GripIcon size={1.4} />
                       </button>
                     )}
                   </li>

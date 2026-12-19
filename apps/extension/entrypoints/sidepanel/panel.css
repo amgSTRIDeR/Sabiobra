@@ -69,9 +69,8 @@
   color: var(--faint);
 }
 /*
- * Skills are rows (variant A of the canvas page "Skills"): the skill's icon, its name and steps, and a
- * round lime ▶ that runs it. The whole row drags to reorder, so only the ▶ runs: a drag never starts
- * a skill by mistake.
+ * Skills are rows (variant A of the canvas page "Skills"): the skill's icon, its name and steps; a
+ * click on the row runs it. Large dots in the right corner drag it to another place.
  */
 .skill-list {
   display: flex;
@@ -84,47 +83,43 @@
 .skill-item {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 8px 8px 8px 4px;
+  align-items: stretch;
   border: 1px solid var(--line);
   border-radius: 11px;
   box-shadow: 0 2px 0 var(--line);
   background: var(--surface2);
   color: var(--text);
-  cursor: grab;
-  user-select: none;
-}
-.skill-item:active {
-  cursor: grabbing;
 }
 .skill-item:hover {
-  border-color: var(--faint);
+  border-color: var(--cue);
 }
-/* The dots say the row moves; the arrows on them move it from the keyboard. */
-.skill-handle {
+.skill-item:has(> .skill:active) {
+  box-shadow: none;
+  transform: translateY(2px);
+}
+.skill {
   display: flex;
-  flex: none;
+  flex: 1;
   align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 32px;
-  padding: 0;
+  gap: 12px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 4px 8px 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 10px 0 0 10px;
   background: none;
-  color: var(--faint);
-  cursor: inherit;
-  opacity: 0.5;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.skill-handle:focus-visible {
-  opacity: 1;
+.skill:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.skill:focus-visible {
   outline: 2px solid var(--cue);
-  outline-offset: 1px;
-}
-.skill-item:hover .skill-handle {
-  opacity: 1;
+  outline-offset: 2px;
 }
 .skill-tile {
   display: inline-flex;
@@ -156,59 +151,43 @@
 .skill-blocked .skill-steps {
   color: var(--check-text);
 }
-/* The run: a round lime button as big as the tile, always shown. */
-.skill-run {
-  display: inline-flex;
+/* The dots: a grab zone as tall as the row in its right corner, apart from the row by a hairline. */
+.skill-handle {
+  display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
   width: 40px;
-  height: 40px;
-  padding: 0 0 0 3px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 25%);
-  background: var(--lime);
-  color: var(--ink);
-  cursor: pointer;
-}
-.skill-run:hover {
-  filter: brightness(1.08);
-}
-.skill-run:active {
-  box-shadow: none;
-  transform: translateY(2px);
-}
-.skill-run:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-.skill-fix {
-  flex: none;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--check-text);
-  border-radius: 999px;
+  border-left: 1px solid var(--line);
+  border-radius: 0 10px 10px 0;
   background: none;
-  color: var(--check-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+  color: var(--faint);
+  cursor: grab;
+  touch-action: none;
 }
-.skill-run:focus-visible,
-.skill-fix:focus-visible {
+.skill-handle:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.skill-handle:active {
+  cursor: grabbing;
+}
+.skill-handle:focus-visible {
   outline: 2px solid var(--cue);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 /* The pencil shows on hover or keyboard focus, so the rows stay alike at rest. */
 .skill-edit {
+  align-self: center;
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
   width: 28px;
   height: 28px;
+  margin-right: 6px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 999px;
