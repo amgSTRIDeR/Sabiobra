@@ -108,9 +108,15 @@ export function SkillsPage(props: {
   const [leaving, setLeaving] = useState<{ to: string | null } | null>(null);
   const top = useRef<HTMLElement>(null);
   const skills = state.status === 'loaded' ? state.skills : null;
-  const order = useDragOrder(skills?.skills.map((skill) => skill.id) ?? [], (id, index) => {
-    if (skills !== null) void save(moveSkill(skills, id, index));
-  });
+  const order = useDragOrder(
+    skills?.skills.map((skill) => skill.id) ?? [],
+    (id, index) => {
+      if (skills !== null) void save(moveSkill(skills, id, index));
+    },
+    { byHandle: true },
+  );
+  /** The skill whose row asks whether to delete it. */
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   const go = (to: string | null) => {
     setLeaving(null);
@@ -219,32 +225,60 @@ export function SkillsPage(props: {
                 className={['skill-row', ...order.classes(skill.id, index)].join(' ')}
                 {...order.item(skill.id, index, skill.name)}
               >
-                {skills.skills.length > 1 && (
-                  <button
-                    type="button"
-                    className="quiet icon drag-handle"
-                    aria-label={`Move skill "${skill.name}": drag the row, or press the up or down arrow`}
-                    title="Drag the row to change the order"
-                    {...order.handle(skill.id, index)}
-                  >
-                    <GripIcon />
-                  </button>
+                {deleting === skill.id ? (
+                  <div className="row-question" role="alertdialog" aria-label={`Delete skill "${skill.name}"`}>
+                    <span>Delete "{skill.name}"? The library files stay.</span>
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => {
+                        setDeleting(null);
+                        void save(removeSkill(skills, skill.id));
+                      }}
+                    >
+                      Delete
+                    </button>
+                    <button type="button" className="quiet" onClick={() => setDeleting(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <button type="button" className="skill-row-open" onClick={() => go(skill.id)}>
+                      <span className="skill-tile">
+                        <SkillIcon icon={skillIcon(skill)} />
+                      </span>
+                      <span className="skill-row-text">
+                        <b>{skill.name}</b>
+                        <small className={problems.length > 0 ? 'skill-problem' : undefined}>
+                          {problems.length > 0 ? problems[0] : skillLine(skill.capabilities)}
+                        </small>
+                      </span>
+                      {problems.length > 0 && <span className="badge badge-attention">Needs attention</span>}
+                    </button>
+                    <button
+                      type="button"
+                      className="row-delete"
+                      aria-label={`Delete skill "${skill.name}"`}
+                      title="Delete"
+                      onClick={() => setDeleting(skill.id)}
+                    >
+                      <TrashIcon />
+                    </button>
+                    {skills.skills.length > 1 && (
+                      // The row drags only by its dots, since a click on the row opens the skill.
+                      <button
+                        type="button"
+                        className="row-handle"
+                        aria-label={`Move skill "${skill.name}": drag the dots, or press the up or down arrow`}
+                        title="Drag to change the order"
+                        {...order.handle(skill.id, index)}
+                      >
+                        <GripIcon size={1.4} />
+                      </button>
+                    )}
+                  </>
                 )}
-                <button type="button" className="skill-row-open" onClick={() => go(skill.id)}>
-                  <span className="skill-tile">
-                    <SkillIcon icon={skillIcon(skill)} />
-                  </span>
-                  <span className="skill-row-text">
-                    <b>{skill.name}</b>
-                    <small className={problems.length > 0 ? 'skill-problem' : undefined}>
-                      {problems.length > 0 ? problems[0] : skillLine(skill.capabilities)}
-                    </small>
-                  </span>
-                  {problems.length > 0 && <span className="badge badge-attention">Needs attention</span>}
-                  <span className="chevron" aria-hidden="true">
-                    ›
-                  </span>
-                </button>
               </li>
             );
           })}
@@ -252,7 +286,7 @@ export function SkillsPage(props: {
       )}
       <p className="hint-line">
         {skills.skills.length} of {MAX_SKILLS} skills
-        {skills.skills.length > 1 && ' · drag a row to change the order, here or on Run'}
+        {skills.skills.length > 1 && ' · drag the dots to change the order, here or on Run'}
       </p>
       {error !== null && <p role="alert">{error}</p>}
       {creating && <TemplateSheet onCancel={() => setCreating(false)} onCreate={(id) => void create(id)} />}
@@ -750,5 +784,24 @@ function IconPicker(props: { icon: Icon; chosen: boolean; onChoose: (icon: Icon 
         </fieldset>
       )}
     </div>
+  );
+}
+
+/** A bin: deletes the skill, after asking in its row. */
+function TrashIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 13h11l1-13M9 7V4h6v3" />
+    </svg>
   );
 }
