@@ -33,6 +33,15 @@ function userText(messages: Message[]): string {
 }
 
 describe('factChanges', () => {
+  it('does not take the pronoun I for a name', () => {
+    expect(
+      factChanges(['Lives in Lisbon and I can work for companies abroad'], ['Lives in Lisbon; works for companies abroad']),
+    ).toEqual({
+      lost: [],
+      added: [],
+    });
+  });
+
   it('names the numbers and names a rewrite loses or adds, and nothing for plain rewording', () => {
     expect(
       factChanges(['Led migration of 1,200 tests to Playwright in 2023'], ['Led migration of 1,000+ tests to Playwright']),

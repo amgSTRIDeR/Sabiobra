@@ -44,9 +44,11 @@ function tokens(text: string): Token[] {
       found.push({ at: match.index, token: { key: number, carries: true } });
       continue;
     }
-    // A capital that only starts the text says nothing; one inside a word, or later in the text, names something.
+    // A capital that only starts the text says nothing; one inside a word, or later in the text, names
+    // something. The pronoun I is always written with a capital and names nothing.
     const startsText = text.slice(0, match.index).trim() === '';
-    const names = /\p{Lu}/u.test(word.slice(1)) || /\p{N}/u.test(word) || (/^\p{Lu}/u.test(word) && !startsText);
+    const names =
+      word !== 'I' && (/\p{Lu}/u.test(word.slice(1)) || /\p{N}/u.test(word) || (/^\p{Lu}/u.test(word) && !startsText));
     found.push({ at: match.index, token: { key: word.toLowerCase(), carries: names } });
   }
   return found.sort((a, b) => a.at - b.at).map(({ token }) => token);
