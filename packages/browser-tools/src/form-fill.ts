@@ -92,7 +92,7 @@ export async function fillForm(registry: FormRegistry | undefined, request: Form
         ? field.elements[0] && isDropdown(field.elements[0])
           ? await chooseInDropdown(field.elements[0], write.value)
           : await chooseIn(field, write.value)
-        : writeField(field, write.value);
+        : await writeField(field, write.value);
     outcomes.push({ fieldId: write.fieldId, outcome });
   }
   return { status: 'done', outcomes };
@@ -119,12 +119,12 @@ function allows(field: RegisteredField, write: FormFillWrite): boolean {
   }
 }
 
-function writeField(field: RegisteredField, value: string): FieldOutcome {
+async function writeField(field: RegisteredField, value: string): Promise<FieldOutcome> {
   if (field.kind === 'checkbox-group') {
     const targets = (chosenPositions(value, field.elements.length) ?? []).flatMap((position) => field.elements[position] ?? []);
     // Ticks the chosen boxes the way a person would; a box already ticked is left alone, none is unticked.
     for (const target of targets) if (!isChecked(target)) target.click();
-    return targets.length > 0 && targets.every(isChecked) ? 'filled' : 'not_verified';
+    return targets.length > 0 && (await settled(targets)) ? 'filled' : 'not_verified';
   }
   if (field.kind === 'radio-group' || field.kind === 'checkbox') {
     const target = field.elements.find((element) => field.kind === 'checkbox' || choiceValue(element) === value);
@@ -133,7 +133,7 @@ function writeField(field: RegisteredField, value: string): FieldOutcome {
     // and change, which a controlled radio or checkbox needs; an ARIA one is toggled by the page's own
     // click handler. A checked one is left alone.
     if (!isChecked(target)) target.click();
-    return isChecked(target) ? 'filled' : 'not_verified';
+    return (await settled([target])) ? 'filled' : 'not_verified';
   }
 
   const element = field.elements[0] as Control | undefined;
@@ -160,6 +160,16 @@ function attachFile(field: RegisteredField, file: { name: string; data: string }
   input.dispatchEvent(new view.Event('input', { bubbles: true }));
   input.dispatchEvent(new view.Event('change', { bubbles: true }));
   return input.files?.[0]?.name === file.name ? 'filled' : 'not_verified';
+}
+
+/**
+ * Whether the clicked choices show as chosen: an input at once, an ARIA one after the page renders
+ * the click, which a framework may do a moment later.
+ */
+async function settled(targets: HTMLElement[]): Promise<boolean> {
+  if (targets.every(isChecked)) return true;
+  if (targets.every((target) => target.localName === 'input')) return false;
+  return (await waitFor(() => (targets.every(isChecked) ? true : null), 500)) === true;
 }
 
 function takesPdf(accept: string): boolean {

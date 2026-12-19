@@ -246,3 +246,57 @@ describe('readComboboxOptions on a dropdown', () => {
     expect(inspected.inspection.fields[0]?.options).toHaveLength(2);
   });
 });
+
+// Chips drawn as buttons with role="checkbox", side by side in a label with the question and a hint,
+// with no group around them; the page re-renders aria-checked a moment after the click.
+const CHIPS = `
+  <label class="block">
+    <div><span>Which AI tools are in your daily workflow?</span></div>
+    <p>Pick all you actively use, not just tried.</p>
+    <div><div><div class="chips">
+      <button type="button" role="checkbox" aria-checked="true">Claude Code</button>
+      <button type="button" role="checkbox" aria-checked="false">Cursor</button>
+      <button type="button" role="checkbox" aria-checked="false">Codex CLI</button>
+      <button type="button" role="checkbox" aria-checked="false">Other</button>
+    </div></div></div>
+  </label>`;
+
+describe('chips drawn as buttons', () => {
+  it('groups the role="checkbox" buttons of one parent, named by the label around them', () => {
+    document.body.innerHTML = CHIPS;
+    const [tools, ...rest] = inspectForm(document).inspection.fields;
+    expect(rest).toEqual([]);
+    expect(tools).toMatchObject({
+      kind: 'checkbox-group',
+      label: 'Which AI tools are in your daily workflow? Pick all you actively use, not just tried.',
+      options: [
+        { value: 'Claude Code', label: 'Claude Code' },
+        { value: 'Cursor', label: 'Cursor' },
+        { value: 'Codex CLI', label: 'Codex CLI' },
+        { value: 'Other', label: 'Other' },
+      ],
+      filled: true,
+    });
+  });
+
+  it('ticks a chip the page marks a moment after the click, and never the first one through the label', async () => {
+    document.body.innerHTML = CHIPS;
+    document.body.addEventListener(
+      'click',
+      (event) => {
+        // The page's own handler runs after a render; the shared toggle above must not run too.
+        event.stopImmediatePropagation();
+        const chip = (event.target as Element).closest('[role="checkbox"]');
+        if (chip) setTimeout(() => chip.setAttribute('aria-checked', String(chip.getAttribute('aria-checked') !== 'true')), 20);
+      },
+      { capture: true },
+    );
+    registry = registerForm(inspectForm(document), REVISION);
+    await expect(fill(write('f1', '[1,2]', true))).resolves.toMatchObject({ outcomes: [{ outcome: 'filled' }] });
+    expect([...document.querySelectorAll('[aria-checked="true"]')].map((chip) => chip.textContent)).toEqual([
+      'Claude Code',
+      'Cursor',
+      'Codex CLI',
+    ]);
+  });
+});

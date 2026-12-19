@@ -237,15 +237,24 @@ function isAriaChoice(element: HTMLElement): boolean {
   return (role === 'radio' || role === 'checkbox') && !isControl(element) && element.querySelector(FIELD_SELECTOR) === null;
 }
 
-/** The element that holds the choices of one question: a radiogroup, or for checkboxes a group or a list. */
+/**
+ * The element that holds the choices of one question: a radiogroup, or for checkboxes a group or a
+ * list; without one, the parent the choices sit in side by side, as chips are drawn.
+ */
 function choiceContainer(element: HTMLElement): Element | null {
-  return element.getAttribute('role') === 'radio'
-    ? element.closest('[role="radiogroup"]')
-    : element.closest('[role="group"], [role="list"], [role="radiogroup"]');
+  const role = element.getAttribute('role') ?? '';
+  const named =
+    role === 'radio'
+      ? element.closest('[role="radiogroup"]')
+      : element.closest('[role="group"], [role="list"], [role="radiogroup"]');
+  if (named) return named;
+  const parent = element.parentElement;
+  return parent && ariaChoicesIn(parent, role, true) > 1 ? parent : null;
 }
 
-function ariaChoicesIn(container: Element): number {
-  return [...container.querySelectorAll<HTMLElement>('[role="checkbox"]')].filter(isAriaChoice).length;
+function ariaChoicesIn(container: Element, role = 'checkbox', ownOnly = false): number {
+  const choices = ownOnly ? [...container.children] : [...container.querySelectorAll(`[role="${role}"]`)];
+  return choices.filter((choice) => choice.getAttribute('role') === role && isAriaChoice(choice as HTMLElement)).length;
 }
 
 /** Whether a radio or checkbox, an input or an ARIA one, is chosen. */
@@ -264,8 +273,11 @@ function ariaChoiceLabel(element: HTMLElement, document: Document): string {
   if (aria !== '') return aria;
   const byIds = labelledBy(element, document);
   if (byIds !== '') return byIds;
+  // Its own text first: a label around it may hold the question and the other choices too.
+  const own = cleanLabel(element.textContent ?? '');
+  if (own !== '') return own;
   const label = element.closest('label');
-  return cleanLabel(textOf(label ?? element));
+  return label ? cleanLabel(textOf(label)) : '';
 }
 
 function ariaBase(label: string, required: boolean) {
@@ -284,8 +296,13 @@ function describeAriaCheckbox(element: HTMLElement, document: Document): Omit<Fo
 }
 
 function startAriaGroup(element: HTMLElement, container: Element | null, document: Document): Omit<FormField, 'id'> {
+  // A label around the choices holds the question; its text leaves the choices out when they are buttons.
+  const around = container?.closest('label');
   const label = container
-    ? labelledBy(container, document) || cleanLabel(container.getAttribute('aria-label') ?? '') || textBefore(container)
+    ? labelledBy(container, document) ||
+      cleanLabel(container.getAttribute('aria-label') ?? '') ||
+      (around ? cleanLabel(textOf(around)) : '') ||
+      textBefore(container)
     : textBefore(element);
   const required = container?.getAttribute('aria-required') === 'true' || element.getAttribute('aria-required') === 'true';
   const base = ariaBase(label, required);
