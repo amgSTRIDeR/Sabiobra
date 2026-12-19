@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, type RefObject, useRef } from 'react';
 import type { Verdict } from '@sabiobra/job-analyzer';
 import { Tooltip } from '@/components/Tooltip';
 import type { FitReport } from '@/utils/check-fit';
@@ -11,6 +11,7 @@ import {
   type SkillsCheck,
   type SoftMark,
 } from '@/utils/fit-checks';
+import { type FitHighlight, fitHighlights } from '@/utils/fit-highlights';
 import { type FitOverall, fitOverall } from '@/utils/fit-overall';
 import { ExtractionView, Sources } from './ExtractionView';
 import { TimelineStep, type Mark } from './Timeline';
@@ -47,6 +48,20 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
   const checks = fitChecks(report);
   const overall = fitOverall(report);
   const view = verdict === null ? null : VERDICTS[verdict.verdict];
+  const highlights = view === null ? [] : fitHighlights(checks);
+  const lines = {
+    eligibility: useRef<HTMLDetailsElement>(null),
+    criteria: useRef<HTMLDetailsElement>(null),
+    skills: useRef<HTMLDetailsElement>(null),
+  };
+  // A key point opens the check it comes from and brings it into view.
+  const openLine = (section: FitHighlight['section']) => {
+    const line = lines[section].current;
+    if (line === null) return;
+    line.open = true;
+    line.scrollIntoView({ block: 'nearest' });
+    line.querySelector('summary')?.focus();
+  };
   return (
     <TimelineStep mark={view?.mark ?? 'idle'} title="Fit" last={last}>
       {view === null ? (
@@ -62,9 +77,9 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
           </div>
         </div>
       )}
-      {checks.stop !== null && (
+      {highlights.length > 0 && <KeyPoints highlights={highlights} onOpen={openLine} />}
+      {checks.stop !== null && (checks.stop.after !== null || notWritten.length > 0) && (
         <div className="stop">
-          <Items items={[checks.stop.reason]} quoted={checks.open === 'eligibility'} />
           {checks.stop.after !== null && <p className="check-note">{checks.stop.after}</p>}
           {notWritten.length > 0 && (
             <p className="check-note">
@@ -77,12 +92,12 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
       {(checks.eligibility !== null || checks.criteria !== null || checks.skills !== null) && (
         <div className="checks">
           {checks.eligibility !== null && (
-            <Check label="Eligibility" section={checks.eligibility} open={checks.open === 'eligibility'}>
+            <Check label="Eligibility" section={checks.eligibility} open={checks.open === 'eligibility'} line={lines.eligibility}>
               <Items items={checks.eligibility.items} quoted />
             </Check>
           )}
           {checks.criteria !== null && (
-            <Check label="Criteria" section={checks.criteria} open={checks.open === 'criteria'}>
+            <Check label="Criteria" section={checks.criteria} open={checks.open === 'criteria'} line={lines.criteria}>
               {(checks.criteria.groups ?? []).map((group) => (
                 <div key={group.level} className="check-group">
                   <p className="check-group-head">
@@ -98,7 +113,7 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
             </Check>
           )}
           {checks.skills !== null && (
-            <SkillsLine skills={checks.skills} open={checks.open === 'skills'}>
+            <SkillsLine skills={checks.skills} open={checks.open === 'skills'} line={lines.skills}>
               <SkillsBody skills={checks.skills} />
             </SkillsLine>
           )}
@@ -113,10 +128,16 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
 }
 
 /** One check as a line that opens to its items. */
-function Check(props: { label: string; section: CheckSection; open: boolean; children: ReactNode }) {
-  const { label, section, open, children } = props;
+function Check(props: {
+  label: string;
+  section: CheckSection;
+  open: boolean;
+  line: RefObject<HTMLDetailsElement | null>;
+  children: ReactNode;
+}) {
+  const { label, section, open, line, children } = props;
   return (
-    <details className="check" open={open}>
+    <details className="check" open={open} ref={line}>
       <summary className="check-head">
         <StatusIcon status={section.soft ?? section.status} />
         <span className="check-label">{label}</span>
@@ -128,10 +149,15 @@ function Check(props: { label: string; section: CheckSection; open: boolean; chi
   );
 }
 
-function SkillsLine(props: { skills: SkillsCheck; open: boolean; children: ReactNode }) {
-  const { skills, open, children } = props;
+function SkillsLine(props: {
+  skills: SkillsCheck;
+  open: boolean;
+  line: RefObject<HTMLDetailsElement | null>;
+  children: ReactNode;
+}) {
+  const { skills, open, line, children } = props;
   return (
-    <details className="check" open={open}>
+    <details className="check" open={open} ref={line}>
       <summary className="check-head">
         {/* The skills score never decides the verdict, so it has no status colour. */}
         <span className="status status-neutral" aria-hidden="true" />
@@ -155,6 +181,32 @@ function SkillsLine(props: { skills: SkillsCheck; open: boolean; children: React
       </summary>
       <div className="check-body">{children}</div>
     </details>
+  );
+}
+
+/**
+ * Two to four key points under the verdict, picked by code (canvas page "Workspace"): each names
+ * where it comes from and opens that check.
+ */
+function KeyPoints(props: { highlights: FitHighlight[]; onOpen: (section: FitHighlight['section']) => void }) {
+  return (
+    <ul className="key-points" aria-label="Key points">
+      {props.highlights.map(({ item, section, where }) => (
+        <li key={`${section}-${item.id}`}>
+          <button type="button" className="key-point" onClick={() => props.onOpen(section)}>
+            <StatusIcon status={item.soft ?? item.status} />
+            <span className="key-point-text">
+              <strong>{section === 'eligibility' ? `“${item.title}”` : item.title}</strong>
+              {item.soft !== undefined && (
+                <small className={`check-soft soft-${item.soft.replace('_', '-')}`}> {STATUS_TEXT[item.soft]}</small>
+              )}{' '}
+              <span className="key-point-detail">{item.quote !== '' ? `“${item.quote}”` : item.detail}</span>
+            </span>
+            <span className="key-point-where">{where}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

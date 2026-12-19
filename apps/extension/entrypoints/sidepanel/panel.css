@@ -308,7 +308,56 @@
 }
 .stop > p {
   margin: 0;
-  padding-left: 26px;
+}
+/* Two to four key points under the verdict; each opens the check it comes from. */
+.key-points {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.key-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.key-point:hover {
+  background: var(--surface2);
+}
+.key-point:focus-visible {
+  outline: 2px solid var(--cue);
+  outline-offset: -2px;
+}
+.key-point-text {
+  flex: 1;
+  min-width: 0;
+}
+.key-point-text strong {
+  font-weight: 600;
+}
+.key-point-detail {
+  color: var(--muted);
+}
+.key-point-where {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--faint);
+  white-space: nowrap;
 }
 .checks {
   width: 100%;
