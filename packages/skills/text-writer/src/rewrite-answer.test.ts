@@ -44,6 +44,11 @@ describe('buildRewriteRequest', () => {
     expect(text).toContain('Answer briefly.');
     expect(request.messages[0]?.content).toContain('only this answer');
   });
+
+  it('sends the job the form is for, when there is one', () => {
+    const job = { title: 'Senior Frontend Engineer', company: 'Northwind', requirements: [] };
+    expect(userText(buildRewriteRequest({ ...input, job }, 'model-x').messages)).toContain('"company":"Northwind"');
+  });
 });
 
 describe('parseRewrite', () => {

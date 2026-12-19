@@ -67,9 +67,12 @@ export function FormFill(props: {
   rewrite: RewriteAnswer | null;
   /** The CV tailored for this job, then the library's (ADR 0010). */
   cvChoices: readonly CvChoice[];
+  /** The current job the form applies to, by name; null when there is none or the user said it is another. */
+  job: string | null;
+  onNotThisJob: () => void;
   onReadAgain: () => void;
 }) {
-  const { tabId, answerQuestions, rewrite, cvChoices, onReadAgain } = props;
+  const { tabId, answerQuestions, rewrite, cvChoices, job, onNotThisJob, onReadAgain } = props;
   const [state, setState] = useState<FormState>({ status: 'reading' });
   // Read once per mount: a fact added to Background changes the function, not the form.
   const answerRef = useRef(answerQuestions);
@@ -251,6 +254,14 @@ export function FormFill(props: {
       <ShowField.Provider value={show}>
         {read}
         <TimelineStep mark="cue" title="Fill" last>
+          {job !== null && (
+            <p className="note">
+              For <strong>{job}</strong> ·{' '}
+              <button type="button" className="link" disabled={busy} onClick={onNotThisJob}>
+                Not this job
+              </button>
+            </p>
+          )}
           <p className="form-warn">
             <InfoIcon />
             <span>Filling can start the site's own scripts. Nothing is submitted: you send the form yourself.</span>

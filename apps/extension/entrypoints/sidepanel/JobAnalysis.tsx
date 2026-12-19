@@ -40,7 +40,7 @@ import { answerForm, rewriteAnswer } from '@sabiobra/text-writer';
 import { loadFormInstruction } from '@/utils/form-instruction';
 import { addToBackground } from '@/utils/form-rewrite';
 import { attachChoices, type CvChoice } from '@/utils/form-attach';
-import { type CurrentJob, currentJobOf, jobParts, saveCurrentJob, updateCurrentJob } from '@/utils/current-job';
+import { type CurrentJob, currentJobOf, jobForForm, jobParts, saveCurrentJob, updateCurrentJob } from '@/utils/current-job';
 import { useCurrentJob } from '@/hooks/use-current-job';
 import { tailoredFileName } from '@/utils/cv-file-name';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
@@ -121,6 +121,14 @@ export function JobAnalysis(props: {
     setFormRun(null);
     setState({ status: 'done', ...job.result, jobId: job.id });
   };
+  // The form applies to the current job unless the user said it does not; a new read of the form asks again.
+  const [formJobOff, setFormJobOff] = useState(false);
+  const formJob = formJobOff ? null : (currentJob ?? null);
+  const job = useMemo(() => (formJob === null ? null : jobForForm(formJob)), [formJob]);
+  const readForm = (withJob = true) => {
+    setFormJobOff(!withJob);
+    setFormRun((run) => (run ?? 0) + 1);
+  };
   // The form's questions go to the user's model with Background and the instruction for forms (ADR 0010).
   const aboutMe = userContext?.aboutMe ?? '';
   const answerQuestions = useMemo<AnswerQuestions | null>(() => {
@@ -130,9 +138,9 @@ export function JobAnalysis(props: {
       await checkProviderAccess([model], ready.providers, hasPermission);
       const instruction = await loadFormInstruction(browser.storage.local);
       const generate = generateFor(model, buildProviders(ready.providers));
-      return answerForm(generate, { questions, aboutMe, instruction, page: null }, model.model, signal);
+      return answerForm(generate, { questions, aboutMe, instruction, page: null, job }, model.model, signal);
     };
-  }, [ready, aboutMe]);
+  }, [ready, aboutMe, job]);
   const rewrite = useMemo<RewriteAnswer | null>(() => {
     if (ready === null) return null;
     const model = ready.models['text-writer.form'];
@@ -142,7 +150,7 @@ export function JobAnalysis(props: {
       const generate = generateFor(model, buildProviders(ready.providers));
       const rewritten = await rewriteAnswer(
         generate,
-        { question, current, note, aboutMe, instruction, page: null },
+        { question, current, note, aboutMe, instruction, page: null, job },
         model.model,
         signal,
       );
@@ -150,7 +158,7 @@ export function JobAnalysis(props: {
       await addToBackground(browser.storage.local, rewritten.noteFact);
       return { ...rewritten, added: true };
     };
-  }, [ready, aboutMe]);
+  }, [ready, aboutMe, job]);
 
   const running = useSyncExternalStore(subscribe, getRunning);
   const ownRunning = running !== null && running.meta.tabId === tabId ? running : null;
@@ -522,7 +530,7 @@ export function JobAnalysis(props: {
             type="button"
             className="site-button site-allow"
             disabled={tabId === null || working || busyElsewhere}
-            onClick={() => setFormRun((run) => (run ?? 0) + 1)}
+            onClick={() => readForm()}
           >
             <FormIcon />
             Fill form
@@ -550,8 +558,10 @@ export function JobAnalysis(props: {
             tabId={tabId}
             answerQuestions={answerQuestions}
             rewrite={rewrite}
-            cvChoices={attachChoices(tailoredCv(state), library)}
-            onReadAgain={() => setFormRun((run) => (run ?? 0) + 1)}
+            cvChoices={attachChoices(formJob === null ? null : tailoredCv(formJob.result), library)}
+            job={formJob === null ? null : formJob.label}
+            onNotThisJob={() => readForm(false)}
+            onReadAgain={() => readForm(!formJobOff)}
           />
         </section>
       )}
@@ -684,8 +694,7 @@ export function JobAnalysis(props: {
  * The CV tailored in this panel's run, as the user left it, to attach to a form; null without one,
  * or while a changed fact blocks its download (ADR 0007).
  */
-function tailoredCv(state: AnalysisState): CvChoice | null {
-  if (state.status !== 'done') return null;
+function tailoredCv(state: TabResult): CvChoice | null {
   const cv = state.result.cv;
   if (cv === null || cv === undefined || cv.status !== 'written') return null;
   const document = state.cvDraft?.document ?? cv.tailored.document;

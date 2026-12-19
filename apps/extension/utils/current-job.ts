@@ -1,3 +1,4 @@
+import type { TextJob } from '@sabiobra/text-writer';
 import type { TabResult } from './analysis-cache';
 import type { SettingsStorage } from './model-setting';
 import { jobSubject, subjectLine } from './result-subject';
@@ -69,4 +70,14 @@ export async function updateCurrentJob(
   const job = await loadCurrentJob(storage);
   if (job === null || job.id !== id) return;
   await saveCurrentJob(storage, { ...job, result: change(job.result) });
+}
+
+/** What the form's answers may say about the job: its title, company and requirements. */
+export function jobForForm(job: CurrentJob): TextJob {
+  const { extraction } = job.result.result.kind === 'fit' ? job.result.result.report : job.result.result;
+  return {
+    title: extraction.title?.text ?? null,
+    company: extraction.company?.text ?? null,
+    requirements: extraction.requirements.map(({ text, importance }) => ({ text, importance })),
+  };
 }

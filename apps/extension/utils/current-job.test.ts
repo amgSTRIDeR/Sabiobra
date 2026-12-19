@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TabResult } from './analysis-cache';
-import { currentJobOf, jobParts, loadCurrentJob, saveCurrentJob, updateCurrentJob } from './current-job';
+import { currentJobOf, jobParts, loadCurrentJob, saveCurrentJob, updateCurrentJob, jobForForm } from './current-job';
 import type { SettingsStorage } from './model-setting';
 
 function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage & { data: Record<string, unknown> } {
@@ -101,5 +101,25 @@ describe('updateCurrentJob', () => {
     await updateCurrentJob(storage, job.id, (result) => ({ ...result, textDraft: 'kept' }));
 
     await expect(loadCurrentJob(storage)).resolves.toMatchObject({ id: job.id, result: { textDraft: 'kept' } });
+  });
+});
+
+describe('jobForForm', () => {
+  it('gives the model the title, the company and the requirements of the job', () => {
+    const job = currentJobOf(
+      tabResult({
+        extraction: {
+          title: { text: 'Senior Frontend Engineer' },
+          company: { text: 'Northwind' },
+          requirements: [{ text: 'React', importance: 'required', sourceBlockIds: ['b3'] }],
+        },
+      } as never),
+    );
+
+    expect(jobForForm(job)).toEqual({
+      title: 'Senior Frontend Engineer',
+      company: 'Northwind',
+      requirements: [{ text: 'React', importance: 'required' }],
+    });
   });
 });

@@ -81,6 +81,16 @@ describe('buildFormRequest', () => {
     expect(request.responseSchema).toBeDefined();
   });
 
+  it('sends the job the form is for, when there is one', () => {
+    const job = {
+      title: 'Senior Frontend Engineer',
+      company: 'Northwind',
+      requirements: [{ text: 'React', importance: 'required' }],
+    };
+    expect(userText(buildFormRequest({ ...input, job }, 'model-x').messages)).toContain('"company":"Northwind"');
+    expect(userText(request.messages)).not.toContain('"job"');
+  });
+
   it('uses the default instruction when the user has none, and the user\x27s own otherwise', () => {
     expect(userText(request.messages)).toContain(DEFAULT_FORM_INSTRUCTION.split('\n')[0]);
     const own = buildFormRequest({ ...input, instruction: 'Answer in one sentence.' }, 'model-x');
