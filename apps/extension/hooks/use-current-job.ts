@@ -9,12 +9,12 @@ export function useCurrentJob(): CurrentJob | null | undefined {
     let latest = 0;
     const read = () => {
       const run = ++latest;
-      void loadCurrentJob(browser.storage.session).then((loaded) => {
+      void loadCurrentJob(browser.storage.local).then((loaded) => {
         if (!disposed && run === latest) setJob(loaded);
       });
     };
     const onChanged = (changes: Record<string, unknown>, area: string) => {
-      if (area === 'session' && CURRENT_JOB_KEY in changes) read();
+      if (area === 'local' && CURRENT_JOB_KEY in changes) read();
     };
     read();
     browser.storage.onChanged.addListener(onChanged);

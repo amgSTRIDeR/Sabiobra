@@ -1,5 +1,6 @@
 import { z } from '@sabiobra/contracts/zod';
 import type { BackupStorage } from './backup';
+import { CURRENT_JOB_KEY } from './current-job';
 import { LIBRARY_KEY } from './document-library';
 import { CARD_KEY } from './form-card';
 import { INSTRUCTION_KEY } from './form-instruction';
@@ -14,7 +15,15 @@ import { CONTEXT_KEY } from './user-context';
  * allowed sites are shared by all profiles and never move.
  */
 export const PROFILES_KEY = 'profiles';
-export const PROFILE_DATA_KEYS: string[] = [CONTEXT_KEY, CARD_KEY, INSTRUCTION_KEY, LIBRARY_KEY, SKILLS_KEY, SETUP_KEY];
+export const PROFILE_DATA_KEYS: string[] = [
+  CONTEXT_KEY,
+  CARD_KEY,
+  INSTRUCTION_KEY,
+  LIBRARY_KEY,
+  SKILLS_KEY,
+  SETUP_KEY,
+  CURRENT_JOB_KEY,
+];
 export const MAX_PROFILES = 20;
 const FIRST_PROFILE = 'Job search';
 

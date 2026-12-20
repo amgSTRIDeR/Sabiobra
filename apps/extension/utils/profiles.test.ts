@@ -78,6 +78,20 @@ describe('switchProfile', () => {
     expect((await loadProfiles(storage)).activeId).toBe(dota);
   });
 
+  // ADR 0011: the last context belongs to the profile it was read in.
+  it('keeps each profile its own last context', async () => {
+    const { data, storage } = memoryStorage(today);
+    const jobs = (await ensureProfiles(storage)).activeId;
+    const dota = (await createProfile(storage, 'Dota')).id;
+    const context = { version: 2, id: 'job-1', label: 'Senior Frontend Engineer' };
+    await storage.set({ 'profile.lastContext': context });
+
+    await switchProfile(storage, dota);
+    expect(data['profile.lastContext']).toBeUndefined();
+    await switchProfile(storage, jobs);
+    expect(data['profile.lastContext']).toEqual(context);
+  });
+
   // A switch cut short (the browser closed) is finished by the next one, never mixing two profiles.
   it('finishes a switch that was cut short after the index named the new profile', async () => {
     const { data, storage } = memoryStorage(today);

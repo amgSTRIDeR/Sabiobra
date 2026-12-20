@@ -42,7 +42,16 @@ import { answerForm, rewriteAnswer } from '@sabiobra/text-writer';
 import { loadFormInstruction } from '@/utils/form-instruction';
 import { addToBackground } from '@/utils/form-rewrite';
 import { attachChoices, type CvChoice, cvSkills } from '@/utils/form-attach';
-import { type CurrentJob, currentJobOf, jobForForm, jobParts, saveCurrentJob, updateCurrentJob } from '@/utils/current-job';
+import {
+  contextAge,
+  type CurrentJob,
+  currentJobOf,
+  jobForForm,
+  jobParts,
+  pageTextKept,
+  saveCurrentJob,
+  updateCurrentJob,
+} from '@/utils/current-job';
 import { useCurrentJob } from '@/hooks/use-current-job';
 import { tailoredFileName } from '@/utils/cv-file-name';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
@@ -115,7 +124,7 @@ export function JobAnalysis(props: {
   const currentJob = useCurrentJob();
   /** The user's edits reach the current job when the shown result is it. */
   const keepInJob = (change: (result: TabResult) => TabResult) => {
-    if (state.status === 'done' && state.jobId !== undefined) void updateCurrentJob(browser.storage.session, state.jobId, change);
+    if (state.status === 'done' && state.jobId !== undefined) void updateCurrentJob(browser.storage.local, state.jobId, change);
   };
   /** The edits reach this tab's result only when the shown result is it, not a job opened from elsewhere. */
   const keepForTab = (change: (result: TabResult) => TabResult) => {
@@ -153,7 +162,7 @@ export function JobAnalysis(props: {
       signal,
     );
     const done: TabResult = { ...formJob.result, skill, result: { ...result, cv: { ...outcome, usage } }, cvDraft: null };
-    await saveCurrentJob(browser.storage.session, { ...formJob, result: done });
+    await saveCurrentJob(browser.storage.local, { ...formJob, result: done });
     return tailoredFileName(outcome.fileName, company(result));
   };
   // The form's questions go to the user's model with Background and the instruction for forms (ADR 0010).
@@ -211,9 +220,9 @@ export function JobAnalysis(props: {
       };
       // The job the user works on now, for the form and other pages; a joined run was saved by the one that started it.
       if (visit !== null) {
-        const job = currentJobOf(done);
+        const job = currentJobOf(new Date(), done);
         done.jobId = job.id;
-        void saveCurrentJob(browser.storage.session, job);
+        void saveCurrentJob(browser.storage.local, job);
       }
       // Kept even when the user left the tab meanwhile; a joined run was kept by the one that started it.
       if (visit !== null) tabResults.set(meta.tabId, visit, done);
@@ -495,7 +504,7 @@ export function JobAnalysis(props: {
           job={currentJob}
           shown={state.status === 'done' && state.jobId === currentJob.id && formRun === null}
           onOpen={() => openJob(currentJob)}
-          onClear={() => void saveCurrentJob(browser.storage.session, null)}
+          onClear={() => void saveCurrentJob(browser.storage.local, null)}
         />
       )}
       <section className="skills" aria-label="Run a skill">
@@ -729,7 +738,8 @@ export function JobAnalysis(props: {
               <CvStep
                 cv={state.result.cv}
                 company={company(state.result)}
-                busy={cannotStart || state.skill === null}
+                // Another file needs the page again, which a saved context does not keep.
+                busy={cannotStart || state.skill === null || !pageTextKept(state)}
                 draft={state.cvDraft}
                 onDraft={(cvDraft) => {
                   setState((shown) => (shown.status === 'done' ? { ...shown, cvDraft } : shown));
@@ -777,9 +787,7 @@ export function JobAnalysis(props: {
               <p>
                 <small>
                   {state.skill?.name ?? 'Earlier result'} ·{' '}
-                  {state.durationMs === null
-                    ? 'from earlier in this session'
-                    : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
+                  {state.durationMs === null ? 'from earlier' : `done in ${(state.durationMs / 1000).toFixed(1)} s`}
                 </small>
               </p>
               <UsageView usage={runUsage(state.result)} earlierRun={state.durationMs === null} />
@@ -819,6 +827,7 @@ function JobLine(props: { job: CurrentJob; shown: boolean; onOpen: () => void; o
         {job.label}
       </span>
       {parts.length > 0 && <span className="job-line-parts">{parts.join(' · ')} ready</span>}
+      <span className="job-line-parts">{contextAge(job.savedAt, new Date())}</span>
       {!shown && (
         <button type="button" className="link" onClick={onOpen}>
           Open
@@ -864,6 +873,15 @@ function runUsage(result: PanelResult): StageUsage[] {
 /** The text the skill read, to check what the model was given. */
 function CapturedText(props: SkillInput) {
   const { scope, capture } = props;
+  if (capture.blocks.length === 0) {
+    return (
+      <p>
+        <small>
+          The page text is not kept with a saved job. Run the skill on the page again to see it, or to pick another file.
+        </small>
+      </p>
+    );
+  }
   return (
     <details>
       <summary>

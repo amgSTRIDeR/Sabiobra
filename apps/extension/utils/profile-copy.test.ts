@@ -58,6 +58,8 @@ const jobs = {
     },
   },
   'user.formInstruction': { version: 1, text: 'Answer briefly.' },
+  // ADR 0011: the last context is never copied, nor exported.
+  'profile.lastContext': { version: 2, id: 'job-1', label: 'Senior Frontend Engineer' },
   'settings.theme': 'day',
   'settings.providers': { anthropic: { apiKey: 'sk-ant-secret' } },
 };

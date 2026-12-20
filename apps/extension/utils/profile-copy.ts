@@ -1,6 +1,7 @@
 import { z } from '@sabiobra/contracts/zod';
 import { type BackupSummary, checkStoredData, MAX_BACKUP_BYTES } from './backup';
 import { LIBRARY_KEY } from './document-library';
+import { CURRENT_JOB_KEY } from './current-job';
 import { CARD_KEY } from './form-card';
 import { INSTRUCTION_KEY } from './form-instruction';
 import type { SettingsStorage } from './model-setting';
@@ -75,7 +76,7 @@ export async function exportProfile(storage: SettingsStorage, id: string, now: D
   const index = await loadProfiles(storage);
   const profile = index.profiles.find((candidate) => candidate.id === id);
   if (profile === undefined) throw new Error(`No profile ${id}`);
-  const data = await loadProfileData(storage, id);
+  const data = withoutLastContext(await loadProfileData(storage, id));
   return { format: PROFILE_FORMAT, version: PROFILE_VERSION, exportedAt: now.toISOString(), name: profile.name, data };
 }
 
@@ -123,5 +124,11 @@ export async function readProfileFile(text: string): Promise<ReadProfileFile> {
 /** Adds the file's profile as a new one, under its name or a free one; the active profile stays. */
 export async function importProfile(storage: SettingsStorage, file: ProfileFile): Promise<Profile> {
   const index = await loadProfiles(storage);
-  return createProfile(storage, freeProfileName(index, file.name), file.data);
+  return createProfile(storage, freeProfileName(index, file.name), withoutLastContext(file.data));
+}
+
+/** The last context stays with the profile it was read in (ADR 0011): never exported or copied. */
+function withoutLastContext(data: ProfileData): ProfileData {
+  const { [CURRENT_JOB_KEY]: _left, ...rest } = data;
+  return rest;
 }

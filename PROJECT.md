@@ -241,7 +241,7 @@ Decided in ADR 0002 (cloud providers) and ADR 0004 (cloud only, one model).
 
 **Background from text, files and links** (ADR 0011, planned). One structured request proposes facts, form fields and links, each with its source; the user accepts each. PDF text comes from pdf.js in any layout. GitHub is read through its public API by code. A site the user gives is read on its exact origin: code lists the site's own links from the page, the user ticks up to 10 sections, code extracts their text. Any open tab, also behind a login, can be added with "Add to Background from this page". Fetched and file text is untrusted data.
 
-**Last context** (ADR 0011, planned). After Analysis or Match the profile keeps the subject line, the extraction, the URL and the time in `chrome.storage.local`; Document, Free and Autofill use it when they have no fresh analysis, and the panel shows which context is used and its age. It replaces the session-only current job.
+**Last context** (ADR 0011). After a run the profile keeps the subject line, the result (extraction or verdict, the CV, letter and text with the user's edits), the URL and the time in `chrome.storage.local`, but not the page text; Autofill uses it, Document and Free will when built, and the panel shows it with its age until the user puts it away. Each profile keeps its own; it is never copied or exported with a profile. It replaced the session-only current job.
 
 ### 9.1. Profile
 
@@ -336,7 +336,7 @@ A separate button outside skills. **Goal:** propose and safely fill an applicati
 
 **Review.** The result lists the fields in four groups: Ready (ticked, model answers marked "guess" where they are one), Check before filling (work authorization, sponsorship, relocation, notice period, availability, salary, demographic and other sensitive questions; never ticked for the user), Already filled (replaced only when ticked) and For you, with the reason. Every proposed value can be edited in place. Only ticked fields are filled. A click on a field's name scrolls the page to it and outlines it for a moment, with no focus, click or value change; it needs no approval.
 
-**Current job.** The job a skill read last, with its CV, letter, text and the user's edits, is kept in session storage and shown in a line under the header on every page; the form applies to it unless the user says "Not this job". Its title, company and requirements go to the model with the questions, its tailored CV is offered for the CV upload, and "Tailor a CV" there runs only the CV step of a CV skill (the one run last by default) for it. The tailored CV is chosen, never ticked (ADR 0010).
+**Current job.** The job a skill read last, with its CV, letter, text and the user's edits, is the profile's last context (below): kept in local storage with the profile, without the page text, and shown in a line under the header on every page with its age; the form applies to it unless the user says "Not this job". Its title, company and requirements go to the model with the questions, its tailored CV is offered for the CV upload, and "Tailor a CV" there runs only the CV step of a CV skill (the one run last by default) for it. The tailored CV is chosen, never ticked (ADR 0010).
 
 | Supported | Not supported (marked `unsupported`, filled manually) |
 | --- | --- |
@@ -365,7 +365,7 @@ A label ending in a star marks a field required; a button that opens a menu (a m
 | Skill | id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID, criteria (ADR 0011) | `chrome.storage.local` |
 | Settings | model, schema versions | `chrome.storage.local` |
 | Provider key | Claude API key — never exported | `chrome.storage.local` |
-| Last context | subject line, extraction, URL, time (ADR 0011, planned) | `chrome.storage.local`, per profile; never copied to another profile |
+| Last context | subject line, result and edits, URL, time; no page text (ADR 0011) | `chrome.storage.local`, per profile; never copied to another profile |
 | Job, drafts, task | saved jobs, CV and letter drafts, task state | Dexie / IndexedDB, when built |
 
 Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and import are in Settings → Your data: a JSON file of the stored records as they are, each with its version; an import is read by the app's own loaders, refused whole when any of the user's data in it cannot be read, and replaces the saved data after a question in place, keeping the key. Full deletion is planned.
