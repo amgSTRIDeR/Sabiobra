@@ -8,6 +8,8 @@ import {
   type TidyKind,
   tidyBackground,
 } from '@sabiobra/text-writer';
+import { MAX_PDF_BYTES, readPdfText } from '@sabiobra/documents';
+import { browserPdfJs } from '@sabiobra/documents/browser';
 import { factsFromText, factsToAdd, textFromFacts, textFromMarkdown } from '@/utils/fact-list';
 import { libraryFileText } from '@/utils/library-text';
 import type { DocumentLibraryState } from './use-document-library';
@@ -25,8 +27,8 @@ type Tool =
   | { name: 'library' }
   | { name: 'running'; what: string; controller: AbortController }
   | { name: 'failed'; message: string }
-  /** Facts the model read from a library file, each ticked or not. */
-  | { name: 'proposed'; fileName: string; facts: ProposedFact[]; ticked: boolean[] }
+  /** Facts the model read from a file or a pasted text (`source` names it), each ticked or not. */
+  | { name: 'proposed'; source: string; facts: ProposedFact[]; ticked: boolean[] }
   /** Changes the model proposed for Background as it was asked about, each accepted or not. */
   | { name: 'tidy'; asked: string; changes: TidyChange[]; accepted: boolean[] };
 
@@ -54,6 +56,24 @@ export function BackgroundTools(props: {
   const busy = tool.name === 'running';
 
   const load = async (picked: File) => {
+    // A PDF goes to the model: its text by lines in any layout, without the CV import's checks.
+    if (picked.type === 'application/pdf' || /\.pdf$/i.test(picked.name)) {
+      if (model === undefined || 'missing' in model) {
+        setTool({
+          name: 'failed',
+          message: `The model reads a PDF. ${model === undefined ? 'The settings are still loading.' : model.missing}`,
+        });
+        return;
+      }
+      if (picked.size > MAX_PDF_BYTES) {
+        setTool({ name: 'failed', message: `${picked.name} is too large: at most 5 MB.` });
+        return;
+      }
+      const read = await readPdfText(new Uint8Array(await picked.arrayBuffer()), browserPdfJs);
+      if (!read.ok) setTool({ name: 'failed', message: `${picked.name}: ${read.reason}` });
+      else void readFacts(picked.name, read.text);
+      return;
+    }
     if (picked.size > MAX_FILE_BYTES) {
       setTool({ name: 'failed', message: `${picked.name} is too large for a list of facts.` });
       return;
@@ -75,18 +95,16 @@ export function BackgroundTools(props: {
     }
   };
 
-  const readFile = (picked: LibraryFile) =>
-    run(`Reading facts from ${picked.fileName}…`, async (ready, signal) => {
-      const facts = await extractFacts(
-        ready.generate,
-        { document: libraryFileText(picked), aboutMe: value },
-        ready.model,
-        signal,
-      );
+  /** The model proposes facts from a document; `source` names it for the list. */
+  const readFacts = (source: string, document: string) =>
+    run(`Reading facts from ${source}…`, async (ready, signal) => {
+      const facts = await extractFacts(ready.generate, { document, aboutMe: value }, ready.model, signal);
       // Code ticks only what is new and what the document holds; the rest waits for the user.
       const ticked = facts.map((fact) => fact.unsupported.length === 0 && factsToAdd(kept, fact.text).add.length > 0);
-      return { name: 'proposed', fileName: picked.fileName, facts, ticked };
+      return { name: 'proposed', source, facts, ticked };
     });
+
+  const readFile = (picked: LibraryFile) => readFacts(picked.fileName, libraryFileText(picked));
 
   const tidy = () =>
     run(`Tidying up ${kept.length} facts…`, async (ready, signal) => {
@@ -103,7 +121,12 @@ export function BackgroundTools(props: {
         <button type="button" disabled={busy} onClick={() => setTool({ name: 'text', text: '' })}>
           Add from text
         </button>
-        <button type="button" disabled={busy} onClick={() => file.current?.click()}>
+        <button
+          type="button"
+          disabled={busy}
+          title="A .txt or .md file adds its lines; the model reads a PDF and proposes facts, you pick which."
+          onClick={() => file.current?.click()}
+        >
           Add from file
         </button>
         <button
@@ -131,7 +154,7 @@ export function BackgroundTools(props: {
           ref={file}
           type="file"
           hidden
-          accept="text/plain,.txt,text/markdown,.md,.markdown"
+          accept="text/plain,.txt,text/markdown,.md,.markdown,application/pdf,.pdf"
           onChange={(event) => {
             const picked = event.target.files?.[0];
             event.target.value = '';
@@ -148,6 +171,8 @@ export function BackgroundTools(props: {
           kept={kept}
           maxLength={maxLength}
           onText={(text) => setTool({ name: 'text', text })}
+          readBlocked={noModel}
+          onRead={(text) => void readFacts('the pasted text', text)}
           onAdd={(next) => {
             onChange(next);
             setTool({ name: 'none' });
@@ -243,10 +268,14 @@ function AddText(props: {
   kept: string[];
   maxLength: number;
   onText: (text: string) => void;
+  /** Why the model cannot read the text now; null when it can. */
+  readBlocked: string | null;
+  /** The model reads the text, a bio or a profile page, and proposes facts. */
+  onRead: (text: string) => void;
   onAdd: (next: string) => void;
   onCancel: () => void;
 }) {
-  const { text, kept, maxLength, onText, onAdd, onCancel } = props;
+  const { text, kept, maxLength, onText, readBlocked, onRead, onAdd, onCancel } = props;
   const { add, known, next, over } = addition(kept, text, maxLength);
   return (
     <div className="tool-box">
@@ -269,6 +298,14 @@ function AddText(props: {
         <button type="button" className="primary" disabled={add.length === 0 || over > 0} onClick={() => onAdd(next)}>
           {add.length > 1 ? `Add ${add.length} facts` : 'Add'}
         </button>
+        <button
+          type="button"
+          disabled={readBlocked !== null || text.trim() === ''}
+          title={readBlocked ?? 'For prose, such as a bio: the model proposes facts, you pick which to add.'}
+          onClick={() => onRead(text)}
+        >
+          Read with the model
+        </button>
         <button type="button" className="quiet" onClick={onCancel}>
           Cancel
         </button>
@@ -289,11 +326,9 @@ function ProposedFacts(props: {
   const chosen = tool.facts.filter((_, index) => tool.ticked[index]).map((fact) => fact.text);
   const { add, known, next, over } = addition(kept, chosen.join('\n'), maxLength);
   return (
-    <section className="tool-box" aria-label={`Facts from ${tool.fileName}`}>
+    <section className="tool-box" aria-label={`Facts from ${tool.source}`}>
       <p className="tool-title">
-        {tool.facts.length === 0
-          ? `No new facts found in ${tool.fileName}.`
-          : `Facts from ${tool.fileName}: tick the ones to add`}
+        {tool.facts.length === 0 ? `No new facts found in ${tool.source}.` : `Facts from ${tool.source}: tick the ones to add`}
       </p>
       {tool.facts.map((fact, index) => {
         const repeat = factsToAdd(kept, fact.text).add.length === 0;
@@ -304,7 +339,7 @@ function ProposedFacts(props: {
               {fact.text}
               {repeat && <small className="proposed-note"> · already in your background</small>}
               {fact.unsupported.length > 0 && (
-                <small className="tidy-warning"> · not in the file: {fact.unsupported.join(', ')}</small>
+                <small className="tidy-warning"> · not in the source: {fact.unsupported.join(', ')}</small>
               )}
             </span>
           </label>
