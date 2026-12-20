@@ -366,7 +366,7 @@ A label ending in a star marks a field required; a button that opens a menu (a m
 | Last context | subject line, extraction, URL, time (ADR 0011, planned) | `chrome.storage.local`, per profile; never copied to another profile |
 | Job, drafts, task | saved jobs, CV and letter drafts, task state | Dexie / IndexedDB, when built |
 
-Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and full deletion are available in the settings.
+Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and import are in Settings → Your data: a JSON file of the stored records as they are, each with its version; an import is read by the app's own loaders, refused whole when any of the user's data in it cannot be read, and replaces the saved data after a question in place, keeping the key. Full deletion is planned.
 
 Browser storage is protected by the browser profile boundary, not by application-level encryption. The product does not claim protection against malware or other processes of the same OS user.
 

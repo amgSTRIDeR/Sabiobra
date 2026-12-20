@@ -4,6 +4,7 @@ import type { ThemeChoice } from '@/utils/theme-setting';
 import { useUserContext } from '@/hooks/use-user-context';
 import { type PanelView, tabOf } from '@/utils/panel-view';
 import { AboutMeEditor } from './AboutMeEditor';
+import { DataSettings } from './DataSettings';
 import { FormCardEditor } from './FormCardEditor';
 import { FormInstructionEditor } from './FormInstructionEditor';
 import { LibraryPage } from './LibraryPage';
@@ -59,6 +60,7 @@ export function Pages(props: {
         <ThemeChoices choice={theme} />
         <ModelSettings />
         <SitesSettings />
+        <DataSettings />
       </Page>
     </div>
   );

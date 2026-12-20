@@ -57,7 +57,7 @@ A short record of finished work; details are in the commits and ADRs.
 - [x] One document library (ADR 0009): one list of PDFs read as a document or a letter; a skill has a place per document it writes, with its files and an upload. To do: the check by hand in Chrome.
 - [x] Library kinds found by the app and text material (ADR 0009): a PDF is read as a document or a letter by itself; text from paste, .txt, .md or any PDF is a skill's material, sent with About me. Later: DOCX.
 - [ ] "Suggest a skill": one request, answer limited to the user's skill IDs; eval on synthetic profiles and postings.
-- [ ] Full export and deletion of the profile, library, skills and settings (never the key).
+- [ ] Full export and deletion of the profile, library, skills and settings (never the key). Export and import done (stage PR); to do: full deletion.
 
 ## CV — Tailored CV (ADR 0003)
 
@@ -76,7 +76,7 @@ Replaces stage P (ADR 0006). One short branch per step, each checked by hand in 
 
 - [ ] Mockups on the canvas: Run with skill editing and delete, the skill's modes, the profile menu in the header, new profile (empty, preset, copy with ticks), setup steps, Background from links with section ticks.
 - [ ] Skills on Run: create, edit and delete a skill from Run with the screen of the Skills tab; the Skills tab is removed (tabs Run, Profile, Library, Settings). Done (2026-12-20, branch `feat/skills-on-run`): "+ New skill" on Run, a bin by the pencil that asks in the row (`removeStoredSkill`), the skill screen as a view of Run ("‹ Run", `tabOf`). To do: the check by hand in Chrome.
-- [ ] Full export and import of all data but the key, as a backup before the migrations (also closes the K item).
+- [ ] Full export and import of all data but the key, as a backup before the migrations (also closes the K item). Done (2026-12-20, branch `feat/data-backup`): Settings → Your data, Export to `sabiobra-backup-YYYY-MM-DD.json` with the stored records as they are, Import read by the app's own loaders and refused whole when any of the user's data in it cannot be read, a question in place with what it holds, keys it lacks removed, the key and the session kept (`utils/backup.ts`). To do: the check by hand in Chrome.
 - [ ] Criteria in the skill: `Skill.criteria`; stored criteria copied into every skill with `analyze`; the criteria editor in the skill screen with "copy from a skill"; the criteria check cache keyed by the criteria. Fit evals keep their scores (the prompt does not change).
 - [ ] Profiles: an index (active ID, list) and data per profile; migration of everything into "Job search", tested on fixtures of every stored version; the profile menu in the header; a run and the caches belong to their profile; `unlimitedStorage`.
 - [ ] New profile: empty or a copy of ticked parts (Background, links, skills, library files, form card and instruction); a warning when copied skills use files not copied; profile export and import as a file (never the key).

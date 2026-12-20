@@ -4,7 +4,7 @@ import { DEFAULT_FORM_INSTRUCTION } from '@sabiobra/text-writer';
 import type { SettingsStorage } from './model-setting';
 
 /** The instruction for forms (PROJECT.md §9.1, ADR 0010): how the model answers form questions. */
-const INSTRUCTION_KEY = 'user.formInstruction';
+export const INSTRUCTION_KEY = 'user.formInstruction';
 
 const storedSchema = z.strictObject({ version: z.literal(1), text: z.string().max(MAX_SKILL_INSTRUCTION_LENGTH) });
 

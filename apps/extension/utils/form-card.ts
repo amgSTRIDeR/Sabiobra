@@ -6,7 +6,7 @@ import type { SettingsStorage } from './model-setting';
  * Apart from `user.context`, which every analysis sends to the model: the card is for Autofill and
  * the header of a letter without a PDF sample (PROJECT.md §9.1, §10.3), and is never part of a prompt.
  */
-const CARD_KEY = 'user.formCard';
+export const CARD_KEY = 'user.formCard';
 
 const storedCardSchema = z.strictObject({ version: z.literal(1), card: formCardSchema });
 
