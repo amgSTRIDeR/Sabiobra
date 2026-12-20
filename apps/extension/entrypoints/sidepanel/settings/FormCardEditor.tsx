@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { EMPTY_FORM_CARD, formCardSchema, type FormCard } from '@sabiobra/contracts';
+import type { SetupStep } from './setup-step';
 import { useFormCard } from './use-form-card';
 
 type TextKey = 'fullName' | 'email' | 'phone' | 'city' | 'country' | 'workAuthorization' | 'noticePeriod' | 'salaryExpectation';
@@ -26,7 +27,15 @@ const MAX_LINKS = 10;
  * Settings → Profile → Form card: the values Autofill inserts into application forms. Code inserts
  * them; they are never sent to the model (PROJECT.md §9.1).
  */
-export function FormCardEditor() {
+export function FormCardEditor(
+  props: {
+    /** Shown as a step of the setup wizard. */
+    setup?: SetupStep;
+    /** In the wizard, the links and the other fields are steps of their own. */
+    part?: 'links' | 'fields';
+  } = {},
+) {
+  const { setup, part } = props;
   const { state, save } = useFormCard();
   const saved = state.status === 'loaded' ? state.card : EMPTY_FORM_CARD;
   const [draft, setDraft] = useState<FormCard>(saved);
@@ -47,6 +56,10 @@ export function FormCardEditor() {
   };
 
   const submit = async () => {
+    if (setup && !dirty) {
+      setup.onSaved();
+      return;
+    }
     const parsed = formCardSchema.safeParse(draft);
     if (!parsed.success) {
       // The first problem of each field, keyed by its path ("email", "links.0.url").
@@ -63,6 +76,7 @@ export function FormCardEditor() {
     await save(parsed.data);
     setDraft(parsed.data);
     setMessage('Saved on this computer.');
+    setup?.onSaved();
   };
 
   const error = (path: string) =>
@@ -95,13 +109,8 @@ export function FormCardEditor() {
     );
   };
 
-  return (
-    <section aria-labelledby="form-card-heading">
-      <h2 id="form-card-heading">Autofill data</h2>
-      <p className="lead">
-        The app types these into application forms itself; they are never sent to the model. Leave empty what you prefer to type
-        on each site.
-      </p>
+  const body = (
+    <>
       {state.status === 'unreadable' && (
         <p role="alert">
           Your saved form card could not be read and was left unchanged. Saving replaces it with what you enter here.
@@ -113,111 +122,132 @@ export function FormCardEditor() {
           void submit();
         }}
       >
-        <h3 className="group-title">Contact</h3>
-        <div className="field-grid">
-          {textField('fullName')}
-          {textField('email')}
-          {textField('phone')}
-          {textField('city')}
-          {textField('country')}
-        </div>
-
-        <h3 className="group-title">Work</h3>
-        <div className="field-grid">
-          {/* A sentence, so it takes a whole row; the fields after it come in pairs. */}
-          {textField('workAuthorization', true)}
-          {YES_NO.map(({ key, label }) => (
-            <div key={key}>
-              <label className="field">
-                <span>{label}</span>
-                <select
-                  value={draft[key] ?? ''}
-                  onChange={(event) => set({ [key]: event.target.value === '' ? null : (event.target.value as 'yes' | 'no') })}
-                >
-                  <option value="">Not given</option>
-                  <option value="yes">Yes</option>
-                  <option value="no">No</option>
-                </select>
-              </label>
+        {part !== 'links' && (
+          <>
+            <h3 className="group-title">Contact</h3>
+            <div className="field-grid">
+              {textField('fullName')}
+              {textField('email')}
+              {textField('phone')}
+              {textField('city')}
+              {textField('country')}
             </div>
-          ))}
-          <div>
-            <label className="field">
-              <span>Available from</span>
-              <input
-                type="date"
-                value={draft.availableFrom ?? ''}
-                onChange={(event) => set({ availableFrom: event.target.value === '' ? null : event.target.value })}
-              />
-            </label>
-            {error('availableFrom')}
-          </div>
-          {textField('noticePeriod')}
-          {textField('salaryExpectation', true)}
-        </div>
 
-        <fieldset>
-          <legend>Profile links</legend>
-          <p>
-            <small>
-              For forms that ask for a portfolio, GitHub or LinkedIn: a name the form may use and the page address, starting with
-              https://.
-            </small>
-          </p>
-          {draft.links.map((link, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
-            <div key={index} className="row link-row">
-              <input
-                type="text"
-                value={link.label}
-                onChange={(event) =>
-                  set({ links: draft.links.map((l, i) => (i === index ? { ...l, label: event.target.value } : l)) })
-                }
-                maxLength={50}
-                placeholder="GitHub"
-                aria-label="Link name"
-              />
-              <input
-                type="url"
-                className="link-address"
-                value={link.url}
-                onChange={(event) =>
-                  set({ links: draft.links.map((l, i) => (i === index ? { ...l, url: event.target.value } : l)) })
-                }
-                placeholder="https://github.com/you"
-                aria-label="Link address"
-              />
+            <h3 className="group-title">Work</h3>
+            <div className="field-grid">
+              {/* A sentence, so it takes a whole row; the fields after it come in pairs. */}
+              {textField('workAuthorization', true)}
+              {YES_NO.map(({ key, label }) => (
+                <div key={key}>
+                  <label className="field">
+                    <span>{label}</span>
+                    <select
+                      value={draft[key] ?? ''}
+                      onChange={(event) =>
+                        set({ [key]: event.target.value === '' ? null : (event.target.value as 'yes' | 'no') })
+                      }
+                    >
+                      <option value="">Not given</option>
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+              <div>
+                <label className="field">
+                  <span>Available from</span>
+                  <input
+                    type="date"
+                    value={draft.availableFrom ?? ''}
+                    onChange={(event) => set({ availableFrom: event.target.value === '' ? null : event.target.value })}
+                  />
+                </label>
+                {error('availableFrom')}
+              </div>
+              {textField('noticePeriod')}
+              {textField('salaryExpectation', true)}
+            </div>
+          </>
+        )}
+
+        {part !== 'fields' && (
+          <fieldset>
+            <legend>Profile links</legend>
+            <p>
+              <small>
+                For forms that ask for a portfolio, GitHub or LinkedIn: a name the form may use and the page address, starting
+                with https://.
+              </small>
+            </p>
+            {draft.links.map((link, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
+              <div key={index} className="row link-row">
+                <input
+                  type="text"
+                  value={link.label}
+                  onChange={(event) =>
+                    set({ links: draft.links.map((l, i) => (i === index ? { ...l, label: event.target.value } : l)) })
+                  }
+                  maxLength={50}
+                  placeholder="GitHub"
+                  aria-label="Link name"
+                />
+                <input
+                  type="url"
+                  className="link-address"
+                  value={link.url}
+                  onChange={(event) =>
+                    set({ links: draft.links.map((l, i) => (i === index ? { ...l, url: event.target.value } : l)) })
+                  }
+                  placeholder="https://github.com/you"
+                  aria-label="Link address"
+                />
+                <button
+                  type="button"
+                  className="quiet icon"
+                  aria-label="Remove link"
+                  title="Remove"
+                  onClick={() => set({ links: draft.links.filter((_, i) => i !== index) })}
+                >
+                  ×
+                </button>
+                {error(`links.${index}.label`)}
+                {error(`links.${index}.url`)}
+              </div>
+            ))}
+            <div className="actions">
               <button
                 type="button"
-                className="quiet icon"
-                aria-label="Remove link"
-                title="Remove"
-                onClick={() => set({ links: draft.links.filter((_, i) => i !== index) })}
+                onClick={() => set({ links: [...draft.links, { label: '', url: '' }] })}
+                disabled={draft.links.length >= MAX_LINKS}
               >
-                ×
+                + Add link
               </button>
-              {error(`links.${index}.label`)}
-              {error(`links.${index}.url`)}
             </div>
-          ))}
-          <div className="actions">
-            <button
-              type="button"
-              onClick={() => set({ links: [...draft.links, { label: '', url: '' }] })}
-              disabled={draft.links.length >= MAX_LINKS}
-            >
-              + Add link
-            </button>
-          </div>
-        </fieldset>
+          </fieldset>
+        )}
 
         <p>
-          <button type="submit" className="primary" disabled={!dirty}>
-            Save
+          <button type="submit" className="primary" disabled={!dirty && !setup}>
+            {setup?.saveLabel ?? 'Save'}
           </button>{' '}
+          {setup?.actions}
           {message && <span role="status">{message}</span>}
         </p>
       </form>
+    </>
+  );
+  // In the wizard, the step gives the heading and why.
+  if (setup) return <div>{body}</div>;
+  return (
+    <section aria-labelledby="form-card-heading">
+      <h2 id="form-card-heading">Autofill data</h2>
+      <p className="lead">
+        The app types these into application forms itself; they are never sent to the model. Leave empty what you prefer to type
+        on each site.
+      </p>
+      {body}
     </section>
   );
 }

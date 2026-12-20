@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_DOCUMENT_LIBRARY, EMPTY_FORM_CARD, skillsSchema } from '@sabiobra/contracts';
 import { SKILL_TEMPLATES } from './skill-templates';
-import { PROFILE_PRESETS, presetData, SETUP_KEY, setupSteps } from './profile-presets';
+import {
+  nextStep,
+  PROFILE_PRESETS,
+  presetData,
+  previousStep,
+  readSetup,
+  SETUP_KEY,
+  setupAt,
+  setupSteps,
+  startStep,
+} from './profile-presets';
 import { PROFILE_DATA_KEYS } from './profiles';
 
 describe('presets', () => {
@@ -63,5 +73,51 @@ describe('setupSteps', () => {
     });
 
     expect(steps.filter((step) => step.done).map((step) => step.id)).toEqual(['background', 'links', 'form', 'skills']);
+  });
+});
+
+describe('the setup wizard', () => {
+  const none = setupSteps({ aboutMe: '', card: EMPTY_FORM_CARD, library: EMPTY_DOCUMENT_LIBRARY, skills: 0 });
+
+  it('reads a new profile as the wizard, from no step yet', () => {
+    expect(readSetup({ version: 1, hidden: false })).toEqual({ mode: 'wizard', step: null });
+  });
+
+  it('reads a paused or a moved-on wizard with its step', () => {
+    expect(readSetup(setupAt('paused', 'form'))).toEqual({ mode: 'paused', step: 'form' });
+    expect(readSetup(setupAt('wizard', 'library'))).toEqual({ mode: 'wizard', step: 'library' });
+  });
+
+  it('shows nothing for a profile without setup, a hidden one or an unreadable value', () => {
+    expect(readSetup(undefined)).toEqual({ mode: 'off' });
+    expect(readSetup({ version: 1, hidden: true })).toEqual({ mode: 'off' });
+    expect(readSetup({ version: 1, hidden: false, step: 'nowhere' })).toEqual({ mode: 'off' });
+    expect(readSetup('wizard')).toEqual({ mode: 'off' });
+  });
+
+  it('starts at the step the user left', () => {
+    expect(startStep('form', none)).toBe('form');
+  });
+
+  it('starts a new wizard at the first step not done', () => {
+    const steps = none.map((step) => (step.id === 'background' || step.id === 'links' ? { ...step, done: true } : step));
+    expect(startStep(null, steps)).toBe('form');
+  });
+
+  it('starts at the last step when every step is done', () => {
+    expect(
+      startStep(
+        null,
+        none.map((step) => ({ ...step, done: true })),
+      ),
+    ).toBe('skills');
+  });
+
+  it('goes forward and back in order, and stops at both ends', () => {
+    expect(nextStep('background')).toBe('links');
+    expect(nextStep('library')).toBe('skills');
+    expect(nextStep('skills')).toBeNull();
+    expect(previousStep('links')).toBe('background');
+    expect(previousStep('background')).toBeNull();
   });
 });

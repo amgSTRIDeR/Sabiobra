@@ -1,3 +1,4 @@
+import { z } from '@sabiobra/contracts/zod';
 import { EMPTY_SKILLS, type DocumentLibrary, type FormCard, type Skills } from '@sabiobra/contracts';
 import { SKILL_TEMPLATES } from './skill-templates';
 import { addSkill, SKILLS_KEY } from './skills';
@@ -43,7 +44,8 @@ export function presetData(id: PresetId): Record<string, unknown> {
   return { [SKILLS_KEY]: presetSkills(id), [SETUP_KEY]: SETUP_SHOWN };
 }
 
-export type SetupStepId = 'background' | 'links' | 'form' | 'library' | 'skills';
+export const SETUP_STEP_IDS = ['background', 'links', 'form', 'library', 'skills'] as const;
+export type SetupStepId = (typeof SETUP_STEP_IDS)[number];
 
 /** The setup steps in order, each done by what the profile holds; any can be left for later. */
 export function setupSteps(profile: {
@@ -61,4 +63,40 @@ export function setupSteps(profile: {
     { id: 'library', done: profile.library.files.length > 0 },
     { id: 'skills', done: profile.skills > 0 },
   ];
+}
+
+const setupSchema = z.object({
+  version: z.literal(1),
+  hidden: z.boolean(),
+  /** Closed with "Fill in later": Profile shows a line to come back. */
+  paused: z.boolean().optional(),
+  /** The step the wizard was on, so it opens there again. */
+  step: z.enum(SETUP_STEP_IDS).optional(),
+});
+
+/** The wizard, the line it left when paused, or nothing (no setup, hidden for good, unreadable). */
+export type SetupState = { mode: 'wizard' | 'paused'; step: SetupStepId | null } | { mode: 'off' };
+
+export function readSetup(value: unknown): SetupState {
+  const parsed = setupSchema.safeParse(value);
+  if (!parsed.success || parsed.data.hidden) return { mode: 'off' };
+  return { mode: parsed.data.paused === true ? 'paused' : 'wizard', step: parsed.data.step ?? null };
+}
+
+/** The stored value of a wizard open or paused at a step. */
+export function setupAt(mode: 'wizard' | 'paused', step: SetupStepId) {
+  return { version: 1, hidden: false, paused: mode === 'paused', step } as const;
+}
+
+/** Where the wizard opens: the step the user left, or the first one not done yet. */
+export function startStep(step: SetupStepId | null, steps: { id: SetupStepId; done: boolean }[]): SetupStepId {
+  return step ?? steps.find((each) => !each.done)?.id ?? SETUP_STEP_IDS[SETUP_STEP_IDS.length - 1]!;
+}
+
+export function nextStep(step: SetupStepId): SetupStepId | null {
+  return SETUP_STEP_IDS[SETUP_STEP_IDS.indexOf(step) + 1] ?? null;
+}
+
+export function previousStep(step: SetupStepId): SetupStepId | null {
+  return SETUP_STEP_IDS[SETUP_STEP_IDS.indexOf(step) - 1] ?? null;
 }

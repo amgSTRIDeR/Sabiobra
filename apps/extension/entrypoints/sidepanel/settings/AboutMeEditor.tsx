@@ -5,6 +5,7 @@ import { repeats, factsFromText } from '@/utils/fact-list';
 import { BackgroundTools } from './BackgroundTools';
 import type { DocumentLibraryState } from './use-document-library';
 import { FactList } from './FactList';
+import type { SetupStep } from './setup-step';
 
 const MAX_ABOUT_ME = 4_000;
 /**
@@ -16,8 +17,10 @@ export function AboutMeEditor(props: {
   onSave: (context: UserContext) => Promise<void>;
   /** The files the model may read facts from. */
   library: DocumentLibraryState;
+  /** Shown as a step of the setup wizard. */
+  setup?: SetupStep;
 }) {
-  const { state, onSave, library } = props;
+  const { state, onSave, library, setup } = props;
   const saved = state.status === 'loaded' ? state.context : EMPTY_USER_CONTEXT;
 
   const [aboutMe, setAboutMe] = useState(saved.aboutMe);
@@ -39,6 +42,10 @@ export function AboutMeEditor(props: {
   const repeatCount = repeats(factsFromText(aboutMe)).filter((earlier) => earlier !== null).length;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || state.status === 'unreadable';
   const save = async () => {
+    if (setup && !dirty) {
+      setup.onSaved();
+      return;
+    }
     const parsed = userContextSchema.safeParse(draft);
     if (!parsed.success) {
       setMessage('Some fields are too long. Shorten them, then save again.');
@@ -46,16 +53,11 @@ export function AboutMeEditor(props: {
     }
     await onSave(parsed.data);
     setMessage('Saved on this computer.');
+    setup?.onSaved();
   };
 
-  return (
-    <section aria-labelledby="background-heading">
-      <h2 id="background-heading">Background</h2>
-      <p className="lead">
-        What your skills should know, a fact per row: for jobs, your skills, experience, where you live and can work. Sent to the
-        model with the page when a skill runs; stored only in this browser.
-      </p>
-
+  const body = (
+    <>
       {state.status === 'unreadable' && (
         <p role="alert">
           Your saved details could not be read and were left unchanged. Saving replaces them with what you enter here.
@@ -78,11 +80,24 @@ export function AboutMeEditor(props: {
       </div>
 
       <p>
-        <button type="button" className="primary" onClick={() => void save()} disabled={!dirty}>
-          Save
+        <button type="button" className="primary" onClick={() => void save()} disabled={!dirty && !setup}>
+          {setup?.saveLabel ?? 'Save'}
         </button>{' '}
+        {setup?.actions}
         {message && <span role="status">{message}</span>}
       </p>
+    </>
+  );
+  // In the wizard, the step gives the heading and why.
+  if (setup) return <div>{body}</div>;
+  return (
+    <section aria-labelledby="background-heading">
+      <h2 id="background-heading">Background</h2>
+      <p className="lead">
+        What your skills should know, a fact per row: for jobs, your skills, experience, where you live and can work. Sent to the
+        model with the page when a skill runs; stored only in this browser.
+      </p>
+      {body}
     </section>
   );
 }

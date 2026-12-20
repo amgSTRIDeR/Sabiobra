@@ -923,32 +923,47 @@ html:root[data-view="settings"][data-theme="day"] {
   gap: 4px;
   margin: 6px 0;
 }
-/* Profile → Set up this profile (ADR 0011): a numbered list, a mark for each step done. */
-.setup-steps {
-  list-style: none;
-  margin: 0 0 10px;
-  padding: 0;
-}
-.setup-step {
+/* Profile → the setup wizard (ADR 0011): where it is, a bar of the steps, one step at a time. */
+.setup-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
 }
-.setup-mark {
-  width: 1.2em;
-  text-align: center;
+.setup-count {
   color: var(--muted);
+  font-size: 13px;
 }
-.setup-step.done .setup-mark {
-  color: var(--text);
+.setup-progress {
+  display: flex;
+  gap: 4px;
+  list-style: none;
+  margin: 6px 0 14px;
+  padding: 0;
 }
-.setup-text {
+.setup-progress li {
   flex: 1;
-  min-width: 0;
-  display: grid;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
 }
-.setup-hint {
+.setup-progress li.reached {
+  background: var(--text);
+}
+.setup-optional {
   color: var(--muted);
+  font-weight: normal;
+}
+.setup-skills {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+/* Profile, after "Fill in later": the line back into the wizard. */
+.setup-paused {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
 }

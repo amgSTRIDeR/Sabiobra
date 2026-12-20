@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { ThemeChoices } from '@/components/brand';
 import type { ThemeChoice } from '@/utils/theme-setting';
+import { useProfiles } from '@/hooks/use-profiles';
 import { useUserContext } from '@/hooks/use-user-context';
+import { startStep } from '@/utils/profile-presets';
 import { type PanelView, tabOf } from '@/utils/panel-view';
 import { AboutMeEditor } from './AboutMeEditor';
 import { DataSettings } from './DataSettings';
@@ -10,7 +12,7 @@ import { FormInstructionEditor } from './FormInstructionEditor';
 import { LibraryPage } from './LibraryPage';
 import { ModelSettings } from './ModelSettings';
 import { ProfilesSettings } from './ProfilesSettings';
-import { SetupGuide } from './SetupGuide';
+import { SetupPaused, SetupWizard, useSetup } from './SetupWizard';
 import { SitesSettings } from './SitesSettings';
 import { type SkillFocus, SkillsPage } from './SkillsPage';
 import { useDocumentLibrary } from './use-document-library';
@@ -38,16 +40,41 @@ export function Pages(props: {
   const library = useDocumentLibrary();
   const skills = useSkills();
   const userContext = useUserContext();
+  const setup = useSetup();
+  const profiles = useProfiles();
+  const profileName =
+    profiles === undefined || profiles === 'unreadable'
+      ? ''
+      : (profiles.profiles.find((profile) => profile.id === profiles.activeId)?.name ?? '');
 
   return (
     <div className="settings">
       {/* Every page stays mounted, hidden when not shown, so that a switch never drops unsaved edits. */}
       <Page id="profile" view={view}>
-        <SetupGuide onOpen={onOpen} />
-        <ProfilesSettings />
-        <AboutMeEditor state={userContext.state} onSave={userContext.save} library={library.state} />
-        <FormCardEditor />
-        <FormInstructionEditor />
+        {/* A new profile's setup shows alone, one step at a time, until finished or left for later. */}
+        {setup?.setup.mode === 'wizard' ? (
+          <SetupWizard
+            start={startStep(setup.setup.step, setup.steps)}
+            profileName={profileName}
+            userContext={userContext}
+            library={library}
+            skills={skills.state}
+            onOpen={onOpen}
+          />
+        ) : (
+          <>
+            {setup?.setup.mode === 'paused' && (
+              <SetupPaused
+                step={startStep(setup.setup.step, setup.steps)}
+                left={setup.steps.filter((step) => !step.done).length}
+              />
+            )}
+            <ProfilesSettings />
+            <AboutMeEditor state={userContext.state} onSave={userContext.save} library={library.state} />
+            <FormCardEditor />
+            <FormInstructionEditor />
+          </>
+        )}
       </Page>
       <Page id="skill" view={view}>
         <SkillsPage

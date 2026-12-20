@@ -5,8 +5,13 @@ import { KIND_TEXT, openRendered, preview, render, Upload } from './Upload';
 import type { DocumentLibraryState } from './use-document-library';
 
 /** Settings → Library: one list of the user's PDFs, shared by all skills (ADR 0004 decision 5, ADR 0009). */
-export function LibraryPage(props: { state: DocumentLibraryState; save: (library: DocumentLibrary) => Promise<void> }) {
-  const { state, save } = props;
+export function LibraryPage(props: {
+  state: DocumentLibraryState;
+  save: (library: DocumentLibrary) => Promise<void>;
+  /** In the setup wizard, which gives the heading and why: the files and the upload only. */
+  inSetup?: boolean;
+}) {
+  const { state, save, inSetup = false } = props;
 
   if (state.status === 'loading') return <p role="status">Loading the library…</p>;
   if (state.status === 'unreadable') {
@@ -18,14 +23,8 @@ export function LibraryPage(props: { state: DocumentLibraryState; save: (library
   }
   const { library, outdated } = state;
 
-  return (
-    <section aria-labelledby="library-heading">
-      <h2 id="library-heading">Library</h2>
-      <p className="lead">
-        Your files, shared by all skills: PDFs a skill starts from, and text it uses as more facts about you. Each skill picks its
-        files, and you can add one from the skill too. Files are never changed and stay on this computer. At most{' '}
-        {MAX_LIBRARY_FILES} files.
-      </p>
+  const files = (
+    <>
       {outdated && (
         <p role="alert">
           The library has a new format: tracks and general instructions are gone. Upload your files again; your first upload
@@ -40,6 +39,18 @@ export function LibraryPage(props: { state: DocumentLibraryState; save: (library
         <legend>Add a file</legend>
         <Upload kind={null} onAdd={(file) => save(addFile(library, file))} />
       </fieldset>
+    </>
+  );
+  if (inSetup) return <div>{files}</div>;
+  return (
+    <section aria-labelledby="library-heading">
+      <h2 id="library-heading">Library</h2>
+      <p className="lead">
+        Your files, shared by all skills: PDFs a skill starts from, and text it uses as more facts about you. Each skill picks its
+        files, and you can add one from the skill too. Files are never changed and stay on this computer. At most{' '}
+        {MAX_LIBRARY_FILES} files.
+      </p>
+      {files}
     </section>
   );
 }
