@@ -13,6 +13,7 @@ import { browserPdfJs } from '@sabiobra/documents/browser';
 import { factsFromText, factsToAdd, textFromFacts, textFromMarkdown } from '@/utils/fact-list';
 import { loadFormCard } from '@/utils/form-card';
 import { libraryFileText } from '@/utils/library-text';
+import { type GithubProfile, GithubReadError, githubLogin, githubText, readGithub } from '@/utils/github-profile';
 import { addLink, addStoredLink, captureText, linkLabel } from '@/utils/profile-links';
 import { PageReadError, readActivePage } from '../read-page';
 import type { DocumentLibraryState } from './use-document-library';
@@ -28,6 +29,8 @@ type Tool =
   /** Pasted or loaded text, shown before it is added. */
   | { name: 'text'; text: string }
   | { name: 'library' }
+  /** A link to read: a GitHub profile now; a site's sections next. */
+  | { name: 'link'; input: string; problem: string | null }
   | { name: 'running'; what: string; controller: AbortController }
   | { name: 'failed'; message: string }
   /** Facts the model read from a file or a pasted text (`source` names it), each ticked or not. */
@@ -119,6 +122,24 @@ export function BackgroundTools(props: {
   const readFacts = (source: string, document: string) =>
     run(`Reading facts from ${source}…`, (ready, signal) => propose(ready, signal, source, document));
 
+  const readLink = (input: string) => {
+    const login = githubLogin(input);
+    if (login === null) {
+      setTool({ name: 'link', input, problem: 'Enter a GitHub profile, such as github.com/your-name.' });
+      return;
+    }
+    return run(`Reading GitHub profile ${login}…`, async (ready, signal): Promise<Tool> => {
+      let profile: GithubProfile;
+      try {
+        profile = await readGithub(login, fetch, signal);
+      } catch (error) {
+        if (!(error instanceof GithubReadError)) throw error;
+        return { name: 'failed', message: error.message };
+      }
+      return propose(ready, signal, `GitHub ${login}`, githubText(profile), profile.user.html_url);
+    });
+  };
+
   /** The open tab, read as a skill reads it: also a page behind a login, with the access the tab has. */
   const readThisPage = () =>
     run('Reading facts from this page…', async (ready, signal): Promise<Tool> => {
@@ -177,6 +198,14 @@ export function BackgroundTools(props: {
           onClick={() => void readThisPage()}
         >
           From this page
+        </button>
+        <button
+          type="button"
+          disabled={busy || noModel !== null}
+          title={noModel ?? 'Code reads a public GitHub profile; the model proposes facts, you pick which to add.'}
+          onClick={() => setTool({ name: 'link', input: '', problem: null })}
+        >
+          From a link
         </button>
         <button
           type="button"
@@ -243,6 +272,37 @@ export function BackgroundTools(props: {
             </button>
           </div>
         </div>
+      )}
+
+      {tool.name === 'link' && (
+        <form
+          className="tool-box"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void readLink(tool.input);
+          }}
+        >
+          <label className="tool-title" htmlFor="background-link">
+            Read facts from a link
+          </label>
+          <input
+            id="background-link"
+            type="text"
+            value={tool.input}
+            placeholder="github.com/your-name"
+            onChange={(event) => setTool({ name: 'link', input: event.target.value, problem: null })}
+          />
+          {tool.problem !== null && <small role="alert">{tool.problem}</small>}
+          <small>A public GitHub profile and its repositories, read without signing in; you pick which facts to add.</small>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={tool.input.trim() === ''}>
+              Read
+            </button>
+            <button type="button" className="quiet" onClick={() => setTool({ name: 'none' })}>
+              Cancel
+            </button>
+          </div>
+        </form>
       )}
 
       {tool.name === 'running' && (
