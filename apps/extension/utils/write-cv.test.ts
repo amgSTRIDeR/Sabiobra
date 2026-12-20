@@ -123,6 +123,27 @@ describe('writeCv', () => {
     });
   });
 
+  it('puts the job title as the headline when the skill asks, whatever the model wrote', async () => {
+    const generate = answering({ operations: [{ op: 'replace', id: 'headline', text: 'Frontend Engineer (React)' }] });
+    const titled = { ...input, skill: { ...skill, headlineFromJob: true } };
+    const { outcome } = await writeCv(generate, new ResultCache<TailoredCv>(5), titled, signal);
+
+    expect(outcome.tailored.document.header.lines[0]).toEqual([{ text: 'Frontend Engineer' }]);
+    expect(outcome.changes.headline).not.toBeNull();
+    expect(outcome.headlineMissing).toBe(false);
+  });
+
+  it('says so when the CV has no headline to put the job title in', async () => {
+    const noHeadline = cvDocument('', 'TypeScript, React, CSS');
+    noHeadline.header.lines = [];
+    const only = { ...library, files: [cvFile(ID.frontend, 'Frontend_CV.pdf', noHeadline)] };
+    const titled = { ...input, library: only, skill: { ...skill, headlineFromJob: true } };
+    const { outcome } = await writeCv(answering({ operations: [] }), new ResultCache<TailoredCv>(5), titled, signal);
+
+    expect(outcome.headlineMissing).toBe(true);
+    expect(outcome.tailored.document.header.lines).toEqual([]);
+  });
+
   // ADR 0007: the recommended rules come from the skill.
   it('sends the rules the skill keeps on and leaves out one it switched off', async () => {
     const kept = answering({ operations: [] });
@@ -235,6 +256,8 @@ describe('cvRunKey', () => {
     expect(cvRunKey('fit-key', { ...run, fileId: ID.backend })).not.toBe(key);
     expect(cvRunKey('fit-key', { ...run, skill: { ...skill, stopWhenNotFit: false } })).not.toBe(key);
     expect(cvRunKey('fit-key', { ...run, aboutMe: 'Other' })).not.toBe(key);
+    // The headline is set after the tailoring, so a run with it on is another result of the same tailoring.
+    expect(cvRunKey('fit-key', { ...run, skill: { ...skill, headlineFromJob: true } })).not.toBe(key);
     expect(cvRunKey('fit-key', { ...run, skill: { ...skill, rules: { ...RECOMMENDED_RULES, onlySupported: false } } })).not.toBe(
       key,
     );

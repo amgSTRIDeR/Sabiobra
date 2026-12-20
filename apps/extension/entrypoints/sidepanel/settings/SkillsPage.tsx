@@ -598,6 +598,21 @@ function SkillScreen(props: {
                   <small className={draft.rules[rule] ? undefined : 'rule-off'}>{draft.rules[rule] ? on : off}</small>
                 </div>
               ))}
+              <div className="rule">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.headlineFromJob === true}
+                    onChange={(event) => change({ ...draft, headlineFromJob: event.target.checked })}
+                  />{' '}
+                  Job title as the headline
+                </label>
+                <small>
+                  {draft.headlineFromJob === true
+                    ? 'The line under your name becomes the job title exactly as the job gives it, set by the app.'
+                    : 'Off: the model writes the line under your name.'}
+                </small>
+              </div>
             </details>
           </Section>
         )}

@@ -9,7 +9,7 @@ import {
 import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, parseJson, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import { applyCvPatch, type CvOperation } from './cv-patch';
-import { cvView } from './cv-view';
+import { cvView, HEADLINE_ID } from './cv-view';
 import type { JobRequirement } from './pick-base-cv';
 
 export const TAILOR_PROMPT_VERSION = '0.4.0';
@@ -199,4 +199,25 @@ export async function tailorCv(generate: Generate, input: TailorInput, model: st
     parse: (result: GenerateResult) => parseTailor(result, input.base, input.rules),
   };
   return generateStructured(generate, call, signal);
+}
+
+/**
+ * The tailored CV with a text of the app, such as the job title, as its headline in place of any the
+ * model wrote; the model's other changes stay. The text is plain: markup signs in it are written as
+ * text. Null when the base CV has no headline under the name to replace.
+ */
+export function withHeadline(
+  base: CvDocument,
+  tailored: TailoredCv,
+  text: string,
+  rules: RecommendedRules = RECOMMENDED_RULES,
+): TailoredCv | null {
+  if (!cvView(base).headline) return null;
+  const plain = text.replace(/\*\*/g, '').replace(/\]\(/g, '] (');
+  const operations: CvOperation[] = [
+    ...tailored.operations.filter((operation) => !(operation.op === 'replace' && operation.id === HEADLINE_ID)),
+    { op: 'replace', id: HEADLINE_ID, text: plain },
+  ];
+  const document = applyCvPatch(base, operations, { fixedFacts: rules.keepFacts });
+  return { document, operations, lengthChange: cvLengthChange(base, document) };
 }

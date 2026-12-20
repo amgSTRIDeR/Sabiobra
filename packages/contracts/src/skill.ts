@@ -109,6 +109,11 @@ export const skillSchema = z
      * the model. Skills without one name them after the base file and the company.
      */
     cvFileName: z.strictObject({ template: z.string().trim().min(1).max(120), underscores: z.boolean() }).optional(),
+    /**
+     * The job title goes in as the CV's headline, set by code after the tailoring, whatever the model
+     * wrote there. Off unless the user turns it on: a junior title may undersell a senior CV.
+     */
+    headlineFromJob: z.boolean().optional(),
     // Skills saved before ADR 0007 have no rules and keep them all on.
     rules: recommendedRulesSchema.default(RECOMMENDED_RULES),
   })

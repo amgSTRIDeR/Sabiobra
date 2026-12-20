@@ -28,4 +28,5 @@ export {
   type TailorJob,
   tailorCv,
   tailorPrompt,
+  withHeadline,
 } from './tailor';

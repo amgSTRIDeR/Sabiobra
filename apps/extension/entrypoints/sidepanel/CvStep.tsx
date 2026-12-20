@@ -107,6 +107,11 @@ export function CvStep(props: {
         {cv.pickedBy === 'close' && (
           <p className="cv-note">Several CVs fit this job about as well: check that {cv.fileName} is the right one.</p>
         )}
+        {cv.headlineMissing === true && (
+          <p className="cv-note cv-note-check">
+            {cv.fileName} has no line under the name to put the job title in, so the headline was left as it is.
+          </p>
+        )}
         {percent / 100 > LENGTH_WARNING && (
           <p className="cv-note cv-note-check">{percent}% longer than the base CV: it may no longer fit on the same pages.</p>
         )}

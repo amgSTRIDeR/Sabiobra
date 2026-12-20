@@ -6,6 +6,7 @@ import {
   pickBaseCv,
   TAILOR_PROMPT_VERSION,
   tailorCv,
+  withHeadline,
   type CvChanges,
   type TailoredCv,
   type TailorJob,
@@ -41,6 +42,8 @@ export type CvOutcome = {
   base: CvFile['document'];
   /** The design of the base CV, to render the tailored one in. */
   style: CvFile['style'];
+  /** The skill puts the job title as the headline, but the base CV has no headline line for it. */
+  headlineMissing?: boolean;
 };
 
 /** The CV part of a skill run, as the side panel shows it. */
@@ -94,6 +97,7 @@ export function cvRunKey(analysisKey: string, run: Omit<CvInput, 'extraction'>):
     run.skill.instruction.trim(),
     run.skill.stopWhenNotFit,
     run.skill.rules,
+    run.skill.headlineFromJob === true,
   ]);
 }
 
@@ -132,7 +136,7 @@ export async function writeCv(
 
   const counter = meter('tailor', input.model, generate);
   const chosen = base;
-  const { value: tailored, reused } = await cache.getOrCompute(cvKey(input), () =>
+  const { value: modelTailored, reused } = await cache.getOrCompute(cvKey(input), () =>
     tailorCv(
       counter.generate,
       {
@@ -146,6 +150,13 @@ export async function writeCv(
       signal,
     ),
   );
+  // Set by code, after the cache, so the setting applies to a tailoring from earlier too.
+  const title = input.extraction.title?.text.trim() ?? '';
+  const titled =
+    input.skill.headlineFromJob === true && title !== ''
+      ? withHeadline(chosen.document, modelTailored, title, input.skill.rules)
+      : undefined;
+  const tailored = titled ?? modelTailored;
   return {
     outcome: {
       status: 'written',
@@ -159,6 +170,7 @@ export async function writeCv(
       factsLocked: input.skill.rules.keepFacts,
       base: chosen.document,
       style: chosen.style,
+      ...(input.skill.headlineFromJob === true ? { headlineMissing: titled === null } : {}),
     },
     usage: counter.usage({ reused }),
   };

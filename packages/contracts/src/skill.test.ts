@@ -75,6 +75,11 @@ describe('skillSchema', () => {
     expect(skillSchema.parse({ ...skill, cvFileName }).cvFileName).toEqual(cvFileName);
   });
 
+  it('reads a skill without the job title headline as one without', () => {
+    expect(skillSchema.parse(skill).headlineFromJob).toBeUndefined();
+    expect(skillSchema.parse({ ...skill, headlineFromJob: true }).headlineFromJob).toBe(true);
+  });
+
   it('rejects a CV file name over 120 characters', () => {
     const cvFileName = { template: 'x'.repeat(121), underscores: false };
     expect(skillSchema.safeParse({ ...skill, cvFileName }).success).toBe(false);

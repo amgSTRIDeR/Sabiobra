@@ -10,7 +10,15 @@ import {
 } from '@sabiobra/contracts';
 import { SKILL_INSTRUCTION_OVER_DEFAULTS_INTRO } from '@sabiobra/skill-sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { buildTailorRequest, cvLengthChange, parseTailor, TAILOR_PROMPT_VERSION, type TailorJob, tailorCv } from './tailor';
+import {
+  buildTailorRequest,
+  cvLengthChange,
+  parseTailor,
+  TAILOR_PROMPT_VERSION,
+  type TailorJob,
+  tailorCv,
+  withHeadline,
+} from './tailor';
 
 /** A synthetic CV: no real person (PROJECT.md §14.4). */
 const base: CvDocument = {
@@ -284,5 +292,32 @@ describe('tailorCv', () => {
     expect(tailored.operations).toEqual(answer.operations);
     expect(generate).toHaveBeenCalledTimes(2);
     expect(generate.mock.calls[1]![0].messages.at(-1).content).toContain('"b9"');
+  });
+});
+
+describe('withHeadline', () => {
+  it("puts the text as the headline in place of the model's, in the base headline's weight", () => {
+    const tailored = parseTailor(result(answer), base);
+    const titled = withHeadline(base, tailored, 'Jr Developer');
+
+    expect(titled?.document.header.lines[0]).toEqual([{ text: 'Jr Developer', bold: true }]);
+    expect(titled?.operations.filter((operation) => 'id' in operation && operation.id === 'headline')).toEqual([
+      { op: 'replace', id: 'headline', text: 'Jr Developer' },
+    ]);
+    // The model's other changes stay.
+    expect(titled?.document.sections[1]).toEqual(tailored.document.sections[1]);
+  });
+
+  it('writes markup signs of the job title as text', () => {
+    const titled = withHeadline(base, parseTailor(result({ operations: [] }), base), 'C** [Dev](L1)');
+    expect(titled?.document.header.lines[0]).toEqual([{ text: 'C [Dev] (L1)', bold: true }]);
+  });
+
+  it('gives null for a CV without a headline under the name', () => {
+    const contactsFirst: CvDocument = {
+      ...base,
+      header: { ...base.header, lines: [[{ text: 'jordan@example.com', link: 'mailto:jordan@example.com' }]] },
+    };
+    expect(withHeadline(contactsFirst, parseTailor(result({ operations: [] }), contactsFirst), 'Jr Developer')).toBeNull();
   });
 });
