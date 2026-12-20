@@ -18,7 +18,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Tooltip } from '@/components/Tooltip';
 import type { CvOutcome, CvResult } from '@/utils/write-cv';
-import { CHANGE_TEXT, DownloadIcon, Line, LineEditor, Runs, savePdf } from './DocumentLines';
+import { CHANGE_TEXT, DownloadIcon, Line, LineEditor, Runs, renderCvPdf, savePdf } from './DocumentLines';
 import { TimelineStep } from './Timeline';
 
 /** Above this, the CV may no longer fit the pages of the base CV. */
@@ -157,12 +157,7 @@ function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; fileName: str
   const download = async () => {
     setState({ status: 'rendering' });
     try {
-      const [{ renderDocument }, { loadFonts }] = await Promise.all([
-        import('@sabiobra/documents'),
-        import('@sabiobra/documents/browser'),
-      ]);
-      const pdf = await renderDocument(cvDocument, cv.style, await loadFonts());
-      savePdf(pdf, fileName);
+      savePdf(await renderCvPdf(cvDocument, cv.style), fileName);
       setState({ status: 'idle' });
     } catch (error) {
       // DevTools of this panel only; the CV stays in the panel.
@@ -185,6 +180,7 @@ function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; fileName: str
         <DownloadIcon />
         {state.status === 'rendering' ? 'Preparing the PDF…' : 'Download PDF'}
       </button>
+      <p className="cv-download-name">{fileName}</p>
       {cv.factsLocked ? (
         <>
           <FactNote

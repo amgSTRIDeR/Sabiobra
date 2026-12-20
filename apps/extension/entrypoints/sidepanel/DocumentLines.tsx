@@ -1,4 +1,4 @@
-import type { TextRun } from '@sabiobra/contracts';
+import type { CvDocument, DocumentStyle, TextRun } from '@sabiobra/contracts';
 import type { BlockChange, LineText } from '@sabiobra/cv-builder';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
@@ -36,6 +36,15 @@ export const CHANGE_TEXT: Record<BlockChange['kind'], string> = {
   moved: 'Moved',
   edited: 'Edited',
 };
+
+/** The PDF of a CV in the design of its base CV; the renderer and fonts load on the first call. */
+export async function renderCvPdf(document: CvDocument, style: DocumentStyle): Promise<Uint8Array> {
+  const [{ renderDocument }, { loadFonts }] = await Promise.all([
+    import('@sabiobra/documents'),
+    import('@sabiobra/documents/browser'),
+  ]);
+  return renderDocument(document, style, await loadFonts());
+}
 
 /** Saves a rendered PDF under the given name through a download link. */
 export function savePdf(pdf: Uint8Array, fileName: string): void {

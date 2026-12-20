@@ -21,6 +21,7 @@ import {
   selectRow,
   shownValue,
 } from '@/utils/form-review';
+import { renderCvPdf } from './DocumentLines';
 import { RunStatus, TimelineStep } from './Timeline';
 
 /** Answers the form's questions with the user's model. */
@@ -321,11 +322,7 @@ async function renderCv(choices: readonly CvChoice[], fileName: string): Promise
   const choice = choices.find((each) => each.fileName === fileName);
   if (choice === undefined) throw new CvRenderError(`No CV named ${fileName}`);
   try {
-    const [{ renderDocument }, { loadFonts }] = await Promise.all([
-      import('@sabiobra/documents'),
-      import('@sabiobra/documents/browser'),
-    ]);
-    return await renderDocument(choice.document, choice.style, await loadFonts());
+    return await renderCvPdf(choice.document, choice.style);
   } catch (cause) {
     throw new CvRenderError('The CV could not be rendered', { cause });
   }

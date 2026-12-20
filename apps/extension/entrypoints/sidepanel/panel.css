@@ -794,6 +794,14 @@
   cursor: default;
   opacity: 0.45;
 }
+/* The name the PDF is saved under, right below its button. */
+.cv-download-name {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .cv-preview {
   padding: 12px 14px;
   border-radius: 12px;
@@ -1931,6 +1939,15 @@ textarea.form-value {
 }
 .job-line-clear:hover {
   color: var(--text);
+}
+/* The CV made for the job, on a row of its own: its file name downloads it. */
+.job-line-cv {
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 /* The active profile in the header (ADR 0011): a plain select, quiet as the scope line it sits on. */
 .profile-select {

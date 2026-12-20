@@ -67,6 +67,7 @@ import { UsageView } from './UsageView';
 import { PageReadError, readForSkill } from './read-page';
 import { GripIcon } from '@/components/GripIcon';
 import { SkillIcon } from '@/components/SkillIcon';
+import { DownloadIcon, renderCvPdf, savePdf } from './DocumentLines';
 import { Tooltip } from '@/components/Tooltip';
 import { useDragOrder } from '@/hooks/use-drag-order';
 
@@ -502,6 +503,7 @@ export function JobAnalysis(props: {
       {currentJob && (
         <JobLine
           job={currentJob}
+          cv={tailoredCv(currentJob.result, skills)}
           shown={state.status === 'done' && state.jobId === currentJob.id && formRun === null}
           onOpen={() => openJob(currentJob)}
           onClear={() => void saveCurrentJob(browser.storage.local, null)}
@@ -817,9 +819,28 @@ function tailoredCv(state: TabResult, skills: readonly Skill[] | null): CvChoice
  * The job the user works on, under the header on every page: its name, what the skill made for it,
  * a way to open it and one to put it away (docs/design/side-panel.md).
  */
-function JobLine(props: { job: CurrentJob; shown: boolean; onOpen: () => void; onClear: () => void }) {
-  const { job, shown, onOpen, onClear } = props;
+function JobLine(props: {
+  job: CurrentJob;
+  /** The CV made for the job, ready to download; null without one or while changed facts block it. */
+  cv: CvChoice | null;
+  shown: boolean;
+  onOpen: () => void;
+  onClear: () => void;
+}) {
+  const { job, cv, shown, onOpen, onClear } = props;
   const parts = jobParts(job);
+  const [download, setDownload] = useState<'idle' | 'rendering' | 'failed'>('idle');
+  const save = async (choice: CvChoice) => {
+    setDownload('rendering');
+    try {
+      savePdf(await renderCvPdf(choice.document, choice.style), choice.fileName);
+      setDownload('idle');
+    } catch (error) {
+      // DevTools of this panel only; the CV stays in the panel.
+      console.error(error);
+      setDownload('failed');
+    }
+  };
   return (
     <p className="job-line">
       <span className="job-line-label">Job</span>
@@ -836,6 +857,23 @@ function JobLine(props: { job: CurrentJob; shown: boolean; onOpen: () => void; o
       <button type="button" className="job-line-clear" aria-label="Put this job away" title="Put this job away" onClick={onClear}>
         ×
       </button>
+      {cv !== null && (
+        <button
+          type="button"
+          className="link job-line-cv"
+          disabled={download === 'rendering'}
+          title={`Download ${cv.fileName}`}
+          onClick={() => void save(cv)}
+        >
+          <DownloadIcon />
+          {download === 'rendering' ? 'Preparing the PDF…' : cv.fileName}
+        </button>
+      )}
+      {download === 'failed' && (
+        <span className="job-line-parts" role="alert">
+          The PDF could not be made. Open the job and try again.
+        </span>
+      )}
     </p>
   );
 }
