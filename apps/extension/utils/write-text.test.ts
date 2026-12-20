@@ -19,6 +19,7 @@ const skill: Skill = {
   letterTextId: null,
   readPage: false,
   rules: RECOMMENDED_RULES,
+  criteria: [],
 };
 
 /** Synthetic data: no real person (PROJECT.md §14.4). */

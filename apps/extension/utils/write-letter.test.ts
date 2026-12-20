@@ -49,6 +49,7 @@ const skill: Skill = {
   letterTextId: null,
   readPage: false,
   rules: RECOMMENDED_RULES,
+  criteria: [],
 };
 
 const extraction: JobExtraction = {

@@ -235,15 +235,21 @@ export function JobAnalysis(props: {
   };
 
   const hasProfile =
-    userContext !== null && (aboutMeFacts(userContext.aboutMe).length > 0 || checkedContext(userContext).criteria.length > 0);
+    userContext !== null &&
+    (aboutMeFacts(userContext.aboutMe).length > 0 ||
+      (skills ?? []).some((skill) => checkedContext({ ...userContext, criteria: skill.criteria }).criteria.length > 0));
 
-  /** The user's context for a skill: About me with the lines of the skill's materials after it (ADR 0009). */
+  /**
+   * The user's context for a skill: About me with the lines of the skill's materials after it (ADR 0009),
+   * and the skill's own criteria (ADR 0011).
+   */
   const contextFor = (skill: Skill): UserContext | null =>
     userContext === null
       ? null
       : {
           ...userContext,
           aboutMe: factsWithMaterials(userContext.aboutMe, library === null ? [] : skillMaterials(skill, library)),
+          criteria: skill.criteria,
         };
 
   // Without facts or criteria, or without `analyze`, there is nothing to check: read the requirements.
@@ -617,7 +623,8 @@ export function JobAnalysis(props: {
         </div>
         {!hasProfile && userContext !== null && (
           <p className="note">
-            Without a background or criteria a skill only reads the job's requirements. Add them in Profile to check fit.
+            Without a background or criteria a skill only reads the job's requirements. Add a background in Profile, or criteria
+            to a skill, to check fit.
           </p>
         )}
         {busyElsewhere && (
@@ -885,7 +892,8 @@ function JobStep(props: { extraction: JobExtraction; last: boolean }) {
   return (
     <TimelineStep mark="idle" title="Job" last={last}>
       <p className="note">
-        {count} {count === 1 ? 'requirement' : 'requirements'} read. Add a background or criteria in Profile to check fit.
+        {count} {count === 1 ? 'requirement' : 'requirements'} read. Add a background in Profile, or criteria to the skill, to
+        check fit.
       </p>
       <details className="details">
         <summary>Job details</summary>

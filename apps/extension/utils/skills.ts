@@ -50,6 +50,7 @@ export function addSkill(skills: Skills, template: SkillTemplate | null): Skills
     letterTextId: null,
     readPage: (base.capabilities as readonly Capability[]).includes('cover-letter'),
     rules: { ...RECOMMENDED_RULES },
+    criteria: [],
   };
   return { ...skills, skills: [...skills.skills, skill] };
 }

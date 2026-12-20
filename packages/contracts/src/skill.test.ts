@@ -21,6 +21,7 @@ const skill = {
   letterTextId: null,
   readPage: true,
   rules: { keepFacts: true, onlySupported: true, keepLength: false },
+  criteria: [],
 };
 
 const second = {
@@ -52,6 +53,19 @@ describe('skillSchema', () => {
     const { rules: _rules, ...saved } = skill;
     expect(skillSchema.parse(saved).rules).toEqual({ keepFacts: true, onlySupported: true, keepLength: true });
     expect(RECOMMENDED_RULES).toEqual({ keepFacts: true, onlySupported: true, keepLength: true });
+  });
+
+  // Criteria moved from the profile into the skill (ADR 0011): skills saved before have none of their own.
+  it('reads a skill without criteria as one with none, and keeps its own', () => {
+    const { criteria: _criteria, ...saved } = skill;
+    expect(skillSchema.parse(saved).criteria).toEqual([]);
+    const criteria = [{ title: 'Remote', text: 'Fully remote', importance: 'dealbreaker' }];
+    expect(skillSchema.parse({ ...skill, criteria }).criteria).toEqual(criteria);
+  });
+
+  it('rejects more than 20 criteria', () => {
+    const criteria = Array.from({ length: 21 }, (_, i) => ({ text: `Criterion ${i}`, importance: 'important' }));
+    expect(skillSchema.safeParse({ ...skill, criteria }).success).toBe(false);
   });
 
   it('reads a skill without a text sample letter as one without', () => {

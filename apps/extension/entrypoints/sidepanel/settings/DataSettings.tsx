@@ -9,6 +9,7 @@ import {
   MAX_BACKUP_BYTES,
   readBackup,
 } from '@/utils/backup';
+import { moveStoredCriteria } from '@/utils/skill-criteria';
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -63,6 +64,8 @@ export function DataSettings() {
   const restore = async (backup: Backup) => {
     setPending(null);
     await importBackup(browser.storage.local as BackupStorage, backup);
+    // A backup made before criteria moved into the skills holds them in the profile.
+    await moveStoredCriteria(browser.storage.local);
     setMessage({ text: 'Restored. Your API key stayed as it was.', alert: false });
   };
 

@@ -1,3 +1,4 @@
+import { criterionSchema } from './user-context';
 import { z } from './zod';
 
 /** What the app can do (ADR 0004, decision 6), in the order a skill runs them. */
@@ -98,6 +99,11 @@ export const skillSchema = z
     readPage: z.boolean().optional(),
     /** Chosen by the user; without one the skill shows the icon of its last step (`skillIcon`). */
     icon: z.enum(SKILL_ICONS).optional(),
+    /**
+     * What a fit check of this skill checks the page against (ADR 0011: moved from the profile, so
+     * each skill has its own). Skills saved before have none; the stored criteria are moved in once.
+     */
+    criteria: z.array(criterionSchema).max(20).default([]),
     // Skills saved before ADR 0007 have no rules and keep them all on.
     rules: recommendedRulesSchema.default(RECOMMENDED_RULES),
   })

@@ -33,6 +33,7 @@ import {
 import type { DocumentLibraryState } from './use-document-library';
 import type { SkillsState } from './use-skills';
 import { ConfirmButton } from './ConfirmButton';
+import { CriteriaEditor } from './CriteriaEditor';
 import { KIND_TEXT, type Kind, type NewFile, Upload } from './Upload';
 import { addFile } from '@/utils/library-edit';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
@@ -492,6 +493,16 @@ function SkillScreen(props: {
             </>
           )}
         </Section>
+
+        {draft.capabilities.includes('analyze') && (
+          <Section n={++n} title="Criteria" summary={`${draft.criteria.length} · checked by Check fit`}>
+            <CriteriaEditor
+              criteria={draft.criteria}
+              onChange={(criteria) => change({ ...draft, criteria })}
+              others={skills.skills.filter((other) => other.id !== skill.id && other.criteria.length > 0)}
+            />
+          </Section>
+        )}
 
         {/* One place per document the skill writes, and materials for any skill (ADR 0009). */}
         <Section n={++n} title="Starts from" summary={`${chosenFiles} chosen`}>

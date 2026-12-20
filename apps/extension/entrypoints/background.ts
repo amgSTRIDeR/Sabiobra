@@ -1,5 +1,6 @@
 import { clearAttention, markedTabs, PANEL_PORT, showAttention, wantsAttention } from '@/utils/action-icon';
 import { accessTitle, probePageAccess, type ExecuteScript } from '@/utils/page-access';
+import { moveStoredCriteria } from '@/utils/skill-criteria';
 import { seedDefaultSkills } from '@/utils/skills';
 
 export default defineBackground(() => {
@@ -21,8 +22,11 @@ export default defineBackground(() => {
     await Promise.all(tabs.flatMap((tab) => (tab.id === undefined ? [] : [refreshIndicator(tab.id)])));
   }
 
-  // The shipped templates become the first skills; an update keeps the ones already saved.
-  browser.runtime.onInstalled.addListener(() => void seedDefaultSkills(browser.storage.local));
+  // The shipped templates become the first skills; an update keeps the ones already saved. The
+  // profile's criteria then move into the skills that check fit, once (ADR 0011).
+  browser.runtime.onInstalled.addListener(
+    () => void seedDefaultSkills(browser.storage.local).then(() => moveStoredCriteria(browser.storage.local)),
+  );
 
   browser.runtime.onConnect.addListener((port) => {
     if (port.name !== PANEL_PORT) return;

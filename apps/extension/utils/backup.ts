@@ -109,7 +109,10 @@ export async function readBackup(text: string): Promise<ReadBackup> {
     backup: parsed.data,
     summary: {
       facts: context.status === 'loaded' ? context.context.aboutMe.split('\n').filter((line) => line.trim() !== '').length : 0,
-      criteria: context.status === 'loaded' ? context.context.criteria.length : 0,
+      // Before ADR 0011 the profile held them; since, each skill does.
+      criteria:
+        (context.status === 'loaded' ? context.context.criteria.length : 0) +
+        (skills.status === 'loaded' ? skills.skills.skills.reduce((sum, skill) => sum + skill.criteria.length, 0) : 0),
       skills: skills.status === 'loaded' ? skills.skills.skills.length : 0,
       files: library.status === 'loaded' ? library.library.files.length : 0,
       formCard: card.status === 'loaded' && JSON.stringify(card.card) !== JSON.stringify(EMPTY_FORM_CARD),
