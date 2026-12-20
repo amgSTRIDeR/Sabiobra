@@ -17,6 +17,7 @@ import {
   moveSkill,
   moveStoredSkill,
   removeSkill,
+  removeStoredSkill,
   seedDefaultSkills,
   saveSkills,
   SkillEditError,
@@ -272,7 +273,7 @@ describe('duplicateSkill', () => {
 });
 
 describe('moveStoredSkill', () => {
-  // Run reorders from what is saved, so a skill being edited in Skills is not saved with it.
+  // Run reorders from what is saved, so a skill being edited on its screen is not saved with it.
   it('moves the saved skill and keeps the rest as saved', async () => {
     const skills = ['check-fit', 'cv-for-job', 'cv-and-letter'].reduce((all, id) => addSkill(all, template(id)), EMPTY_SKILLS);
     const storage = memoryStorage();
@@ -292,6 +293,27 @@ describe('moveStoredSkill', () => {
     const stored = { version: 7, skills: [] };
     const storage = memoryStorage({ skills: stored });
     await expect(moveStoredSkill(storage, crypto.randomUUID(), 0)).rejects.toThrow(/could not be read/);
+    expect(storage.data.skills).toEqual(stored);
+  });
+});
+
+describe('removeStoredSkill', () => {
+  // Run deletes from what is saved, as it moves: nothing else of the saved skills changes.
+  it('removes the saved skill and keeps the rest as saved', async () => {
+    const skills = ['check-fit', 'cv-for-job', 'cv-and-letter'].reduce((all, id) => addSkill(all, template(id)), EMPTY_SKILLS);
+    const storage = memoryStorage();
+    await saveSkills(storage, skills);
+
+    await removeStoredSkill(storage, skills.skills[1]!.id);
+
+    const loaded = await loadSkills(storage);
+    expect(loaded.status === 'loaded' && loaded.skills.skills).toEqual([skills.skills[0], skills.skills[2]]);
+  });
+
+  it('leaves unreadable skills untouched', async () => {
+    const stored = { version: 7, skills: [] };
+    const storage = memoryStorage({ skills: stored });
+    await expect(removeStoredSkill(storage, crypto.randomUUID())).rejects.toThrow(/could not be read/);
     expect(storage.data.skills).toEqual(stored);
   });
 });

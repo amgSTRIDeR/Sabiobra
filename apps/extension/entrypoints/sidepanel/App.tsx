@@ -6,7 +6,7 @@ import { useUserContext } from '@/hooks/use-user-context';
 import { accessView } from '@/utils/access-view';
 import { PANEL_PORT } from '@/utils/action-icon';
 import { tabResults } from '@/utils/analysis-cache';
-import { APP_TABS, type AppTab, type PanelView } from '@/utils/panel-view';
+import { APP_TABS, type PanelView, tabOf } from '@/utils/panel-view';
 import type { SetupStatus } from '@/utils/setup-status';
 import { useTheme } from '@/components/brand';
 import { Tooltip } from '@/components/Tooltip';
@@ -31,9 +31,9 @@ export function App() {
   const [view, setView] = useState<PanelView>('run');
   // The pages load on the first visit and then stay mounted, like the run, so none loses its state.
   const [pagesVisited, setPagesVisited] = useState(false);
-  // The skill to open on the Skills tab; `at` makes the same skill open again on a later click.
-  const [skillFocus, setSkillFocus] = useState<{ id: string; at: number } | null>(null);
-  const open = (next: PanelView, skillId?: string) => {
+  // The skill to open from Run, or null for a new one; `at` makes the same skill open again on a later click.
+  const [skillFocus, setSkillFocus] = useState<{ id: string | null; at: number } | null>(null);
+  const open = (next: PanelView, skillId?: string | null) => {
     if (skillId !== undefined) setSkillFocus({ id: skillId, at: Date.now() });
     if (next !== 'run') setPagesVisited(true);
     setView(next);
@@ -75,7 +75,7 @@ export function App() {
       <AppTabs view={view} onOpen={open} />
       <main className="panel-body" id="page-run" role="tabpanel" aria-labelledby="app-tab-run" hidden={view !== 'run'}>
         <SetupLine setup={setup} onOpen={() => open('settings')} />
-        {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. Open Skills to see them.</p>}
+        {skills === 'unreadable' && <p role="alert">Your saved skills could not be read. They were left unchanged.</p>}
         {accessShown === 'ask' && <AccessAsk />}
         {/* Without access there is nothing to run a skill on: only the way to give access shows. */}
         {accessShown === 'wait' && <AccessWait />}
@@ -94,16 +94,17 @@ export function App() {
       </main>
       {pagesVisited && (
         <main className="panel-body" hidden={view === 'run'}>
-          <Pages view={view} skillFocus={skillFocus} theme={theme.choice} />
+          <Pages view={view} skillFocus={skillFocus} theme={theme.choice} onCloseSkill={() => open('run')} />
         </main>
       )}
     </>
   );
 }
 
-/** The panel's tabs under the header (canvas page "Workspace"); Settings open from the header. */
-function AppTabs(props: { view: AppTab; onOpen: (view: PanelView) => void }) {
-  const { view, onOpen } = props;
+/** The panel's tabs under the header (canvas page "Workspace"); a skill's screen keeps Run selected. */
+function AppTabs(props: { view: PanelView; onOpen: (view: PanelView) => void }) {
+  const { onOpen } = props;
+  const view = tabOf(props.view);
   return (
     <div className="app-tabs" role="tablist" aria-label="Sabiobra">
       {APP_TABS.map(({ id, label }) => (

@@ -75,7 +75,7 @@ A short record of finished work; details are in the commits and ADRs.
 Replaces stage P (ADR 0006). One short branch per step, each checked by hand in Chrome; the steps up to "New profile" change no prompt.
 
 - [ ] Mockups on the canvas: Run with skill editing and delete, the skill's modes, the profile menu in the header, new profile (empty, preset, copy with ticks), setup steps, Background from links with section ticks.
-- [ ] Skills on Run: create, edit and delete a skill from Run with the screen of the Skills tab; the Skills tab is removed (tabs Run, Profile, Library, Settings).
+- [ ] Skills on Run: create, edit and delete a skill from Run with the screen of the Skills tab; the Skills tab is removed (tabs Run, Profile, Library, Settings). Done (2026-12-20, branch `feat/skills-on-run`): "+ New skill" on Run, a bin by the pencil that asks in the row (`removeStoredSkill`), the skill screen as a view of Run ("‹ Run", `tabOf`). To do: the check by hand in Chrome.
 - [ ] Full export and import of all data but the key, as a backup before the migrations (also closes the K item).
 - [ ] Criteria in the skill: `Skill.criteria`; stored criteria copied into every skill with `analyze`; the criteria editor in the skill screen with "copy from a skill"; the criteria check cache keyed by the criteria. Fit evals keep their scores (the prompt does not change).
 - [ ] Profiles: an index (active ID, list) and data per profile; migration of everything into "Job search", tested on fixtures of every stored version; the profile menu in the header; a run and the caches belong to their profile; `unlimitedStorage`.

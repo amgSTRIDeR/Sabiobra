@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ThemeChoices } from '@/components/brand';
 import type { ThemeChoice } from '@/utils/theme-setting';
 import { useUserContext } from '@/hooks/use-user-context';
-import type { PanelView } from '@/utils/panel-view';
+import { type PanelView, tabOf } from '@/utils/panel-view';
 import { AboutMeEditor } from './AboutMeEditor';
 import { FormCardEditor } from './FormCardEditor';
 import { FormInstructionEditor } from './FormInstructionEditor';
@@ -15,17 +15,20 @@ import { useSkills } from './use-skills';
 import './settings.css';
 
 /**
- * The Profile, Skills, Library and Settings tabs (Theme, Model and Allowed sites), inside the side
- * panel (ADR 0008). One shown at a time; the run is the panel's own.
+ * The Profile, Library and Settings tabs (Theme, Model and Allowed sites), inside the side panel
+ * (ADR 0008), and a skill's screen opened from Run (ADR 0011). One shown at a time; the run is the
+ * panel's own.
  */
 export function Pages(props: {
   /** The page shown; none while the run is. */
   view: PanelView;
-  /** A skill to open and scroll to on the Skills tab, from its pencil in the run. */
+  /** A skill to open from its row on Run, or a new one. */
   skillFocus: SkillFocus | null;
   theme: ThemeChoice;
+  /** Leaves a skill's screen for Run. */
+  onCloseSkill: () => void;
 }) {
-  const { view, skillFocus, theme } = props;
+  const { view, skillFocus, theme, onCloseSkill } = props;
   // One library for both tabs: a file deleted in the library shows at once in the skills that use it.
   const library = useDocumentLibrary();
   const skills = useSkills();
@@ -39,13 +42,14 @@ export function Pages(props: {
         <FormCardEditor />
         <FormInstructionEditor />
       </Page>
-      <Page id="skills" view={view}>
+      <Page id="skill" view={view}>
         <SkillsPage
           state={skills.state}
           save={skills.save}
           library={library.state}
           saveLibrary={library.save}
           focus={skillFocus}
+          onClose={onCloseSkill}
         />
       </Page>
       <Page id="library" view={view}>
@@ -63,7 +67,7 @@ export function Pages(props: {
 function Page(props: { id: Exclude<PanelView, 'run'>; view: PanelView; children: ReactNode }) {
   const { id, view, children } = props;
   return (
-    <div className="page" id={`page-${id}`} role="tabpanel" aria-labelledby={`app-tab-${id}`} hidden={view !== id}>
+    <div className="page" id={`page-${id}`} role="tabpanel" aria-labelledby={`app-tab-${tabOf(id)}`} hidden={view !== id}>
       {children}
     </div>
   );

@@ -95,13 +95,20 @@ export function moveSkill(skills: Skills, id: string, index: number): Skills {
 }
 
 /**
- * Moves a skill as it is saved, for the run: a skill being edited in Skills keeps its unsaved changes
+ * Moves a skill as it is saved, for the run: a skill being edited on its screen keeps its unsaved changes
  * out of the save. Unreadable skills are left as they are.
  */
 export async function moveStoredSkill(storage: SettingsStorage, id: string, index: number): Promise<void> {
   const loaded = await loadSkills(storage);
   if (loaded.status !== 'loaded') throw new Error('Your saved skills could not be read.');
   await saveSkills(storage, moveSkill(loaded.skills, id, index));
+}
+
+/** Deletes a skill as it is saved, for the run, as `moveStoredSkill` moves one. Unreadable skills are left as they are. */
+export async function removeStoredSkill(storage: SettingsStorage, id: string): Promise<void> {
+  const loaded = await loadSkills(storage);
+  if (loaded.status !== 'loaded') throw new Error('Your saved skills could not be read.');
+  await saveSkills(storage, removeSkill(loaded.skills, id));
 }
 
 /** Turns a capability on or off, keeping the run order; "stop when not a fit" follows analyze. */

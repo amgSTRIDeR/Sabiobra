@@ -15,9 +15,7 @@ import {
   type SkillIcon as Icon,
   type Skills,
 } from '@sabiobra/contracts';
-import { GripIcon } from '@/components/GripIcon';
 import { SKILL_ICON_LABEL, SkillIcon } from '@/components/SkillIcon';
-import { useDragOrder } from '@/hooks/use-drag-order';
 import { useStored } from '@/hooks/use-stored';
 import { loadModel, MODELS_KEY } from '@/utils/model-setting';
 import { SKILL_TEMPLATES } from '@/utils/skill-templates';
@@ -25,7 +23,6 @@ import {
   addSkill,
   duplicateSkill,
   instructionCost,
-  moveSkill,
   removeSkill,
   SkillEditError,
   skillProblems,
@@ -81,13 +78,15 @@ const RULE_TEXT: { rule: keyof RecommendedRules; label: string; on: string; off:
   },
 ];
 
-/** A skill to open on the Skills tab, and when it was asked for, so that a second click opens it again. */
-export type SkillFocus = { id: string; at: number };
+/**
+ * A skill to open from Run, or a new one for null, and when it was asked for, so that a second click
+ * opens it again.
+ */
+export type SkillFocus = { id: string | null; at: number };
 
 /**
- * The Skills tab (canvas page "Skills"): a short list of the skills, in the order of Run; a skill
- * opens on a screen of its own, and "New skill" offers the templates. The app wraps the
- * instruction in its own rules (ADR 0004, decision 7).
+ * A skill's screen, opened from its row on Run (ADR 0011: there is no Skills tab), or "New skill"
+ * with the templates. The app wraps the instruction in its own rules (ADR 0004, decision 7).
  */
 export function SkillsPage(props: {
   state: SkillsState;
@@ -95,8 +94,10 @@ export function SkillsPage(props: {
   library: DocumentLibraryState;
   saveLibrary: (library: DocumentLibrary) => Promise<void>;
   focus: SkillFocus | null;
+  /** Back to Run. */
+  onClose: () => void;
 }) {
-  const { state, save, saveLibrary } = props;
+  const { state, save, saveLibrary, onClose } = props;
   const library = props.library.status === 'loaded' ? props.library.library : EMPTY_DOCUMENT_LIBRARY;
   const model = useStored([MODELS_KEY], loadChosenModel) ?? null;
   const [openId, setOpenId] = useState<string | null>(null);
@@ -104,38 +105,30 @@ export function SkillsPage(props: {
   const [error, setError] = useState<string | null>(null);
   /** The open skill has changes not saved yet: leaving it asks first. */
   const [dirty, setDirty] = useState(false);
-  /** Where the user asked to go while the open skill had unsaved changes: a skill, or the list. */
-  const [leaving, setLeaving] = useState<{ to: string | null } | null>(null);
+  /** Where the user asked to go while the open skill had unsaved changes: a skill, a new one, or Run. */
+  const [leaving, setLeaving] = useState<{ to: string | null; create: boolean } | null>(null);
   const top = useRef<HTMLElement>(null);
   const skills = state.status === 'loaded' ? state.skills : null;
-  const order = useDragOrder(
-    skills?.skills.map((skill) => skill.id) ?? [],
-    (id, index) => {
-      if (skills !== null) void save(moveSkill(skills, id, index));
-    },
-    { byHandle: true },
-  );
-  /** The skill whose row asks whether to delete it. */
-  const [deleting, setDeleting] = useState<string | null>(null);
-
-  const go = (to: string | null) => {
+  /** Opens a skill, the templates of a new one, or goes back to Run for null. */
+  const go = (to: string | null, create = false) => {
     setLeaving(null);
     setDirty(false);
     setOpenId(to);
-    setCreating(false);
+    setCreating(create);
+    if (to === null && !create) onClose();
     top.current?.scrollIntoView({ block: 'start' });
   };
-  const ask = (to: string | null) => {
+  const ask = (to: string | null, create = false) => {
     // A skill deleted meanwhile has nothing left to lose.
     const stillOpen = skills?.skills.some((skill) => skill.id === openId) ?? false;
-    if (dirty && stillOpen && to !== openId) setLeaving({ to });
-    else go(to);
+    if (dirty && stillOpen && (to !== openId || create)) setLeaving({ to, create });
+    else go(to, create);
   };
 
-  // Opened from its pencil on Run: the skill's screen, after asking about unsaved changes of another.
+  // Opened from Run: the skill's screen or the templates, after asking about unsaved changes of another.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new request opens it, not a change of the draft.
   useEffect(() => {
-    if (props.focus !== null) ask(props.focus.id);
+    if (props.focus !== null) ask(props.focus.id, props.focus.id === null);
   }, [props.focus]);
 
   if (state.status === 'loading' || skills === null) {
@@ -166,7 +159,7 @@ export function SkillsPage(props: {
   const leaveQuestion = leaving && (
     <div className="leave-question" role="alertdialog" aria-label="Unsaved changes">
       <span>This skill has unsaved changes.</span>
-      <button type="button" className="danger" onClick={() => go(leaving.to)}>
+      <button type="button" className="danger" onClick={() => go(leaving.to, leaving.create)}>
         Discard them
       </button>
       <button type="button" className="quiet" onClick={() => setLeaving(null)}>
@@ -197,99 +190,17 @@ export function SkillsPage(props: {
   }
 
   return (
-    <section ref={top} aria-labelledby="skills-heading" className="skills-page">
-      <div className="skills-head">
-        <h2 id="skills-heading">Skills</h2>
-        <button
-          type="button"
-          className="primary"
-          onClick={() => setCreating(true)}
-          disabled={skills.skills.length >= MAX_SKILLS}
-          aria-haspopup="dialog"
-        >
-          + New skill
+    <section ref={top} aria-label="New skill" className="skill-screen">
+      {leaveQuestion}
+      <div className="screen-bar">
+        <button type="button" className="quiet back" onClick={() => ask(null)}>
+          ‹ Run
         </button>
+        <h2>New skill</h2>
+        <span />
       </div>
-      <p className="lead">
-        Skills are the buttons on Run, in this order. The app keeps its own rules around your instruction: it never invents
-        employers, dates or skills, and treats the job page as data.
-      </p>
-      {skills.skills.length === 0 && <p>No skills yet. Start from a template with "New skill".</p>}
-      {skills.skills.length > 0 && (
-        <ol className="skill-rows" aria-label="Skills, in the order of Run">
-          {skills.skills.map((skill, index) => {
-            const problems = skillProblems(skill, library);
-            return (
-              <li
-                key={skill.id}
-                className={['skill-row', ...order.classes(skill.id, index)].join(' ')}
-                {...order.item(skill.id, index, skill.name)}
-              >
-                {deleting === skill.id ? (
-                  <div className="row-question" role="alertdialog" aria-label={`Delete skill "${skill.name}"`}>
-                    <span>Delete "{skill.name}"? The library files stay.</span>
-                    <button
-                      type="button"
-                      className="danger"
-                      onClick={() => {
-                        setDeleting(null);
-                        void save(removeSkill(skills, skill.id));
-                      }}
-                    >
-                      Delete
-                    </button>
-                    <button type="button" className="quiet" onClick={() => setDeleting(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <button type="button" className="skill-row-open" onClick={() => go(skill.id)}>
-                      <span className="skill-tile">
-                        <SkillIcon icon={skillIcon(skill)} />
-                      </span>
-                      <span className="skill-row-text">
-                        <b>{skill.name}</b>
-                        <small className={problems.length > 0 ? 'skill-problem' : undefined}>
-                          {problems.length > 0 ? problems[0] : skillLine(skill.capabilities)}
-                        </small>
-                      </span>
-                      {problems.length > 0 && <span className="badge badge-attention">Needs attention</span>}
-                    </button>
-                    <button
-                      type="button"
-                      className="row-delete"
-                      aria-label={`Delete skill "${skill.name}"`}
-                      title="Delete"
-                      onClick={() => setDeleting(skill.id)}
-                    >
-                      <TrashIcon />
-                    </button>
-                    {skills.skills.length > 1 && (
-                      // The row drags only by its dots, since a click on the row opens the skill.
-                      <button
-                        type="button"
-                        className="row-handle"
-                        aria-label={`Move skill "${skill.name}": drag the dots, or press the up or down arrow`}
-                        title="Drag to change the order"
-                        {...order.handle(skill.id, index)}
-                      >
-                        <GripIcon size={1.4} />
-                      </button>
-                    )}
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <p className="hint-line">
-        {skills.skills.length} of {MAX_SKILLS} skills
-        {skills.skills.length > 1 && ' · drag the dots to change the order, here or on Run'}
-      </p>
       {error !== null && <p role="alert">{error}</p>}
-      {creating && <TemplateSheet onCancel={() => setCreating(false)} onCreate={(id) => void create(id)} />}
+      {creating && <TemplateSheet onCancel={() => ask(null)} onCreate={(id) => void create(id)} />}
     </section>
   );
 }
@@ -468,7 +379,7 @@ function SkillScreen(props: {
     <>
       <div className="screen-bar">
         <button type="button" className="quiet back" onClick={onBack}>
-          ‹ Skills
+          ‹ Run
         </button>
         <h2>{skill.name}</h2>
         <span className="screen-menu">
@@ -784,24 +695,5 @@ function IconPicker(props: { icon: Icon; chosen: boolean; onChoose: (icon: Icon 
         </fieldset>
       )}
     </div>
-  );
-}
-
-/** A bin: deletes the skill, after asking in its row. */
-function TrashIcon() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 13h11l1-13M9 7V4h6v3" />
-    </svg>
   );
 }

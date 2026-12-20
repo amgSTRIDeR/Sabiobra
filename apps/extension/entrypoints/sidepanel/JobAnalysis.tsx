@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import type { PanelView } from '@/utils/panel-view';
 import {
+  MAX_SKILLS,
   modelChoiceKey,
   skillIcon,
   type DocumentLibrary,
@@ -30,7 +31,7 @@ import { loadFormCard } from '@/utils/form-card';
 import { checkedContext, checkFit, fitKey, fitStepCount } from '@/utils/check-fit';
 import { runProgress, type RunPlan, type RunProgress } from '@/utils/run-progress';
 import { skillLine } from '@/utils/skill-line';
-import { moveStoredSkill, skillProblems } from '@/utils/skills';
+import { moveStoredSkill, removeStoredSkill, skillProblems } from '@/utils/skills';
 import { meter, runLine, type StageUsage } from '@/utils/usage';
 import { cvRunKey, cvSkipReason, writeCv, type CvResult } from '@/utils/write-cv';
 import { letterRunKey, letterSkipReason, localDate, writeJobLetter, type LetterResult } from '@/utils/write-letter';
@@ -57,6 +58,7 @@ import { UsageView } from './UsageView';
 import { PageReadError, readForSkill } from './read-page';
 import { GripIcon } from '@/components/GripIcon';
 import { SkillIcon } from '@/components/SkillIcon';
+import { Tooltip } from '@/components/Tooltip';
 import { useDragOrder } from '@/hooks/use-drag-order';
 
 type Kind = AnalysisMeta['kind'];
@@ -101,11 +103,13 @@ export function JobAnalysis(props: {
   skills: Skill[] | null;
   /** Null while it is read or when it cannot be read: skills that write a CV wait for it. */
   library: DocumentLibrary | null;
-  /** Shows a tab of the panel or the settings; on Skills, with the given skill open. */
-  onOpen: (view: PanelView, skillId?: string) => void;
+  /** Shows a tab of the panel, or a skill's screen: the skill with its ID, a new one with null. */
+  onOpen: (view: PanelView, skillId?: string | null) => void;
 }) {
   const { tabId, ready, userContext, skills, library, onOpen } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
+  /** The skill whose row asks whether to delete it. */
+  const [deleting, setDeleting] = useState<string | null>(null);
   // Autofill shows in place of the result while open; each read of the form has its own number.
   const [formRun, setFormRun] = useState<number | null>(null);
   const currentJob = useCurrentJob();
@@ -462,7 +466,7 @@ export function JobAnalysis(props: {
     setReviewing(false);
     if (ready !== null && tabId !== null) void run(ready, tabId, skill, fileId, again);
   };
-  // The same order as on the Skills tab: a move here is saved over the saved skills, not over an edit there.
+  // A move here is saved over the saved skills, not over an unsaved edit on a skill's screen.
   const order = useDragOrder(
     skills?.map((skill) => skill.id) ?? [],
     (id, index) => {
@@ -494,16 +498,23 @@ export function JobAnalysis(props: {
           <div className="zone-head">
             <h2 className="zone-label">Run a skill</h2>
             {skills !== null && skills.length > 0 && (
-              <button type="button" className="link zone-link" onClick={() => onOpen('skills')}>
-                Edit skills
-              </button>
+              <Tooltip text={skills.length >= MAX_SKILLS ? `${MAX_SKILLS} skills at most: delete one first.` : null}>
+                <button
+                  type="button"
+                  className="link zone-link"
+                  onClick={() => onOpen('skill', null)}
+                  disabled={skills.length >= MAX_SKILLS}
+                >
+                  + New skill
+                </button>
+              </Tooltip>
             )}
           </div>
           {skills?.length === 0 && (
             <p>
               No skills yet.{' '}
-              <button type="button" className="link" onClick={() => onOpen('skills')}>
-                Add one in Skills
+              <button type="button" className="link" onClick={() => onOpen('skill', null)}>
+                Add a skill
               </button>
             </p>
           )}
@@ -519,41 +530,71 @@ export function JobAnalysis(props: {
                       .join(' ')}
                     {...order.item(skill.id, index, skill.name)}
                   >
-                    {/* A skill that cannot run opens its settings instead, to fix it there. */}
-                    <button
-                      type="button"
-                      className="skill"
-                      onClick={() => (problem === null ? start(skill) : onOpen('skills', skill.id))}
-                      disabled={problem === null && cannotStart}
-                    >
-                      <span className="skill-tile">
-                        <SkillIcon icon={skillIcon(skill)} />
-                      </span>
-                      <span className="skill-text">
-                        <span className="skill-name">{skill.name}</span>
-                        <small className="skill-steps">
-                          {problem === null ? skillLine(skill.capabilities) : `${problem} Click to fix it in Skills.`}
-                        </small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="skill-edit"
-                      aria-label={`Edit skill "${skill.name}"`}
-                      onClick={() => onOpen('skills', skill.id)}
-                    >
-                      <PencilIcon />
-                    </button>
-                    {skills.length > 1 && (
-                      // The row drags only by its dots, since a click on the row runs the skill.
-                      <button
-                        type="button"
-                        className="skill-handle"
-                        aria-label={`Move skill "${skill.name}": drag the dots, or press the up or down arrow`}
-                        {...order.handle(skill.id, index)}
-                      >
-                        <GripIcon size={1.4} />
-                      </button>
+                    {deleting === skill.id ? (
+                      // Asked in the row: the panel has no window.confirm.
+                      <div className="skill-question" role="alertdialog" aria-label={`Delete skill "${skill.name}"`}>
+                        <span>Delete "{skill.name}"? The library files stay.</span>
+                        <button
+                          type="button"
+                          className="site-button site-allow skill-question-delete"
+                          onClick={() => {
+                            setDeleting(null);
+                            void removeStoredSkill(browser.storage.local, skill.id);
+                          }}
+                        >
+                          Delete
+                        </button>
+                        <button type="button" className="link" onClick={() => setDeleting(null)}>
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {/* A skill that cannot run opens its screen instead, to fix it there. */}
+                        <button
+                          type="button"
+                          className="skill"
+                          onClick={() => (problem === null ? start(skill) : onOpen('skill', skill.id))}
+                          disabled={problem === null && cannotStart}
+                        >
+                          <span className="skill-tile">
+                            <SkillIcon icon={skillIcon(skill)} />
+                          </span>
+                          <span className="skill-text">
+                            <span className="skill-name">{skill.name}</span>
+                            <small className="skill-steps">
+                              {problem === null ? skillLine(skill.capabilities) : `${problem} Click to fix it.`}
+                            </small>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="skill-edit"
+                          aria-label={`Edit skill "${skill.name}"`}
+                          onClick={() => onOpen('skill', skill.id)}
+                        >
+                          <PencilIcon />
+                        </button>
+                        <button
+                          type="button"
+                          className="skill-edit skill-delete"
+                          aria-label={`Delete skill "${skill.name}"`}
+                          onClick={() => setDeleting(skill.id)}
+                        >
+                          <TrashIcon />
+                        </button>
+                        {skills.length > 1 && (
+                          // The row drags only by its dots, since a click on the row runs the skill.
+                          <button
+                            type="button"
+                            className="skill-handle"
+                            aria-label={`Move skill "${skill.name}": drag the dots, or press the up or down arrow`}
+                            {...order.handle(skill.id, index)}
+                          >
+                            <GripIcon size={1.4} />
+                          </button>
+                        )}
+                      </>
                     )}
                   </li>
                 );
@@ -605,7 +646,7 @@ export function JobAnalysis(props: {
                 setState({ status: 'done', ...formJob.result, jobId: formJob.id });
                 setReviewing(true);
               },
-              onMakeSkill: () => onOpen('skills'),
+              onMakeSkill: () => onOpen('skill', null),
             }}
             job={formJob === null ? null : formJob.label}
             onNotThisJob={() => readForm(false)}
@@ -869,6 +910,24 @@ function FormIcon() {
     >
       <rect x="4" y="3" width="16" height="18" rx="3" />
       <path d="M8 8h8M8 12h8M8 16h5" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 13h11l1-13M9 7V4h6v3" />
     </svg>
   );
 }

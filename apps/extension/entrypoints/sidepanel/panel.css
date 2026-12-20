@@ -209,6 +209,29 @@
 .skill-item:focus-within .skill-edit {
   opacity: 1;
 }
+/* The bin of the old Skills tab, next to the pencil: ochre on hover, never red. */
+.skill-delete:hover {
+  color: var(--check-text);
+  border-color: var(--check-text);
+}
+/* "Delete …?" in place of the row, as the Skills tab asked it. */
+.skill-question {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  color: var(--check-text);
+  font-size: 13.5px;
+}
+.skill-question > span {
+  flex-basis: 100%;
+}
+.skill-question .skill-question-delete {
+  border-color: var(--check-text);
+  color: var(--check-text);
+}
 /* Dragging: the row stays as a dashed place; a cue line shows where it lands. */
 .skill-item.dragging {
   opacity: 0.4;
