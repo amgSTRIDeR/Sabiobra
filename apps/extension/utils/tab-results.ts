@@ -29,4 +29,9 @@ export class TabResults<T> {
     this.#results.delete(tabId);
     this.#visits.set(tabId, this.visit(tabId) + 1);
   }
+
+  /** Forgets every tab, as a switch of profile does (ADR 0011): a run still under way keeps its result to itself. */
+  forgetAll(): void {
+    for (const tabId of new Set([...this.#results.keys(), ...this.#visits.keys()])) this.forget(tabId);
+  }
 }

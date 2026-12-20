@@ -11,7 +11,8 @@ export default defineConfig({
     description: 'AI assistant for job applications: job fit, tailored CVs and application texts.',
     // A stable extension ID; whether a store build keeps it is decided before release (S6).
     key: DEV_MANIFEST_KEY,
-    permissions: ['activeTab', 'scripting', 'storage', 'sidePanel'],
+    permissions: ['activeTab', 'scripting', 'storage', 'sidePanel', 'unlimitedStorage'],
+    // unlimitedStorage: each profile keeps its own library of files (ADR 0011).
     // Only for requesting exact origins at runtime: the Claude API when its key is saved, a job
     // site the user allows from the side panel (ADR 0005) and, later, a form frame. Code never
     // requests the wildcard itself (PROJECT.md §12.1).

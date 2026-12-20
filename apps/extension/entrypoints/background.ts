@@ -1,5 +1,6 @@
 import { clearAttention, markedTabs, PANEL_PORT, showAttention, wantsAttention } from '@/utils/action-icon';
 import { accessTitle, probePageAccess, type ExecuteScript } from '@/utils/page-access';
+import { ensureProfiles } from '@/utils/profiles';
 import { moveStoredCriteria } from '@/utils/skill-criteria';
 import { seedDefaultSkills } from '@/utils/skills';
 
@@ -25,7 +26,11 @@ export default defineBackground(() => {
   // The shipped templates become the first skills; an update keeps the ones already saved. The
   // profile's criteria then move into the skills that check fit, once (ADR 0011).
   browser.runtime.onInstalled.addListener(
-    () => void seedDefaultSkills(browser.storage.local).then(() => moveStoredCriteria(browser.storage.local)),
+    () =>
+      void seedDefaultSkills(browser.storage.local)
+        .then(() => moveStoredCriteria(browser.storage.local))
+        // What the user has so far becomes the profile "Job search", in place (ADR 0011).
+        .then(() => ensureProfiles(browser.storage.local)),
   );
 
   browser.runtime.onConnect.addListener((port) => {

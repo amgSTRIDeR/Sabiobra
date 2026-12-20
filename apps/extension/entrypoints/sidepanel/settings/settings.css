@@ -896,3 +896,24 @@ html:root[data-view="settings"][data-theme="day"] {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* Profile → Profiles (ADR 0011): one row per profile, its actions after the name. */
+.profile-rows {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.profile-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-active {
+  color: var(--muted);
+}

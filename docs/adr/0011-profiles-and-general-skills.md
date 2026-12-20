@@ -27,6 +27,8 @@ ADR 0006 planned domains as packs: one active pack, About me and the library sha
    - from a shipped preset, then the setup steps;
    - from an existing profile, copying the parts the user ticks: Background, links, skills, library files, form card and instruction for forms. The last context is never copied. The copy is deep with new IDs; later edits never reach the source. When skills are copied without the files they use, the dialog says so and offers the files; a skill left without its file shows the usual missing-file mark.
 
+   Storage (decided 2026-12-20): the active profile's data stay under the keys the screens read, the others wait as snapshots `profile.<id>`, and a switch swaps them in repeatable steps. This leaves every reader unchanged; a switch with a large library takes a moment.
+
    Export and import of a profile reuse the same snapshot as a file; the key is never part of it. An imported profile is validated like stored data.
 
 4. **Setup steps** (each but the first can be skipped and done later in the Profile tab): name and start (empty, preset, copy) → Background from text, files and links → links → form fields, which the model may propose from Background → documents for the library → the profile's skills.

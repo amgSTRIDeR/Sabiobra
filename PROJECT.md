@@ -245,6 +245,8 @@ Decided in ADR 0002 (cloud providers) and ADR 0004 (cloud only, one model).
 
 ### 9.1. Profile
 
+Profiles (ADR 0011): each has its own Background, criteria in its skills, library, form card and instruction; the model and key, theme and allowed sites are shared. The active profile's data stay under the keys below; the others are snapshots `profile.<id>`, swapped by a switch in the header, which is refused while a skill runs. The index `profiles` (active ID, names) is made on install or first open, the data saved so far becoming "Job search". Export and import (§11) cover the active profile.
+
 | Part | Contents | Used by |
 | --- | --- | --- |
 | About me (shown as "Background" in the UI, 2026-12-17) | Free text, one fact per line, up to 4,000 characters | Analyse, CV, letter, text, suggestions |

@@ -1932,3 +1932,14 @@ textarea.form-value {
 .job-line-clear:hover {
   color: var(--text);
 }
+/* The active profile in the header (ADR 0011): a plain select, quiet as the scope line it sits on. */
+.profile-select {
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  max-width: 60%;
+}

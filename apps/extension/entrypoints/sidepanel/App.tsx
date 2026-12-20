@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useProfiles } from '@/hooks/use-profiles';
 import { useSetupStatus } from '@/hooks/use-ready-models';
 import { useSavedLibrary } from '@/hooks/use-saved-library';
 import { useSavedSkills } from '@/hooks/use-saved-skills';
 import { useUserContext } from '@/hooks/use-user-context';
 import { accessView } from '@/utils/access-view';
 import { PANEL_PORT } from '@/utils/action-icon';
-import { tabResults } from '@/utils/analysis-cache';
+import { analysisRunner, tabResults } from '@/utils/analysis-cache';
 import { APP_TABS, type PanelView, tabOf } from '@/utils/panel-view';
 import type { SetupStatus } from '@/utils/setup-status';
 import { useTheme } from '@/components/brand';
 import { Tooltip } from '@/components/Tooltip';
-import { Header, ScopeLine } from './Header';
+import { Header, ProfileLine, ScopeLine } from './Header';
 import { JobAnalysis } from './JobAnalysis';
 import './panel.css';
 import { Pages } from './settings/Pages';
@@ -26,6 +27,10 @@ export function App() {
   const skills = useSavedSkills();
   const library = useSavedLibrary();
   const theme = useTheme();
+  const profiles = useProfiles();
+  const running = useSyncExternalStore(subscribeRunner, currentRun);
+  // Everything the panel shows belongs to the active profile: a switch starts its screens afresh.
+  const profileId = profiles === undefined || profiles === 'unreadable' ? 'none' : profiles.activeId;
   const tabId = access.status === 'granted' ? access.tabId : null;
   const selected = useSelectionHint(tabId);
   const [view, setView] = useState<PanelView>('run');
@@ -66,12 +71,18 @@ export function App() {
 
   return (
     <>
-      {accessShown === 'skills' && access.status === 'granted' && (
-        <Header>
-          <ScopeLine selected={selected} />
-          <SiteLine key={access.site ?? 'none'} access={access} />
-        </Header>
-      )}
+      <Header>
+        {profiles !== undefined && profiles !== 'unreadable' && (
+          <ProfileLine index={profiles} canSwitch={running === null} onManage={() => open('profile')} />
+        )}
+        {accessShown === 'skills' && access.status === 'granted' && (
+          <>
+            <ScopeLine selected={selected} />
+            <SiteLine key={access.site ?? 'none'} access={access} />
+          </>
+        )}
+      </Header>
+      {profiles === 'unreadable' && <p role="alert">Your profiles could not be read. They were left unchanged.</p>}
       <AppTabs view={view} onOpen={open} />
       <main className="panel-body" id="page-run" role="tabpanel" aria-labelledby="app-tab-run" hidden={view !== 'run'}>
         <SetupLine setup={setup} onOpen={() => open('settings')} />
@@ -82,7 +93,7 @@ export function App() {
         {accessShown === 'skills' && (
           <JobAnalysis
             // Each tab shows its own result; a skill still running for it is joined again.
-            key={tabId ?? 'none'}
+            key={`${profileId}:${tabId ?? 'none'}`}
             tabId={tabId}
             ready={ready}
             userContext={userContext.state.status === 'loaded' ? userContext.state.context : null}
@@ -94,12 +105,15 @@ export function App() {
       </main>
       {pagesVisited && (
         <main className="panel-body" hidden={view === 'run'}>
-          <Pages view={view} skillFocus={skillFocus} theme={theme.choice} onCloseSkill={() => open('run')} />
+          <Pages key={profileId} view={view} skillFocus={skillFocus} theme={theme.choice} onCloseSkill={() => open('run')} />
         </main>
       )}
     </>
   );
 }
+
+const subscribeRunner = (listener: () => void) => analysisRunner.subscribe(listener);
+const currentRun = () => analysisRunner.current;
 
 /** The panel's tabs under the header (canvas page "Workspace"); a skill's screen keeps Run selected. */
 function AppTabs(props: { view: PanelView; onOpen: (view: PanelView) => void }) {

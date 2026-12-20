@@ -9,6 +9,7 @@ import { FormCardEditor } from './FormCardEditor';
 import { FormInstructionEditor } from './FormInstructionEditor';
 import { LibraryPage } from './LibraryPage';
 import { ModelSettings } from './ModelSettings';
+import { ProfilesSettings } from './ProfilesSettings';
 import { SitesSettings } from './SitesSettings';
 import { type SkillFocus, SkillsPage } from './SkillsPage';
 import { useDocumentLibrary } from './use-document-library';
@@ -39,6 +40,7 @@ export function Pages(props: {
     <div className="settings">
       {/* Every page stays mounted, hidden when not shown, so that a switch never drops unsaved edits. */}
       <Page id="profile" view={view}>
+        <ProfilesSettings />
         <AboutMeEditor state={userContext.state} onSave={userContext.save} library={library.state} />
         <FormCardEditor />
         <FormInstructionEditor />
