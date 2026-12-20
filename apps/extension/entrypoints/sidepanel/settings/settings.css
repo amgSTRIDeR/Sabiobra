@@ -967,7 +967,23 @@ html:root[data-view="settings"][data-theme="day"] {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
 }
-/* Autofill data → own fields, laid out as the card's fields. */
+/* Autofill data → own fields, laid out as the card's fields. On hover a faint tint joins the name and
+   its value into one record; the padding is always there, so nothing moves. */
+.settings .own-field {
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  transition: background-color 0.12s ease-out;
+}
+.settings .own-field:hover,
+.settings .own-field:focus-within {
+  background: var(--surface);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings .own-field {
+    transition: none;
+  }
+}
 .settings .own-field-head {
   display: flex;
   align-items: center;
@@ -975,10 +991,12 @@ html:root[data-view="settings"][data-theme="day"] {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* The pencil and the bin of Run, as they are there; shown on hover or focus of the field. */
-/* The settings' button reset would make them tall and square: they keep Run's look (panel.css .skill-edit). */
+/* The pencil and the bin of Run, smaller; shown on hover or focus of the field. */
+/* The settings' button reset would make them tall and square: they keep Run's look (panel.css .skill-edit), smaller. */
 .settings button.skill-edit {
-  min-height: 28px;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
   margin: 0;
   padding: 0;
   border-radius: 999px;
