@@ -138,6 +138,21 @@ describe('buildTailorRequest', () => {
     expect(user).not.toMatch(/job titles/);
   });
 
+  // A Jr title must not turn a CV of four years into "Jr Developer with 4+ years…".
+  it('names the role in the headline only, and the job seeker by their own level in the summary', () => {
+    expect(system).not.toMatch(/in the headline and the summary, name the role/);
+    expect(system).toMatch(/in the headline, name the role/);
+    expect(system).toMatch(/never by the job's title or seniority/);
+  });
+
+  it('leaves the headline alone when the app sets it to the job title', () => {
+    const titled = buildTailorRequest({ base, job, aboutMe, headlineSet: true }, 'model-x');
+    const text = titled.messages.map((message) => message.content).join('');
+    expect(text).toMatch(/The app sets the headline itself: never replace it/);
+    expect(text).not.toMatch(/in the headline, name the role/);
+    expect(text).not.toMatch(/replace it with the ID "headline"/);
+  });
+
   it('asks for operations with a response schema', () => {
     expect(request.model).toBe('model-x');
     expect(JSON.stringify(request.responseSchema)).toContain('operations');

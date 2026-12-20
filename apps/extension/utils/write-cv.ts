@@ -79,6 +79,7 @@ export function cvKey(input: CvInput): string {
     input.aboutMe.trim(),
     input.skill.instruction.trim(),
     input.skill.rules,
+    input.skill.headlineFromJob === true,
   ]);
 }
 
@@ -145,6 +146,7 @@ export async function writeCv(
         aboutMe: input.aboutMe,
         skillInstruction: input.skill.instruction,
         rules: input.skill.rules,
+        headlineSet: input.skill.headlineFromJob === true,
       },
       input.model.model,
       signal,

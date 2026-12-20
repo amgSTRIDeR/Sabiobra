@@ -131,6 +131,9 @@ describe('writeCv', () => {
     expect(outcome.tailored.document.header.lines[0]).toEqual([{ text: 'Frontend Engineer' }]);
     expect(outcome.changes.headline).not.toBeNull();
     expect(outcome.headlineMissing).toBe(false);
+    // The model is told the app sets the headline, so it spends nothing on one.
+    expect(sent(generate)).toContain('The app sets the headline itself');
+    expect(cvKey(titled)).not.toBe(cvKey(input));
   });
 
   it('says so when the CV has no headline to put the job title in', async () => {
@@ -256,7 +259,7 @@ describe('cvRunKey', () => {
     expect(cvRunKey('fit-key', { ...run, fileId: ID.backend })).not.toBe(key);
     expect(cvRunKey('fit-key', { ...run, skill: { ...skill, stopWhenNotFit: false } })).not.toBe(key);
     expect(cvRunKey('fit-key', { ...run, aboutMe: 'Other' })).not.toBe(key);
-    // The headline is set after the tailoring, so a run with it on is another result of the same tailoring.
+    // With it on the model leaves the headline and code sets it: another run.
     expect(cvRunKey('fit-key', { ...run, skill: { ...skill, headlineFromJob: true } })).not.toBe(key);
     expect(cvRunKey('fit-key', { ...run, skill: { ...skill, rules: { ...RECOMMENDED_RULES, onlySupported: false } } })).not.toBe(
       key,
