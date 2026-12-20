@@ -10,10 +10,10 @@ Build order for the product described in `PROJECT.md`. Each stage is a working v
 | D — Documents | 1–2 weeks | Reading and rendering the user's CV and letter PDFs (ADR 0003) | done |
 | K — Profile, library, skills | 2 weeks | Form card, shared library, configurable skills, templates, suggestions (ADR 0004) | next |
 | CV — Tailored CV | 1–2 weeks | `cv` capability with fixed-fact check, review and export | started |
-| P — Domain packs | 2–3 weeks | Domain-neutral engines driven by packs; Jobs pack; pack choice, export and import (ADR 0006) | |
+| PR — Profiles | 2–3 weeks | Skills on Run, criteria in skills, independent profiles, copy, setup steps, Background from files and links, last context, own form fields (ADR 0011) | next |
 | T — Letter and texts | 1 week | `cover-letter` and `text` capabilities | built, to check |
 | F — Autofill | 2–3 weeks | Generic form engine with frames and grants | |
-| G — General skills | 3–5 days | `answer`: a skill that answers its instruction on any page from Background, beyond applications (planned 2026-12-17, after the job work) | |
+| G — General skills | 2–3 weeks | Modes Analysis, Match, Document and Free on general engines; presets beyond jobs with evals (ADR 0011) | |
 | H — Hardening | 1–2 weeks | E2E, security tests, evals, docs, pilot | |
 
 The most uncertain stage is F.
@@ -70,15 +70,29 @@ A short record of finished work; details are in the commits and ADRs.
 - [ ] Property tests for the PDF roundtrip with fast-check (dependency to approve).
 - [ ] Known difference: the 4.5 pt indent of skill lines is not kept.
 
-## P — Domain packs (ADR 0006)
+## PR — Profiles (ADR 0011)
 
-- [ ] `contracts`: pack schema (identity, subject fields with closed types, subject line, condition and rule kinds, document kinds with fixed facts, text kinds, card keys, domain instructions, labels, skill templates); rejection tests.
-- [ ] Subject: every analysis returns "what · who" from the pack's subject fields, falling back to the page title; the side panel shows it only after the page is read. Done: `subjectLine` joins the fields found, else the page title; `jobSubject` (title · company) stands in for the Jobs pack and the side panel shows the line above the result; to do: the fields from the pack.
-- [ ] Jobs pack: move the extraction fields, condition and rule kinds, CV fixed sections, form card keys, labels and skill templates into it; the domain instruction replaces the general analysis instruction.
-- [ ] Engines read the pack: answer schemas built by code from the pack's fields; the extraction, fit, tailoring and suggestion evals keep their recorded scores.
-- [ ] `Skill` and criteria carry a pack ID; stored data migrated to the Jobs pack; the settings choose the active pack; the side panel shows its skills.
-- [ ] Pack export and import: validated like shipped packs, marked "not evaluated" without evals.
-- [ ] A second pack (open calls for artists) with fixtures and evals, to prove a domain needs no new engine code.
+Replaces stage P (ADR 0006). One short branch per step, each checked by hand in Chrome; the steps up to "New profile" change no prompt.
+
+- [ ] Mockups on the canvas: Run with skill editing and delete, the skill's modes, the profile menu in the header, new profile (empty, preset, copy with ticks), setup steps, Background from links with section ticks.
+- [ ] Skills on Run: create, edit and delete a skill from Run with the screen of the Skills tab; the Skills tab is removed (tabs Run, Profile, Library, Settings).
+- [ ] Full export and import of all data but the key, as a backup before the migrations (also closes the K item).
+- [ ] Criteria in the skill: `Skill.criteria`; stored criteria copied into every skill with `analyze`; the criteria editor in the skill screen with "copy from a skill"; the criteria check cache keyed by the criteria. Fit evals keep their scores (the prompt does not change).
+- [ ] Profiles: an index (active ID, list) and data per profile; migration of everything into "Job search", tested on fixtures of every stored version; the profile menu in the header; a run and the caches belong to their profile; `unlimitedStorage`.
+- [ ] New profile: empty or a copy of ticked parts (Background, links, skills, library files, form card and instruction); a warning when copied skills use files not copied; profile export and import as a file (never the key).
+- [ ] Background from text and PDF: one structured request proposes facts, form fields and links with sources; accept each; PDF text by pdf.js in any layout; eval on synthetic inputs with a planted instruction.
+- [ ] Links: the profile's link list; GitHub through `api.github.com` by code; a site on its exact origin with its own links listed, up to 10 sections ticked, text extracted by code, a page without text reported; "Add to Background from this page" on the open tab; fixtures of synthetic sites, no real site in tests.
+- [ ] Setup steps and presets: start → Background → links → form fields → documents → skills; presets Job search (current skills and criteria templates) and General first.
+- [ ] Last context: subject line, extraction, URL and time per profile in `chrome.storage.local`, replacing the session-only current job; shown with its age, cleared by the user; used by Document, Free and Autofill.
+- [ ] Own form fields per profile (label, value, sensitivity note), inserted by code; "Suggest fields from Background" by the model, accepted one by one.
+
+## G — General skills (ADR 0011)
+
+- [ ] `Skill.modes` instead of `capabilities` (Analysis, Match, Document, Free), a chain in a fixed order; stored skills migrated (`analyze` → Match, `cv` and `cover-letter` → Document, `text` → Document as text).
+- [ ] General Analysis and Match prompts; the job specifics move into the Job search preset's skill instructions and criteria templates; the subject line "what · who" from the extraction (ADR 0006 decision 7). Gate: the extraction and fit evals of jobs keep their recorded scores; fixtures for two more presets.
+- [ ] Document: format (PDF or text); tailor a library file (the `cv` and letter engines with fixed-fact checks) or write a new one from Background (a neutral CV style, as `NEUTRAL_LETTER_STYLE` for letters); kinds such as artist statement, bio, motivation letter.
+- [ ] Free: the instruction on the page or last context, Background and materials; a text answer with cited facts checked by code; the preset "General" with "Ask about this page"; evals on synthetic pages of several kinds with a planted instruction.
+- [ ] Presets: Artist open calls, Grants and fellowships, University and PhD admissions, Freelance proposals, Conference talks, Team finder; each with synthetic fixtures and evals before it ships.
 
 ## T — Letter and texts
 
@@ -122,7 +136,7 @@ Exit: all acceptance criteria and the Definition of Done are met.
 
 Each is decided in an ADR before work on it starts.
 
-- **Beyond applications (stage G).** A free skill template: the page, Background and the skill's materials go to the model with the skill's instruction, and it answers in text citing the facts it used (for example: have I watched this episode, from a list in Background). Needs an ADR that widens §1 and §2.3 ("generic Q&A about pages" is out of scope today) and the positioning of ADR 0006. Built on the engine of `text`, without the job analysis; the same locked rules (page text is data, the answer schema, no actions on the page), code-checked citations, a neutral template "Ask about this page", and evals on synthetic pages of several kinds. Domain packs (stage P) stay the way to other kinds of applications; the free skill is then offered in every pack.
+- **Beyond applications (stage G).** Decided in ADR 0011: the Free mode of a skill, in every profile.
 
 - **Cheaper models.** Compare other providers on the extraction and fit evals through the OpenAI-compatible adapter; offer one in the extension only if it holds the scores at a lower cost per job.
 - **Paid tier.** A server with accounts, billing and a server-side key, so users need no API key of their own. Needs its own ADR (privacy policy, data processing) and lives in a separate private repository.

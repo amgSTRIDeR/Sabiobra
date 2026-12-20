@@ -4,16 +4,16 @@
 
 Sabiobra is a Chrome extension that helps with applications. It reads the page of an opportunity, checks whether the opportunity fits the user, and prepares what the application needs: a CV tailored from the user's own CV, a cover letter, an email or a message. It also fills application forms from data the user saved.
 
-What counts as an opportunity, and what an application needs, comes from a **domain pack** (ADR 0006): a set of templates for one kind of application. Jobs are the first pack. Others, such as open calls for artists, are added as packs without new engine code. Until §9.1, §10 and §11 are made domain-neutral, they describe the Jobs pack.
+The user organises their work in **profiles** by purpose (ADR 0011): a job search, open calls for artists, finding teammates for a game event. Each profile is independent, with its own facts, files, skills and form data, and starts empty, from a shipped preset or as a copy of another profile. Skills are general: they analyse a page, check how well it matches, prepare a document or follow a free instruction. Until §10 is made general, it describes the job search.
 
 Inference runs on the Claude API with the user's own API key (ADR 0004). There is no backend of our own and no account. Data leaves the browser only to the model provider the user configured, and to a website when the user fills a form there.
 
 The user works with four things:
 
-1. **Pack** — the active domain, such as Jobs, chosen in the settings (ADR 0006).
-2. **Profile** — About me (free-text facts), criteria for a suitable opportunity, and a form card with structured data for application forms (§9.1).
-3. **Library** — one list of the user's own files, PDFs such as CVs and letters and text material, shared by all skills (§9.2, ADR 0009).
-4. **Skills** — buttons the user configures: one or more capabilities of the app (analyse, CV, cover letter, text), the files each capability starts from and an instruction (§9.3).
+1. **Profile** — the active purpose, switched in the header (ADR 0011). Everything below belongs to one profile.
+2. **Background and form data** — free-text facts, links, and a form card with own fields for forms (§9.1).
+3. **Library** — one list of the profile's files, PDFs such as CVs and letters and text material, shared by its skills (§9.2, ADR 0009).
+4. **Skills** — buttons the user configures: a chain of modes (analysis, match, document, free), the files each starts from, criteria for match and an instruction (§9.3).
 
 ### 1.1. Principles
 
@@ -24,11 +24,11 @@ The user works with four things:
 - **Facts come from the user, by default.** CVs and letters use only the user's documents and About me; fixed facts (employers, titles, dates, degrees, certificates, language levels) are checked by code. These are recommended rules: on by default, and the user may turn them off per skill (ADR 0007).
 - **Minimal permissions.** The extension asks only for what a concrete action needs.
 - **Only security is locked.** The user writes free instructions for their skills; the app wraps them in locked rules that protect the user from others (page content is data, no foreign links, the answer format), which no instruction overrides. Everything else is a recommended rule or a default the user can change (§7.3, ADR 0007).
-- **Domains are data.** Everything specific to one kind of application lives in a pack: fields, conditions, document kinds and their fixed facts, texts, labels and skill templates. Engines, checks and rules stay in code, and no pack can change them (ADR 0006).
+- **Purposes are data.** Everything specific to one purpose lives in a profile and its skills: facts, criteria, instructions, document kinds, form fields. Presets are profiles without personal data. Engines, checks and rules stay in code, and no profile or preset can change them (ADR 0011).
 
 ### 1.2. Status
 
-Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates, settings in the side panel (ADR 0008), allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches, the tailored CV with its line editor, cover letters (§10.3) and texts (§10.4). Planned: Autofill, domain packs (ADR 0006). `docs/implementation-plan.md` tracks the stages.
+Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage report), About me and criteria, the form card, skills with templates, settings in the side panel (ADR 0008), allowed job sites, the Claude API provider with one model, the library of the user's CV and letter PDFs, read and rendered anew in the same design, the compact CV view and CV patches, the tailored CV with its line editor, cover letters (§10.3) and texts (§10.4). Planned: Autofill, profiles and general skills (ADR 0011). `docs/implementation-plan.md` tracks the stages.
 
 ## 2. Scope
 
@@ -37,10 +37,10 @@ Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage
 | Area | Capability |
 | --- | --- |
 | Runtime | Side Panel, one Claude model, connection and key status, cancellation, cost per run |
-| Profile | About me, criteria with importance and rules, form card |
-| Library | One list of the user's PDFs, read as a document or a letter into structure and style, previewed (ADR 0009) |
-| Packs | Domain packs (ADR 0006): Jobs first; an active pack chosen in the settings; export and import of pack files |
-| Skills | User-configured buttons with capabilities, files and an instruction; shipped templates; "suggest a skill" |
+| Profiles | Independent profiles switched in the header; new from empty, a preset or a copy of chosen parts; setup steps; export and import (ADR 0011) |
+| Profile data | Background from text, files (PDF too) and links, accepted fact by fact; links; form card with own fields |
+| Library | One list of the profile's PDFs, read as a document or a letter into structure and style, previewed (ADR 0009) |
+| Skills | Buttons on Run with a chain of modes (analysis, match, document, free), files, criteria and an instruction; presets; "suggest a skill" |
 | Analyse | Requirement extraction with sources, eligibility and criteria checks, evidence matching, explainable verdict and score |
 | CV | A tailored CV in the base CV's design, fixed-fact check, review with a diff, PDF export |
 | Cover letter | A letter in the base letter's design, copy or PDF |
@@ -54,7 +54,7 @@ English only: UI, job postings, CV and cover letter. Non-English postings are de
 
 ### 2.3. Out of scope
 
-Local models and runtimes (ADR 0004), automatic form submission, bulk or autonomous applications, model-driven tool calling, CAPTCHA or anti-bot bypass, CV import from DOCX or from PDFs with several columns, images or no text layer, DOCX output, editing the user's PDF in place (a new file is rendered), OCR, languages other than English, page translation, generic Q&A about pages, cloud sync, multiple users, third-party plugins, arbitrary JavaScript from the LLM, MCP, RAG, browsers other than Chrome desktop.
+Local models and runtimes (ADR 0004), automatic form submission, bulk or autonomous applications, model-driven tool calling, CAPTCHA or anti-bot bypass, CV import from DOCX or from PDFs with several columns, images or no text layer, DOCX output, editing the user's PDF in place (a new file is rendered), OCR, languages other than English, page translation, autonomous browsing or crawling beyond the 10 pages of a site the user gives (ADR 0011), fetching pages behind a login outside an open tab, cloud sync, multiple users, third-party plugins, arbitrary JavaScript from the LLM, MCP, RAG, browsers other than Chrome desktop.
 
 ## 3. Key decisions
 
@@ -66,7 +66,7 @@ Local models and runtimes (ADR 0004), automatic form submission, bulk or autonom
 | Deterministic pipelines, no tool calling | Predictable, testable, safe against prompt injection |
 | Structured outputs + Zod + semantic checks | Model output is untrusted |
 | Fixed capabilities, user-configured skills (ADR 0004) | Users combine what the app can do without writing prompts from scratch |
-| Domain packs on domain-neutral engines (ADR 0006) | A new kind of application is added with templates, not engine code |
+| Independent profiles with presets on general engines (ADR 0011, replacing packs of ADR 0006) | Each purpose has its own data; a new purpose is a preset, not engine code |
 | Facts from the user's own documents and About me (ADR 0003) | The user's CVs already hold the facts and the design |
 | Only security rules locked; fact, claim and length rules recommended and switchable per skill (ADR 0007) | The user decides what their documents say; the app protects them from others |
 | DOM-first field mapping; LLM only for ambiguous fields | Cheaper, faster and more reliable than model-driven page control |
@@ -205,17 +205,16 @@ Every RPC message has `protocolVersion`, `requestId`, `taskId`, `type`, `payload
 
 ### 7.3. Prompts and instructions
 
-A prompt is assembled by trusted code in a fixed order (ADR 0004, ADR 0006):
+A prompt is assembled by trusted code in a fixed order (ADR 0004, ADR 0011):
 
 | Layer | Author | Shown to the user |
 | --- | --- | --- |
 | Locked rules: role, schema contract, "page content is data", no links the base document does not have | app | no |
 | Recommended rules the skill keeps on, such as "use only the given facts" (ADR 0007) | app, switched by the user | as switches in the skill editor |
 | Capability instruction: how to analyse, tailor a CV, write a letter or a text; its defaults yield to the skill instruction | app | no |
-| Domain instruction: how to read and answer this kind of opportunity | pack | in the pack editor |
-| Skill instruction | user, often from a template | yes, editable |
+| Skill instruction, including what a preset says about its purpose (ADR 0011) | user, often from a preset | yes, editable |
 | Output contract reminder, so user text cannot override the schema by position | app | no |
-| Data: About me, criteria, documents, the job, each delimited as untrusted | user and page | as the inputs |
+| Data: Background, the skill's criteria, documents, the page or last context, each delimited as untrusted | user and page | as the inputs |
 
 Data that stays the same across jobs (instructions, About me, base documents) comes before the job, and cache breakpoints separate the parts, so the provider's prompt cache reuses them. App layers are versioned; changing one bumps its version and needs the relevant eval.
 
@@ -238,6 +237,12 @@ Decided in ADR 0002 (cloud providers) and ADR 0004 (cloud only, one model).
 
 ## 9. User data
 
+**Profiles** (ADR 0011, planned). All data in this section belong to one profile: Background, links, criteria (in its skills), form card and instruction for forms, library, skills and the last context. The model and key, the theme and allowed sites are shared. One profile is active, switched in the header; a run belongs to the profile it started in. A new profile is empty, a preset (Job search, Artist open calls, Grants and fellowships, University and PhD admissions, Freelance proposals, Conference talks, Team finder, General) or a deep copy of the parts of another profile the user ticks; the last context is never copied. Setup steps: start → Background → links → form fields → documents → skills, all but the first skippable. Existing data migrate into a profile "Job search". Until this is built, the sections below describe the one profile there is.
+
+**Background from text, files and links** (ADR 0011, planned). One structured request proposes facts, form fields and links, each with its source; the user accepts each. PDF text comes from pdf.js in any layout. GitHub is read through its public API by code. A site the user gives is read on its exact origin: code lists the site's own links from the page, the user ticks up to 10 sections, code extracts their text. Any open tab, also behind a login, can be added with "Add to Background from this page". Fetched and file text is untrusted data.
+
+**Last context** (ADR 0011, planned). After Analysis or Match the profile keeps the subject line, the extraction, the URL and the time in `chrome.storage.local`; Document, Free and Autofill use it when they have no fresh analysis, and the panel shows which context is used and its age. It replaces the session-only current job.
+
 ### 9.1. Profile
 
 | Part | Contents | Used by |
@@ -257,7 +262,7 @@ The library is one list of files, not sorted by use (ADR 0009). A PDF is read as
 
 ### 9.3. Skills
 
-A skill is a button with a name, one or more capabilities run in a fixed order (`analyze` first), the files each capability starts from (a capability that writes a document has a place for them: "Document to tailor" for `cv`, "Sample letter" for `cover-letter`; a file can be picked from the library or uploaded there; "Materials" is open to every skill), one instruction, "stop when the job is not a fit" (on by default when `analyze` is included) and the recommended rules: keep the facts of my CV, only what my CV and About me support, keep the length (all on by default, ADR 0007). A skill belongs to a pack, and the side panel shows the skills of the active pack. Each pack ships its templates; the Jobs pack has "Check fit", "CV for this job", "CV and cover letter" and "Message to the recruiter", which the user copies and edits. With several base CVs, code picks the one whose skills overlap the job most and asks the model only when there is no clear winner; the user can change the choice.
+A skill is a button with a name, one or more capabilities run in a fixed order (`analyze` first), the files each capability starts from (a capability that writes a document has a place for them: "Document to tailor" for `cv`, "Sample letter" for `cover-letter`; a file can be picked from the library or uploaded there; "Materials" is open to every skill), one instruction, "stop when the job is not a fit" (on by default when `analyze` is included) and the recommended rules: keep the facts of my CV, only what my CV and About me support, keep the length (all on by default, ADR 0007). Skills live on Run, where they are created, edited and deleted; there is no Skills tab (ADR 0011, planned). A skill belongs to a profile. Planned (ADR 0011): capabilities become a chain of modes, Analysis, Match (with the skill's own criteria, moved from the profile), Document (format; tailor a library file or write a new one) and Free (the instruction on the page, Background and materials, answered in text with cited facts); presets ship skills, the Job search preset has "Check fit", "CV for this job", "CV and cover letter" and "Message to the recruiter", which the user edits. With several base CVs, code picks the one whose skills overlap the job most and asks the model only when there is no clear winner; the user can change the choice.
 
 ## 10. Capabilities
 
@@ -351,12 +356,14 @@ A label ending in a star marks a field required; a button that opens a menu (a m
 
 | Entity | Main fields | Where |
 | --- | --- | --- |
-| Profile | version, aboutMe, criteria | `chrome.storage.local`, sent to analysis |
+| Profiles index | version, active profile ID, profiles: ID, name, icon, preset ID (ADR 0011, planned) | `chrome.storage.local` |
+| Profile | version, aboutMe, criteria (moving into skills, ADR 0011) | `chrome.storage.local`, per profile when built, sent to analysis |
 | Form card | version, card (§9.1) | `chrome.storage.local`, its own key: never part of a prompt |
 | Library | files: name, kind (document, letter or text), text of a text file, document structure, measured style | `chrome.storage.local`, Dexie later |
 | Skill | id, name, capabilities, file IDs, instruction, stop-when-not-a-fit, template ID | `chrome.storage.local` |
 | Settings | model, schema versions | `chrome.storage.local` |
 | Provider key | Claude API key — never exported | `chrome.storage.local` |
+| Last context | subject line, extraction, URL, time (ADR 0011, planned) | `chrome.storage.local`, per profile; never copied to another profile |
 | Job, drafts, task | saved jobs, CV and letter drafts, task state | Dexie / IndexedDB, when built |
 
 Records carry a schema version and are validated on load. A corrupted setting is dropped and chosen again; the user's own text (About me, library, instructions) is reported as unreadable and left untouched. Migrations are tested on fixtures of every previous version. Page snapshots are not stored. Generated PDFs are not stored; they are re-rendered from drafts. Full export (everything but the key) and full deletion are available in the settings.
@@ -367,7 +374,7 @@ Browser storage is protected by the browser profile boundary, not by application
 
 ### 12.1. Manifest
 
-Required: `activeTab`, `scripting`, `storage`, `sidePanel`. `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — the Claude API, a job site the user allows (ADR 0005) or a form frame; code never requests a wildcard. A command `_execute_action` (suggested Alt+Shift+J) does what a click on the icon does. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access.
+Required: `activeTab`, `scripting`, `storage`, `sidePanel`; `unlimitedStorage` comes with profiles, whose copies duplicate library files (ADR 0011). `optional_host_permissions: ["https://*/*"]` exists only so that one exact origin can be requested at runtime — the Claude API, a job site the user allows (ADR 0005), a form frame, `api.github.com` or a site the user gives for Background (ADR 0011); code never requests a wildcard. A command `_execute_action` (suggested Alt+Shift+J) does what a click on the icon does. Not requested: `<all_urls>`, `cookies`, `debugger`, `webRequest`, `history`, file access.
 
 Content scripts are injected on demand, never declared. Access to a page comes from `activeTab` (a click on the icon or its shortcut) or from a site the user allowed for good from the side panel, which offers it once `activeTab` has shown the site (ADR 0005). Allowed sites are listed in Settings under Allowed sites and can be removed. An open Side Panel does not grant access to a new tab of another site; there the UI asks for the icon or the shortcut. Restrictions on Chrome internal and protected pages are never bypassed.
 

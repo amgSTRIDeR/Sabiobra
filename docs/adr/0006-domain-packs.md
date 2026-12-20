@@ -1,6 +1,6 @@
 # ADR 0006: Domains as template packs
 
-- Status: Accepted
+- Status: Superseded by ADR 0011, except decisions 7 (subject) and 8 (evals per domain)
 - Date: 2026-12-16
 - Amends: ADR 0004 decisions 6 (capabilities), 7 (skills) and 8 (instruction layers)
 
