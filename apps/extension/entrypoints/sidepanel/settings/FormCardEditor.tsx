@@ -330,7 +330,7 @@ function OwnFields(props: {
                   <span id={`own-field-${index}`}>{own.label}</span>
                   <button
                     type="button"
-                    className="own-field-action"
+                    className="skill-edit"
                     aria-label={`Rename "${own.label}"`}
                     title="Rename"
                     onClick={() => setRenaming(index)}
@@ -339,7 +339,7 @@ function OwnFields(props: {
                   </button>
                   <button
                     type="button"
-                    className="own-field-action own-field-delete"
+                    className="skill-edit skill-delete"
                     aria-label={`Remove "${own.label}"`}
                     title="Remove"
                     onClick={() => remove(index)}

@@ -967,46 +967,37 @@ html:root[data-view="settings"][data-theme="day"] {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
 }
-/* Autofill data → own fields, laid out as the card's fields: rename and remove show on hover or focus. */
+/* Autofill data → own fields, laid out as the card's fields. */
 .settings .own-field-head {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.settings button.own-field-action {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  min-height: 22px;
-  height: 22px;
+/* The pencil and the bin of Run, as they are there; shown on hover or focus of the field. */
+/* The settings' button reset would make them tall and square: they keep Run's look (panel.css .skill-edit). */
+.settings button.skill-edit {
+  min-height: 28px;
   margin: 0;
   padding: 0;
-  border: none;
-  border-radius: 6px;
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--muted);
-  opacity: 0;
-  transition: opacity 0.12s ease-out;
+  font-weight: 400;
 }
-.settings .own-field:hover .own-field-action,
-.settings .own-field:focus-within .own-field-action {
-  opacity: 1;
-}
-.settings button.own-field-action:hover {
+.settings button.skill-edit:hover {
   color: var(--text);
+  border-color: var(--cue);
 }
-/* The bin is ochre on hover, as on Run: never red. */
-.settings button.own-field-delete:hover {
+.settings button.skill-delete:hover {
   color: var(--check-text);
+  border-color: var(--check-text);
+}
+.settings .own-field:hover .skill-edit,
+.settings .own-field:focus-within .skill-edit {
+  opacity: 1;
 }
 .settings .own-field-name {
   font-weight: 600;
-}
-@media (prefers-reduced-motion: reduce) {
-  .settings button.own-field-action {
-    transition: none;
-  }
 }
