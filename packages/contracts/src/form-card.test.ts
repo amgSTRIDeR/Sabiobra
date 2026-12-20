@@ -17,8 +17,14 @@ const valid = {
 };
 
 describe('formCardSchema', () => {
+  it('keeps own fields: a label and a value each, trimmed', () => {
+    const custom = [{ label: ' Instagram handle ', value: ' @robin.paints ' }];
+    expect(formCardSchema.parse({ ...valid, custom }).custom).toEqual([{ label: 'Instagram handle', value: '@robin.paints' }]);
+  });
+
   it('accepts a filled card and the empty default', () => {
-    expect(formCardSchema.parse(valid)).toEqual(valid);
+    // A card saved before own fields has none.
+    expect(formCardSchema.parse(valid)).toEqual({ ...valid, custom: [] });
     expect(formCardSchema.parse(EMPTY_FORM_CARD)).toEqual(EMPTY_FORM_CARD);
   });
 
@@ -42,6 +48,22 @@ describe('formCardSchema', () => {
     ['a name over 100 characters', { ...valid, fullName: 'x'.repeat(101) }],
     ['work authorization over 300 characters', { ...valid, workAuthorization: 'x'.repeat(301) }],
     ['a missing field', { ...valid, city: undefined }],
+    ['an own field without a label', { ...valid, custom: [{ label: ' ', value: 'Lisbon' }] }],
+    ['an own field without a value', { ...valid, custom: [{ label: 'Pronouns', value: '' }] }],
+    [
+      'more than 30 own fields',
+      { ...valid, custom: Array.from({ length: 31 }, (_, i) => ({ label: `Field ${i}`, value: 'x' })) },
+    ],
+    [
+      'own fields with the same label',
+      {
+        ...valid,
+        custom: [
+          { label: 'Pronouns', value: 'they' },
+          { label: 'pronouns ', value: 'she' },
+        ],
+      },
+    ],
     // Never part of the card: the form engine does not handle them (PROJECT.md §10.6).
     ['a password', { ...valid, password: 'x' }],
   ])('rejects %s', (_case, input) => {

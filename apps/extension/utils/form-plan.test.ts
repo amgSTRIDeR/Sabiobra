@@ -19,6 +19,7 @@ const card: FormCard = {
   noticePeriod: '1 month',
   availableFrom: '2027-02-01',
   salaryExpectation: 'USD 5,000 per month',
+  custom: [],
 };
 
 let next = 0;
@@ -106,6 +107,84 @@ describe('keyOfField', () => {
     [{ autocomplete: 'off', label: 'Anything else?' }],
   ])('leaves %o unmapped', (overrides) => {
     expect(keyOfField(field(overrides))).toBeNull();
+  });
+});
+
+describe('planFill with own fields', () => {
+  const own: FormCard = {
+    ...card,
+    custom: [
+      { label: 'Instagram handle', value: '@robin.paints' },
+      { label: 'Gallery', value: 'Sala Norte' },
+      { label: 'Medium', value: 'Oil' },
+    ],
+  };
+
+  it('fills a field labelled as an own field and ticks it', () => {
+    expect(planOf({ label: 'Instagram handle' }, own)).toMatchObject({ value: '@robin.paints', status: 'ready', selected: true });
+  });
+
+  it('reads the label in any case and without punctuation, or by the field name', () => {
+    expect(planOf({ label: 'INSTAGRAM HANDLE:*' }, own)).toMatchObject({ value: '@robin.paints', selected: true });
+    expect(planOf({ name: 'instagram_handle' }, own)).toMatchObject({ value: '@robin.paints', selected: true });
+  });
+
+  it('proposes an own field whose label is part of a question, unticked for a check', () => {
+    expect(planOf({ label: 'Which gallery represents you?' }, own)).toMatchObject({
+      value: 'Sala Norte',
+      status: 'ready',
+      selected: false,
+    });
+  });
+
+  it('takes the one option that says the value', () => {
+    const options = [
+      { value: 'oil', label: 'Oil' },
+      { value: 'acrylic', label: 'Acrylic' },
+    ];
+    expect(planOf({ kind: 'select', label: 'Medium', options }, own)).toMatchObject({ value: 'oil', status: 'ready' });
+    expect(planOf({ kind: 'select', label: 'Medium', options: options.slice(1) }, own)).toMatchObject({
+      value: null,
+      status: 'needs_input',
+    });
+  });
+
+  it('leaves the card fields first: an own field never takes their place', () => {
+    const named: FormCard = { ...own, custom: [{ label: 'Email', value: 'other@example.com' }] };
+    expect(planOf({ label: 'Email', kind: 'email' }, named)).toMatchObject({ key: 'email', value: 'jordan@example.com' });
+  });
+
+  it('reads labels in any language, accents included', () => {
+    const local: FormCard = {
+      ...card,
+      custom: [
+        { label: 'Galería', value: 'Sala Norte' },
+        { label: 'Ссылка на Behance', value: 'https://www.behance.net/robin' },
+      ],
+    };
+    expect(planOf({ label: 'Galería:' }, local)).toMatchObject({ value: 'Sala Norte', selected: true });
+    expect(planOf({ label: 'Ссылка на Behance *' }, local)).toMatchObject({
+      value: 'https://www.behance.net/robin',
+      selected: true,
+    });
+    expect(planOf({ label: 'Galer' }, local)).toMatchObject({ status: 'needs_input' });
+    const cyrillic: FormCard = {
+      ...card,
+      custom: [
+        { label: 'Гражданство', value: 'Уругвай' },
+        { label: 'Псевдоним', value: 'Robin' },
+      ],
+    };
+    expect(planOf({ label: 'Гражданство' }, cyrillic)).toMatchObject({ value: 'Уругвай', selected: true });
+    expect(planOf({ label: 'Ваш псевдоним художника' }, cyrillic)).toMatchObject({ value: 'Robin', selected: false });
+  });
+
+  it('never matches a word inside another word', () => {
+    expect(
+      planOf({ label: 'Mediums and techniques used in the gallery-scale work' }, { ...own, custom: [own.custom[2]!] }),
+    ).toMatchObject({
+      status: 'needs_input',
+    });
   });
 });
 

@@ -32,6 +32,15 @@ export const formCardSchema = z.strictObject({
   /** A calendar date, `YYYY-MM-DD`. */
   availableFrom: z.iso.date().nullable(),
   salaryExpectation: text(100),
+  /**
+   * The user's own fields (ADR 0011), such as "Instagram handle": filled into a form field whose label
+   * names them. Cards saved before have none.
+   */
+  custom: z
+    .array(z.strictObject({ label: text(60).min(1), value: text(500).min(1) }))
+    .max(30)
+    .refine((fields) => new Set(fields.map((field) => field.label.toLowerCase())).size === fields.length, 'Field names repeat')
+    .default([]),
 });
 
 export type FormCard = z.infer<typeof formCardSchema>;
@@ -49,4 +58,5 @@ export const EMPTY_FORM_CARD: FormCard = {
   noticePeriod: '',
   availableFrom: null,
   salaryExpectation: '',
+  custom: [],
 };

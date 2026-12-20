@@ -74,6 +74,11 @@ describe('setupSteps', () => {
 
     expect(steps.filter((step) => step.done).map((step) => step.id)).toEqual(['background', 'links', 'form', 'skills']);
   });
+
+  it('counts an own field as autofill data', () => {
+    const steps = setupSteps({ ...empty, card: { ...EMPTY_FORM_CARD, custom: [{ label: 'Pronouns', value: 'they' }] } });
+    expect(steps.find((step) => step.id === 'form')?.done).toBe(true);
+  });
 });
 
 describe('the setup wizard', () => {

@@ -159,7 +159,9 @@ export function planFill(inspection: FormInspection, card: FormCard): FieldPlan[
     }
     const key = keyOfField(field);
     const sensitive = (key !== null && SENSITIVE_KEYS.has(key)) || isSensitiveQuestion(field);
-    const value = key === null ? null : valueForField(field, key, card);
+    // The card's own keys first; an own field fills only a field none of them asks for.
+    const own = key === null ? ownField(field, card) : null;
+    const value = key !== null ? valueForField(field, key, card) : own === null ? null : ownValue(field, own.value);
     const status = value === null ? 'needs_input' : 'ready';
     return {
       fieldId: field.id,
@@ -167,9 +169,59 @@ export function planFill(inspection: FormInspection, card: FormCard): FieldPlan[
       value,
       status,
       sensitive,
-      selected: status === 'ready' && !sensitive && field.filled === false,
+      // An own field named only inside a longer question is shown for a check, not ticked.
+      selected: status === 'ready' && !sensitive && field.filled === false && (own === null || own.exact),
     };
   });
+}
+
+/**
+ * The user's own field a form field asks for: one whose label is the field's label, name or
+ * placeholder (exact), or a phrase of whole words in it; the longest wins, and a tie leaves it.
+ */
+function ownField(field: FormField, card: FormCard): { value: string; exact: boolean } | null {
+  const placeholder = labelWords(field.label) === '' ? field.placeholder : '';
+  for (const source of [field.label, field.name, placeholder]) {
+    const text = labelWords(source);
+    if (text === '') continue;
+    const exact = card.custom.find((own) => labelWords(own.label) === text);
+    if (exact) return { value: exact.value, exact: true };
+    const inside = card.custom
+      .filter((own) => labelWords(own.label) !== '' && ` ${text} `.includes(` ${labelWords(own.label)} `))
+      .sort((a, b) => labelWords(b.label).length - labelWords(a.label).length);
+    const [first, second] = inside;
+    if (first && (second === undefined || labelWords(second.label).length < labelWords(first.label).length)) {
+      return { value: first.value, exact: false };
+    }
+    if (first) return null;
+  }
+  return null;
+}
+
+/** An own field's value in the shape of the form field: the option that says it, or the text. */
+function ownValue(field: FormField, value: string): string | null {
+  switch (field.kind) {
+    case 'select':
+    case 'radio-group':
+      return oneOption(field.options, value);
+    case 'combobox':
+      return field.options.length > 0 ? oneOption(field.options, value) : fitting(field, value);
+    case 'checkbox':
+      return leadingAnswer(value) === 'yes' ? 'checked' : null;
+    case 'checkbox-group':
+      return null;
+    case 'date':
+      return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+    case 'number':
+      return onlyNumber(value);
+    default:
+      return fitting(field, value);
+  }
+}
+
+function oneOption(options: FormFieldOption[], value: string): string | null {
+  const found = options.filter((option) => same(option.label, value) || same(option.value, value));
+  return found.length === 1 ? found[0]!.value : null;
 }
 
 function valueForField(field: FormField, key: FormKey, card: FormCard): string | null {
@@ -285,6 +337,15 @@ function words(text: string): string {
   return text
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[^a-zA-Z0-9]+/g, ' ')
+    .toLowerCase()
+    .trim();
+}
+
+/** Words of an own field's label or a form's, in any script: the user names fields in their language. */
+function labelWords(text: string): string {
+  return text
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .toLowerCase()
     .trim();
 }

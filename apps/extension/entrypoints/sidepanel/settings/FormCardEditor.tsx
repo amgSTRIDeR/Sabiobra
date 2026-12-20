@@ -22,6 +22,7 @@ const YES_NO: { key: 'needsSponsorship' | 'willingToRelocate'; label: string }[]
 ];
 
 const MAX_LINKS = 10;
+const MAX_OWN_FIELDS = 30;
 
 /**
  * Settings → Profile → Form card: the values Autofill inserts into application forms. Code inserts
@@ -168,6 +169,63 @@ export function FormCardEditor(
               {textField('noticePeriod')}
               {textField('salaryExpectation', true)}
             </div>
+
+            <fieldset>
+              <legend>Your own fields</legend>
+              <p>
+                <small>
+                  Anything else forms ask you, such as "Pronouns" or "Instagram handle": a form field with this name gets the
+                  value. Typed in by the app, never sent to the model.
+                </small>
+              </p>
+              {draft.custom.map((own, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
+                <div key={index} className="row link-row">
+                  <input
+                    type="text"
+                    value={own.label}
+                    onChange={(event) =>
+                      set({ custom: draft.custom.map((o, i) => (i === index ? { ...o, label: event.target.value } : o)) })
+                    }
+                    maxLength={60}
+                    placeholder="Pronouns"
+                    aria-label="Field name"
+                  />
+                  <input
+                    type="text"
+                    className="link-address"
+                    value={own.value}
+                    onChange={(event) =>
+                      set({ custom: draft.custom.map((o, i) => (i === index ? { ...o, value: event.target.value } : o)) })
+                    }
+                    maxLength={500}
+                    placeholder="they/them"
+                    aria-label="Field value"
+                  />
+                  <button
+                    type="button"
+                    className="quiet icon"
+                    aria-label="Remove field"
+                    title="Remove"
+                    onClick={() => set({ custom: draft.custom.filter((_, i) => i !== index) })}
+                  >
+                    ×
+                  </button>
+                  {error(`custom.${index}.label`)}
+                  {error(`custom.${index}.value`)}
+                </div>
+              ))}
+              {error('custom')}
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={() => set({ custom: [...draft.custom, { label: '', value: '' }] })}
+                  disabled={draft.custom.length >= MAX_OWN_FIELDS}
+                >
+                  + Add field
+                </button>
+              </div>
+            </fieldset>
           </>
         )}
 

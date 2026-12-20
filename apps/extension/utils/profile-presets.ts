@@ -54,8 +54,8 @@ export function setupSteps(profile: {
   library: DocumentLibrary;
   skills: number;
 }): { id: SetupStepId; done: boolean }[] {
-  const { links, ...rest } = profile.card;
-  const formFilled = Object.values(rest).some((value) => value !== '' && value !== null);
+  const { links, custom, ...rest } = profile.card;
+  const formFilled = custom.length > 0 || Object.values(rest).some((value) => value !== '' && value !== null);
   return [
     { id: 'background', done: profile.aboutMe.trim() !== '' },
     { id: 'links', done: links.length > 0 },
