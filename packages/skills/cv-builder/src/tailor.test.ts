@@ -138,11 +138,10 @@ describe('buildTailorRequest', () => {
     expect(user).not.toMatch(/job titles/);
   });
 
-  // A Jr title must not turn a CV of four years into "Jr Developer with 4+ years…".
-  it('names the role in the headline only, and the job seeker by their own level in the summary', () => {
+  // The role goes in the headline; how the summary speaks of the job seeker is the instruction's to say.
+  it('names the role in the headline only, not in the summary', () => {
     expect(system).not.toMatch(/in the headline and the summary, name the role/);
-    expect(system).toMatch(/in the headline, name the role/);
-    expect(system).toMatch(/never by the job's title or seniority/);
+    expect(system).toMatch(/in the headline, name the role; in the summary, show the job's main requirements/);
   });
 
   it('leaves the headline alone when the app sets it to the job title', () => {

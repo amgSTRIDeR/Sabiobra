@@ -12,7 +12,7 @@ import { applyCvPatch, type CvOperation } from './cv-patch';
 import { cvView, HEADLINE_ID } from './cv-view';
 import type { JobRequirement } from './pick-base-cv';
 
-export const TAILOR_PROMPT_VERSION = '0.5.0';
+export const TAILOR_PROMPT_VERSION = '0.5.1';
 
 /** The parts of a job extraction the CV is tailored to. */
 export interface TailorJob {
@@ -104,7 +104,6 @@ Operations, applied in order; IDs always refer to the CV as given:
 
 Defaults for how to tailor; the user's instruction overrides them:
 ${speak}
-- Describe the job seeker by their own level and experience, never by the job's title or seniority: a summary starts from what they are, not from the job they apply for.
 - Use the job's words for a skill the job seeker has, such as "PostgreSQL" where the CV says "Postgres".
 - In every entry, older ones included, move the bullet that best shows the job's requirements to the top with a move operation after the entry; put the job's skills first in skill lists.
 - Write in the language the CV is written in.
