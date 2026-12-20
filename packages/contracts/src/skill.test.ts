@@ -68,6 +68,18 @@ describe('skillSchema', () => {
     expect(skillSchema.safeParse({ ...skill, criteria }).success).toBe(false);
   });
 
+  // A skill saved before names its CV file as before: after the base file and the company.
+  it('reads a skill without a CV file name as one without, and keeps one it has', () => {
+    expect(skillSchema.parse(skill).cvFileName).toBeUndefined();
+    const cvFileName = { template: 'Rivera_Jordan_CV_{title}', underscores: true };
+    expect(skillSchema.parse({ ...skill, cvFileName }).cvFileName).toEqual(cvFileName);
+  });
+
+  it('rejects a CV file name over 120 characters', () => {
+    const cvFileName = { template: 'x'.repeat(121), underscores: false };
+    expect(skillSchema.safeParse({ ...skill, cvFileName }).success).toBe(false);
+  });
+
   it('reads a skill without a text sample letter as one without', () => {
     const { letterTextId: _letterTextId, ...saved } = skill;
     expect(skillSchema.parse(saved).letterTextId).toBeNull();

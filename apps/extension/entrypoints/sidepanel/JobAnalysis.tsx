@@ -53,7 +53,7 @@ import {
   updateCurrentJob,
 } from '@/utils/current-job';
 import { useCurrentJob } from '@/hooks/use-current-job';
-import { tailoredFileName } from '@/utils/cv-file-name';
+import { cvFileName } from '@/utils/cv-file-name';
 import { buildProviders, checkProviderAccess, modelLabel } from '@/utils/providers';
 import type { ReadyModels } from '@/hooks/use-ready-models';
 import { CvStep } from './CvStep';
@@ -163,7 +163,7 @@ export function JobAnalysis(props: {
     );
     const done: TabResult = { ...formJob.result, skill, result: { ...result, cv: { ...outcome, usage } }, cvDraft: null };
     await saveCurrentJob(browser.storage.local, { ...formJob, result: done });
-    return tailoredFileName(outcome.fileName, company(result));
+    return cvName(skill, outcome.fileName, result);
   };
   // The form's questions go to the user's model with Background and the instruction for forms (ADR 0010).
   const aboutMe = userContext?.aboutMe ?? '';
@@ -734,10 +734,10 @@ export function JobAnalysis(props: {
             ) : (
               <JobStep extraction={state.result.extraction} last={onlyAnalysis(state.result)} />
             )}
-            {written(state.result.cv) !== null && state.result.cv !== null && (
+            {state.result.cv?.status === 'written' && (
               <CvStep
                 cv={state.result.cv}
-                company={company(state.result)}
+                fileName={cvName(state.skill, state.result.cv.fileName, state.result)}
                 // Another file needs the page again, which a saved context does not keep.
                 busy={cannotStart || state.skill === null || !pageTextKept(state)}
                 draft={state.cvDraft}
@@ -810,7 +810,7 @@ function tailoredCv(state: TabResult): CvChoice | null {
   if (cv === null || cv === undefined || cv.status !== 'written') return null;
   const document = state.cvDraft?.document ?? cv.tailored.document;
   if (cv.factsLocked && draftFactNotes(cv.base, cv.violations, document).blocking.length > 0) return null;
-  return { fileName: tailoredFileName(cv.fileName, company(state.result)), document, style: cv.style };
+  return { fileName: cvName(state.skill, cv.fileName, state.result), document, style: cv.style };
 }
 
 /**
@@ -842,6 +842,12 @@ function JobLine(props: { job: CurrentJob; shown: boolean; onOpen: () => void; o
 
 function company(result: PanelResult): string | null {
   return (result.kind === 'fit' ? result.report.extraction : result.extraction).company?.text ?? null;
+}
+
+/** The tailored CV's file name, by the skill's own rule when it has one. */
+function cvName(skill: Skill | null, base: string, result: PanelResult): string {
+  const title = (result.kind === 'fit' ? result.report.extraction : result.extraction).title?.text ?? null;
+  return cvFileName(skill?.cvFileName, { base, company: company(result), title });
 }
 
 /** Only the analysis ran: no CV, letter or text follows it. */

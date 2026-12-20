@@ -400,6 +400,7 @@ function ValueEditor(props: { row: ReviewRow; name: string; onChange: (value: st
         {cvChoices.map((choice) => (
           <option key={choice.fileName} value={choice.fileName}>
             {choice.fileName}
+            {choice.forJob === true && ' · for this job'}
           </option>
         ))}
       </select>

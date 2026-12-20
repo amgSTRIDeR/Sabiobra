@@ -17,7 +17,6 @@ import {
 } from '@sabiobra/cv-builder';
 import { useState, type ReactNode } from 'react';
 import { Tooltip } from '@/components/Tooltip';
-import { tailoredFileName } from '@/utils/cv-file-name';
 import type { CvOutcome, CvResult } from '@/utils/write-cv';
 import { CHANGE_TEXT, DownloadIcon, Line, LineEditor, Runs, savePdf } from './DocumentLines';
 import { TimelineStep } from './Timeline';
@@ -46,15 +45,15 @@ const sameLine = (a: DraftLine, b: DraftLine) => JSON.stringify(a) === JSON.stri
  */
 export function CvStep(props: {
   cv: CvResult;
-  /** The hiring company, for the file name; null when the job does not name it. */
-  company: string | null;
+  /** The PDF's file name, by the skill's rule. */
+  fileName: string;
   busy: boolean;
   draft: CvDraft | null;
   onDraft: (draft: CvDraft) => void;
   onChoose: (fileId: string) => void;
   last: boolean;
 }) {
-  const { cv, company, busy, draft, onDraft, onChoose, last } = props;
+  const { cv, fileName, busy, draft, onDraft, onChoose, last } = props;
   const [open, setOpen] = useState<OpenEditor | null>(null);
   if (cv.status === 'skipped') {
     return (
@@ -104,7 +103,7 @@ export function CvStep(props: {
         </p>
         <CvPreview editor={editor} />
         <ChangesLegend draft={current} />
-        <DownloadPdf cv={cv} document={current.document} company={company} />
+        <DownloadPdf cv={cv} document={current.document} fileName={fileName} />
         {cv.pickedBy === 'close' && (
           <p className="cv-note">Several CVs fit this job about as well: check that {cv.fileName} is the right one.</p>
         )}
@@ -142,8 +141,8 @@ function editCount(draft: CvDraft): number {
  * ADR 0007); the user's own changes of facts are noted and never block. The renderer loads on the
  * first click.
  */
-function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; company: string | null }) {
-  const { cv, document: cvDocument, company } = props;
+function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; fileName: string }) {
+  const { cv, document: cvDocument, fileName } = props;
   const [state, setState] = useState<{ status: 'idle' | 'rendering' } | { status: 'failed'; message: string }>({
     status: 'idle',
   });
@@ -158,7 +157,7 @@ function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; company: stri
         import('@sabiobra/documents/browser'),
       ]);
       const pdf = await renderDocument(cvDocument, cv.style, await loadFonts());
-      savePdf(pdf, tailoredFileName(cv.fileName, company));
+      savePdf(pdf, fileName);
       setState({ status: 'idle' });
     } catch (error) {
       // DevTools of this panel only; the CV stays in the panel.

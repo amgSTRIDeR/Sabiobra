@@ -38,6 +38,7 @@ import { KIND_TEXT, type Kind, type NewFile, Upload } from './Upload';
 import { addFile } from '@/utils/library-edit';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import { skillLine } from '@/utils/skill-line';
+import { cvFileName } from '@/utils/cv-file-name';
 
 const loadChosenModel = () => loadModel(browser.storage.local);
 
@@ -601,6 +602,8 @@ function SkillScreen(props: {
           </Section>
         )}
 
+        {writesCv && <CvFileNameSection n={++n} draft={draft} library={library} change={change} />}
+
         <Section n={++n} title="Instruction" summary={`about ${cost.tokens} tokens`}>
           <label>
             <span className="visually-hidden">Instruction</span>
@@ -706,5 +709,53 @@ function IconPicker(props: { icon: Icon; chosen: boolean; onChoose: (icon: Icon 
         </fieldset>
       )}
     </div>
+  );
+}
+
+/** Synthetic values for the example under the file name (PROJECT.md §14.4). */
+const SAMPLE_JOB = { company: 'Northwind', title: 'Senior Frontend Engineer' };
+
+/**
+ * The name of the skill's tailored CVs: a template the code fills in, never the model. Empty keeps
+ * the usual name, after the base file and the company.
+ */
+function CvFileNameSection(props: { n: number; draft: Skill; library: DocumentLibrary; change: (next: Skill) => void }) {
+  const { n, draft, library, change } = props;
+  const rule = draft.cvFileName;
+  const base = library.files.find((file) => file.kind === 'cv' && draft.fileIds.includes(file.id))?.fileName ?? 'CV.pdf';
+  const set = (template: string, underscores: boolean) =>
+    change({ ...draft, cvFileName: template.trim() === '' ? undefined : { template, underscores } });
+
+  return (
+    <Section n={n} title="CV file name" summary={rule === undefined ? 'base file and company' : 'your own'}>
+      <label className="field">
+        <span>File name</span>
+        <input
+          type="text"
+          value={rule?.template ?? ''}
+          maxLength={120}
+          placeholder="{base} - {company}"
+          onChange={(event) => set(event.target.value, rule?.underscores ?? false)}
+        />
+      </label>
+      <p>
+        <small>
+          {'{title}'} is the job title, {'{company}'} the company, {'{base}'} the name of the CV it starts from. Used for the PDF
+          download and the CV attached to forms.
+        </small>
+      </p>
+      <label>
+        <input
+          type="checkbox"
+          checked={rule?.underscores ?? false}
+          disabled={rule === undefined}
+          onChange={(event) => set(rule?.template ?? '', event.target.checked)}
+        />{' '}
+        Spaces as underscores
+      </label>
+      <p>
+        <small>For example: {cvFileName(rule, { base, ...SAMPLE_JOB })}</small>
+      </p>
+    </Section>
   );
 }

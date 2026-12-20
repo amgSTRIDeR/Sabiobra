@@ -104,6 +104,11 @@ export const skillSchema = z
      * each skill has its own). Skills saved before have none; the stored criteria are moved in once.
      */
     criteria: z.array(criterionSchema).max(20).default([]),
+    /**
+     * The name of the skill's tailored CVs, with {base}, {company} and {title}; built by code, never by
+     * the model. Skills without one name them after the base file and the company.
+     */
+    cvFileName: z.strictObject({ template: z.string().trim().min(1).max(120), underscores: z.boolean() }).optional(),
     // Skills saved before ADR 0007 have no rules and keep them all on.
     rules: recommendedRulesSchema.default(RECOMMENDED_RULES),
   })
