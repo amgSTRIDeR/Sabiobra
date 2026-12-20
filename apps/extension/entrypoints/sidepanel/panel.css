@@ -795,18 +795,12 @@
   cursor: default;
   opacity: 0.45;
 }
-/* The button names the file the PDF is saved under, on a second line. */
-.cv-download-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+/* The file the PDF is saved under, after "Download" in the button's own colour; a long name wraps. */
+.cv-download-file {
   min-width: 0;
-  text-align: left;
-}
-.cv-download-text small {
-  font-size: 12px;
   font-weight: 400;
   overflow-wrap: anywhere;
+  text-align: left;
 }
 .cv-preview {
   padding: 12px 14px;

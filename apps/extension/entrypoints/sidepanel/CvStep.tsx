@@ -178,10 +178,8 @@ function DownloadPdf(props: { cv: CvOutcome; document: CvDocument; fileName: str
         onClick={() => void download()}
       >
         <DownloadIcon />
-        <span className="cv-download-text">
-          {state.status === 'rendering' ? 'Preparing the PDF…' : 'Download PDF'}
-          <small>{fileName}</small>
-        </span>
+        {state.status === 'rendering' ? 'Preparing…' : 'Download'}
+        <span className="cv-download-file">{fileName}</span>
       </button>
       {cv.factsLocked ? (
         <>
