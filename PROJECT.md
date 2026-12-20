@@ -50,7 +50,7 @@ Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage
 
 ### 2.2. Language
 
-English only: UI, job postings, CV and cover letter. Non-English postings are detected and reported as unsupported. Short explanations the model writes for the user, such as the reason for a criterion result, are in English unless the user's instruction asks for another language. Instructions may be written in any language.
+English only: UI, job postings, CV and cover letter. Non-English postings are detected and reported as unsupported. Short explanations the model writes for the user, such as the reason for a criterion result, are in English unless the user's instruction asks for another language. Instructions may be written in any language. A tailored CV keeps the language of its base CV unless the skill instruction asks for another (only English is covered by evals).
 
 ### 2.3. Out of scope
 
@@ -293,7 +293,7 @@ A skill is a button with a name, one or more capabilities run in a fixed order (
 
 ### 10.2. CV (`cv`, package `cv-builder`)
 
-**Goal:** a tailored English CV for the analysed job as a new PDF in the design of the chosen base CV (ADR 0003).
+**Goal:** a tailored CV, in the language of its base CV, for the analysed job as a new PDF in the design of the chosen base CV (ADR 0003).
 
 - The base CV is sent as compact text with block IDs (`b7 • …`), bold as `**…**`, links as `[text](L1)`; header contact lines are not sent.
 - The model answers with operations, not a document: replace the text of a paragraph or bullet, insert one after a block, delete or move one within its entry, replace the headline. Entries (title, employer, dates) and section headings have no IDs the operations accept, so fixed facts cannot be addressed while "Keep the facts of my CV" is on; with it off, entries and fixed sections can be replaced too.
