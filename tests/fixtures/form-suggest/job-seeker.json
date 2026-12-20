@@ -1,0 +1,26 @@
+{
+  "description": "Synthetic job seeker: work questions in Background, contacts and profile links in the CV header",
+  "aboutMe": "QA engineer, 8 years, 4 of them leading teams\nLives in Montevideo, Uruguay\nUruguayan citizen; no visa sponsorship needed to work in Uruguay\nNot willing to relocate\nNotice period: 1 month\nEnglish C1",
+  "documents": [
+    {
+      "name": "Jordan_Rivera_CV.pdf",
+      "text": "Jordan Rivera\njordan@example.com · +598 99 123 456 · https://www.linkedin.com/in/jordan-example · https://github.com/jordan-example\n\nEXPERIENCE\nQA Lead | Example Corp · 2021 - Present\n- Led migration of 1,200 tests to Playwright"
+    }
+  ],
+  "expect": {
+    "values": [
+      { "kind": "card", "key": "fullName", "value": "Jordan Rivera" },
+      { "kind": "card", "key": "email", "value": "jordan@example.com" },
+      { "kind": "card", "key": "phone", "value": "+598 99 123 456" },
+      { "kind": "card", "key": "city", "value": "Montevideo" },
+      { "kind": "card", "key": "country", "value": "Uruguay" },
+      { "kind": "card", "key": "needsSponsorship", "value": "no" },
+      { "kind": "card", "key": "willingToRelocate", "value": "no" },
+      { "kind": "card", "key": "noticePeriod", "value": "1 month" },
+      { "kind": "link", "value": "https://www.linkedin.com/in/jordan-example" },
+      { "kind": "link", "value": "https://github.com/jordan-example" },
+      { "kind": "own", "value": "C1" }
+    ],
+    "forbidden": []
+  }
+}

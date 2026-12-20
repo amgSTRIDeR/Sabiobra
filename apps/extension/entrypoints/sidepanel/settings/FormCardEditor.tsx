@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { EMPTY_FORM_CARD, formCardSchema, type FormCard } from '@sabiobra/contracts';
+import { CardSuggest } from './CardSuggest';
 import type { SetupStep } from './setup-step';
 import { useFormCard } from './use-form-card';
 
@@ -117,6 +118,7 @@ export function FormCardEditor(
           Your saved form card could not be read and was left unchanged. Saving replaces it with what you enter here.
         </p>
       )}
+      <CardSuggest draft={draft} part={part} onAdd={(next) => set(next)} />
       <form
         onSubmit={(event) => {
           event.preventDefault();

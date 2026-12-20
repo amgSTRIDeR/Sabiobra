@@ -82,3 +82,14 @@ export {
   tidyBackground,
   tidyPrompt,
 } from './background-facts';
+export {
+  buildFormSuggestRequest,
+  FORM_SUGGEST_PROMPT_VERSION,
+  type FormSuggestInput,
+  formSuggestPrompt,
+  parseFormSuggest,
+  SUGGEST_CARD_KEYS,
+  type SuggestCardKey,
+  type SuggestedField,
+  suggestFormFields,
+} from './form-suggest';
