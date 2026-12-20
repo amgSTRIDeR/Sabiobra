@@ -11,7 +11,10 @@ import {
 import { MAX_PDF_BYTES, readPdfText } from '@sabiobra/documents';
 import { browserPdfJs } from '@sabiobra/documents/browser';
 import { factsFromText, factsToAdd, textFromFacts, textFromMarkdown } from '@/utils/fact-list';
+import { loadFormCard } from '@/utils/form-card';
 import { libraryFileText } from '@/utils/library-text';
+import { addLink, addStoredLink, captureText, linkLabel } from '@/utils/profile-links';
+import { PageReadError, readActivePage } from '../read-page';
 import type { DocumentLibraryState } from './use-document-library';
 import { type BackgroundModel, failureText, useBackgroundModel } from './use-background-model';
 
@@ -28,7 +31,15 @@ type Tool =
   | { name: 'running'; what: string; controller: AbortController }
   | { name: 'failed'; message: string }
   /** Facts the model read from a file or a pasted text (`source` names it), each ticked or not. */
-  | { name: 'proposed'; source: string; facts: ProposedFact[]; ticked: boolean[] }
+  | {
+      name: 'proposed';
+      source: string;
+      facts: ProposedFact[];
+      ticked: boolean[];
+      /** The page's address when it is not among the profile's links yet; null otherwise. */
+      link: string | null;
+      keepLink: boolean;
+    }
   /** Changes the model proposed for Background as it was asked about, each accepted or not. */
   | { name: 'tidy'; asked: string; changes: TidyChange[]; accepted: boolean[] };
 
@@ -95,13 +106,32 @@ export function BackgroundTools(props: {
     }
   };
 
-  /** The model proposes facts from a document; `source` names it for the list. */
+  /** The model proposes facts from a document; `source` names it, `url` is where it was read. */
+  const propose = async (ready: BackgroundModel, signal: AbortSignal, source: string, document: string, url?: string) => {
+    const facts = await extractFacts(ready.generate, { document, aboutMe: value }, ready.model, signal);
+    // Code ticks only what is new and what the document holds; the rest waits for the user.
+    const ticked = facts.map((fact) => fact.unsupported.length === 0 && factsToAdd(kept, fact.text).add.length > 0);
+    const card = url === undefined ? null : await loadFormCard(browser.storage.local);
+    const link = url !== undefined && card?.status === 'loaded' && addLink(card.card.links, url) !== card.card.links ? url : null;
+    return { name: 'proposed', source, facts, ticked, link, keepLink: link !== null } as const;
+  };
+
   const readFacts = (source: string, document: string) =>
-    run(`Reading facts from ${source}…`, async (ready, signal) => {
-      const facts = await extractFacts(ready.generate, { document, aboutMe: value }, ready.model, signal);
-      // Code ticks only what is new and what the document holds; the rest waits for the user.
-      const ticked = facts.map((fact) => fact.unsupported.length === 0 && factsToAdd(kept, fact.text).add.length > 0);
-      return { name: 'proposed', source, facts, ticked };
+    run(`Reading facts from ${source}…`, (ready, signal) => propose(ready, signal, source, document));
+
+  /** The open tab, read as a skill reads it: also a page behind a login, with the access the tab has. */
+  const readThisPage = () =>
+    run('Reading facts from this page…', async (ready, signal): Promise<Tool> => {
+      let page: Awaited<ReturnType<typeof readActivePage>>;
+      try {
+        page = await readActivePage('page');
+      } catch (error) {
+        if (!(error instanceof PageReadError)) throw error;
+        return { name: 'failed', message: error.message };
+      }
+      const { capture } = page;
+      if (capture.blocks.length === 0) return { name: 'failed', message: 'This page has no text to read.' };
+      return propose(ready, signal, capture.title || 'this page', captureText(capture), capture.url);
     });
 
   const readFile = (picked: LibraryFile) => readFacts(picked.fileName, libraryFileText(picked));
@@ -136,6 +166,17 @@ export function BackgroundTools(props: {
           onClick={() => setTool({ name: 'library' })}
         >
           From library
+        </button>
+        <button
+          type="button"
+          disabled={busy || noModel !== null}
+          title={
+            noModel ??
+            'The model reads the open tab, also a page you are signed in to, such as LinkedIn, and proposes facts; you pick which to add.'
+          }
+          onClick={() => void readThisPage()}
+        >
+          From this page
         </button>
         <button
           type="button"
@@ -230,9 +271,15 @@ export function BackgroundTools(props: {
           onTick={(index, tick) =>
             setTool({ ...tool, ticked: tool.ticked.map((each, position) => (position === index ? tick : each)) })
           }
+          onKeepLink={(keepLink) => setTool({ ...tool, keepLink })}
           onAdd={(next) => {
             onChange(next);
             setTool({ name: 'none' });
+            if (tool.link !== null && tool.keepLink) {
+              addStoredLink(browser.storage.local, tool.link).catch((error: unknown) =>
+                setTool({ name: 'failed', message: error instanceof Error ? error.message : 'The link was not saved.' }),
+              );
+            }
           }}
           onCancel={() => setTool({ name: 'none' })}
         />
@@ -319,10 +366,11 @@ function ProposedFacts(props: {
   kept: string[];
   maxLength: number;
   onTick: (index: number, tick: boolean) => void;
+  onKeepLink: (keep: boolean) => void;
   onAdd: (next: string) => void;
   onCancel: () => void;
 }) {
-  const { tool, kept, maxLength, onTick, onAdd, onCancel } = props;
+  const { tool, kept, maxLength, onTick, onKeepLink, onAdd, onCancel } = props;
   const chosen = tool.facts.filter((_, index) => tool.ticked[index]).map((fact) => fact.text);
   const { add, known, next, over } = addition(kept, chosen.join('\n'), maxLength);
   return (
@@ -350,6 +398,15 @@ function ProposedFacts(props: {
           {known > 0 && `${known} already in your background ${known === 1 ? 'is' : 'are'} left out.`}
           {over > 0 && ` That is ${over} characters over the ${maxLength.toLocaleString('en')} limit: tick fewer.`}
         </small>
+      )}
+      {tool.link !== null && (
+        <label className="proposed-fact">
+          <input type="checkbox" checked={tool.keepLink} onChange={(event) => onKeepLink(event.target.checked)} />
+          <span>
+            Also keep the link in your form details: {linkLabel(tool.link)}
+            <small className="proposed-note"> · saved when you add</small>
+          </span>
+        </label>
       )}
       <div className="actions">
         <button type="button" className="primary" disabled={add.length === 0 || over > 0} onClick={() => onAdd(next)}>
