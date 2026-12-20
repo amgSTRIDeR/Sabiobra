@@ -10,6 +10,7 @@ import { FormInstructionEditor } from './FormInstructionEditor';
 import { LibraryPage } from './LibraryPage';
 import { ModelSettings } from './ModelSettings';
 import { ProfilesSettings } from './ProfilesSettings';
+import { SetupGuide } from './SetupGuide';
 import { SitesSettings } from './SitesSettings';
 import { type SkillFocus, SkillsPage } from './SkillsPage';
 import { useDocumentLibrary } from './use-document-library';
@@ -29,8 +30,10 @@ export function Pages(props: {
   theme: ThemeChoice;
   /** Leaves a skill's screen for Run. */
   onCloseSkill: () => void;
+  /** Opens another tab, as the setup steps do. */
+  onOpen: (view: PanelView) => void;
 }) {
-  const { view, skillFocus, theme, onCloseSkill } = props;
+  const { view, skillFocus, theme, onCloseSkill, onOpen } = props;
   // One library for both tabs: a file deleted in the library shows at once in the skills that use it.
   const library = useDocumentLibrary();
   const skills = useSkills();
@@ -40,6 +43,7 @@ export function Pages(props: {
     <div className="settings">
       {/* Every page stays mounted, hidden when not shown, so that a switch never drops unsaved edits. */}
       <Page id="profile" view={view}>
+        <SetupGuide onOpen={onOpen} />
         <ProfilesSettings />
         <AboutMeEditor state={userContext.state} onSave={userContext.save} library={library.state} />
         <FormCardEditor />

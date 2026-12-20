@@ -105,7 +105,14 @@ export function App() {
       </main>
       {pagesVisited && (
         <main className="panel-body" hidden={view === 'run'}>
-          <Pages key={profileId} view={view} skillFocus={skillFocus} theme={theme.choice} onCloseSkill={() => open('run')} />
+          <Pages
+            key={profileId}
+            view={view}
+            skillFocus={skillFocus}
+            theme={theme.choice}
+            onCloseSkill={() => open('run')}
+            onOpen={open}
+          />
         </main>
       )}
     </>

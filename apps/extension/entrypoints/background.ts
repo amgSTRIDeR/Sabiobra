@@ -23,15 +23,15 @@ export default defineBackground(() => {
     await Promise.all(tabs.flatMap((tab) => (tab.id === undefined ? [] : [refreshIndicator(tab.id)])));
   }
 
-  // The shipped templates become the first skills; an update keeps the ones already saved. The
-  // profile's criteria then move into the skills that check fit, once (ADR 0011).
-  browser.runtime.onInstalled.addListener(
-    () =>
-      void seedDefaultSkills(browser.storage.local)
-        .then(() => moveStoredCriteria(browser.storage.local))
-        // What the user has so far becomes the profile "Job search", in place (ADR 0011).
-        .then(() => ensureProfiles(browser.storage.local)),
-  );
+  // On install the shipped templates become the first skills; an update seeds none, since an empty
+  // profile has no skills by choice (ADR 0011). The stored criteria then move into the skills that
+  // check fit, once, and what the user has so far becomes the profile "Job search", in place.
+  browser.runtime.onInstalled.addListener(({ reason }) => {
+    const storage = browser.storage.local;
+    void (reason === 'install' ? seedDefaultSkills(storage) : Promise.resolve())
+      .then(() => moveStoredCriteria(storage))
+      .then(() => ensureProfiles(storage));
+  });
 
   browser.runtime.onConnect.addListener((port) => {
     if (port.name !== PANEL_PORT) return;

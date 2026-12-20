@@ -923,3 +923,32 @@ html:root[data-view="settings"][data-theme="day"] {
   gap: 4px;
   margin: 6px 0;
 }
+/* Profile → Set up this profile (ADR 0011): a numbered list, a mark for each step done. */
+.setup-steps {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.setup-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.setup-mark {
+  width: 1.2em;
+  text-align: center;
+  color: var(--muted);
+}
+.setup-step.done .setup-mark {
+  color: var(--text);
+}
+.setup-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.setup-hint {
+  color: var(--muted);
+}

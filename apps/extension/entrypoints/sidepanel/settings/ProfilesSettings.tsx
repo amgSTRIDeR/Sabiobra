@@ -13,6 +13,7 @@ import {
   skillsUsingFiles,
 } from '@/utils/profile-copy';
 import { createProfile, deleteProfile, loadProfileData, type Profile, ProfileEditError, renameProfile } from '@/utils/profiles';
+import { PROFILE_PRESETS, type PresetId, presetData, SETUP_KEY, SETUP_SHOWN } from '@/utils/profile-presets';
 import { switchPanelProfile } from '@/utils/profile-switch';
 import { downloadJson, holds } from './DataSettings';
 
@@ -160,11 +161,20 @@ export function ProfilesSettings() {
       )}
       <NewProfile
         profiles={index.profiles}
-        onCreate={(name, from, parts) =>
+        onCreate={(name, start, parts) =>
           attempt(async () => {
-            if (from === null) await createProfile(browser.storage.local, name);
-            else await copyProfile(browser.storage.local, from, name, parts);
-          }, `Added "${name.trim()}". Switch to it to use it.`)
+            const storage = browser.storage.local;
+            const profile =
+              start.kind === 'copy'
+                ? await copyProfile(storage, start.id, name, parts)
+                : await createProfile(
+                    storage,
+                    name,
+                    start.kind === 'preset' ? presetData(start.id) : { [SETUP_KEY]: SETUP_SHOWN },
+                  );
+            // A new profile is made to be used: the panel moves to it, and its setup steps show here.
+            await switchPanelProfile(profile.id);
+          }, `Added "${name.trim()}" and switched to it.`)
         }
       />
       <div className="actions">
@@ -214,17 +224,28 @@ export function ProfilesSettings() {
 
 const ALL_PARTS = Object.keys(PROFILE_PARTS) as ProfilePart[];
 
+/** How a new profile starts: a preset, empty, or a copy of another profile. */
+type Start = { kind: 'preset'; id: PresetId } | { kind: 'empty' } | { kind: 'copy'; id: string };
+
+function startOf(value: string): Start {
+  const [kind, id = ''] = value.split(/:(.*)/s);
+  if (kind === 'copy') return { kind, id };
+  const preset = PROFILE_PRESETS.find((each) => each.id === id);
+  return kind === 'preset' && preset ? { kind, id: preset.id } : { kind: 'empty' };
+}
+
 /**
  * A new profile (ADR 0011): empty, or a copy of the parts the user ticks from another profile. Copied
  * skills that start from library files, without the library, are named before the copy is made.
  */
 function NewProfile(props: {
   profiles: Profile[];
-  onCreate: (name: string, from: string | null, parts: ProfilePart[]) => Promise<boolean>;
+  onCreate: (name: string, start: Start, parts: ProfilePart[]) => Promise<boolean>;
 }) {
   const { profiles, onCreate } = props;
   const [name, setName] = useState('');
-  const [from, setFrom] = useState<string | null>(null);
+  const [start, setStart] = useState<Start>({ kind: 'preset', id: 'general' });
+  const from = start.kind === 'copy' ? start.id : null;
   const [parts, setParts] = useState<ProfilePart[]>(ALL_PARTS);
   const [usingFiles, setUsingFiles] = useState<string[]>([]);
 
@@ -259,12 +280,17 @@ function NewProfile(props: {
         />
         <select
           aria-label="Start from"
-          value={from ?? ''}
-          onChange={(event) => setFrom(event.target.value === '' ? null : event.target.value)}
+          value={`${start.kind}:${start.kind === 'empty' ? '' : start.id}`}
+          onChange={(event) => setStart(startOf(event.target.value))}
         >
-          <option value="">Empty</option>
+          {PROFILE_PRESETS.map((preset) => (
+            <option key={preset.id} value={`preset:${preset.id}`}>
+              {preset.name}: ready skills
+            </option>
+          ))}
+          <option value="empty:">Empty</option>
           {profiles.map((profile) => (
-            <option key={profile.id} value={profile.id}>
+            <option key={profile.id} value={`copy:${profile.id}`}>
               Copy of {profile.name}
             </option>
           ))}
@@ -301,15 +327,15 @@ function NewProfile(props: {
           type="button"
           disabled={from !== null && parts.length === 0}
           onClick={() =>
-            void onCreate(name, from, parts).then((done) => {
+            void onCreate(name, start, parts).then((done) => {
               if (!done) return;
               setName('');
-              setFrom(null);
+              setStart({ kind: 'preset', id: 'general' });
               setParts(ALL_PARTS);
             })
           }
         >
-          {from === null ? 'Add empty profile' : 'Add copy'}
+          {start.kind === 'copy' ? 'Add copy' : 'Add profile'}
         </button>
       </div>
     </fieldset>
