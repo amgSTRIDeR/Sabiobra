@@ -38,7 +38,7 @@ import { KIND_TEXT, type Kind, type NewFile, Upload } from './Upload';
 import { addFile } from '@/utils/library-edit';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import { skillLine } from '@/utils/skill-line';
-import { cvFileName, unknownPlaceholders } from '@/utils/cv-file-name';
+import { cvFileName, guessedPlaceholders, unknownPlaceholders } from '@/utils/cv-file-name';
 
 const loadChosenModel = () => loadModel(browser.storage.local);
 
@@ -724,6 +724,7 @@ function CvFileNameSection(props: { n: number; draft: Skill; library: DocumentLi
   const rule = draft.cvFileName;
   const base = library.files.find((file) => file.kind === 'cv' && draft.fileIds.includes(file.id))?.fileName ?? 'CV.pdf';
   const unknown = rule === undefined ? [] : unknownPlaceholders(rule.template);
+  const guessed = rule === undefined ? [] : guessedPlaceholders(rule.template);
   const set = (template: string, underscores: boolean) =>
     change({ ...draft, cvFileName: template.trim() === '' ? undefined : { template, underscores } });
 
@@ -740,6 +741,11 @@ function CvFileNameSection(props: { n: number; draft: Skill; library: DocumentLi
           aria-describedby={unknown.length > 0 ? 'cv-file-name-unknown' : undefined}
         />
       </label>
+      {guessed.length > 0 && (
+        <p>
+          <small>{guessed.map(({ written, read }) => `${written} is read as ${read}`).join('; ')}.</small>
+        </p>
+      )}
       {unknown.length > 0 && (
         <p role="alert" id="cv-file-name-unknown">
           <small>

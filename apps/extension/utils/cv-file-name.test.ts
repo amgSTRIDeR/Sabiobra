@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cvFileName, tailoredFileName, unknownPlaceholders } from './cv-file-name';
+import { cvFileName, guessedPlaceholders, tailoredFileName, unknownPlaceholders } from './cv-file-name';
 
 describe('tailoredFileName', () => {
   it('names the tailored CV after its base file and the company', () => {
@@ -43,6 +43,11 @@ describe('cvFileName', () => {
     expect(cvFileName(rule, job)).toBe('Rivera_Jordan_CV_Senior_Frontend_Engineer-Brightloop.pdf');
   });
 
+  it('reads a placeholder with a typo as the one it is close to', () => {
+    const rule = { template: 'Rivera_Jordan_CV_{titile}_{compnay}', underscores: true };
+    expect(cvFileName(rule, job)).toBe('Rivera_Jordan_CV_Senior_Frontend_Engineer_Brightloop.pdf');
+  });
+
   it('leaves out a value the job does not give, and the separator it leaves', () => {
     const rule = { template: 'Rivera_Jordan_CV_{title}', underscores: true };
     expect(cvFileName(rule, { ...job, title: null })).toBe('Rivera_Jordan_CV_tailored.pdf');
@@ -73,11 +78,20 @@ describe('cvFileName', () => {
 
 describe('unknownPlaceholders', () => {
   it('names the placeholders the code cannot fill, once each', () => {
-    expect(unknownPlaceholders('CV_{titel}_{ Company }_{role}_{titel}')).toEqual(['{titel}', '{role}']);
+    expect(unknownPlaceholders('CV_{position}_{ Company }_{role}_{position}_{titel}')).toEqual(['{position}', '{role}']);
   });
 
   it('finds none in a template of known ones or plain text', () => {
     expect(unknownPlaceholders('{base} - {TITLE} {company}')).toEqual([]);
     expect(unknownPlaceholders('Rivera_Jordan_CV')).toEqual([]);
+  });
+});
+
+describe('guessedPlaceholders', () => {
+  it('says which typo is read as which placeholder', () => {
+    expect(guessedPlaceholders('CV_{titile}_{Compnay}_{title}_{role}')).toEqual([
+      { written: '{titile}', read: '{title}' },
+      { written: '{Compnay}', read: '{company}' },
+    ]);
   });
 });
