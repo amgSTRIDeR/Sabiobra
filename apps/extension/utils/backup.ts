@@ -79,12 +79,23 @@ export async function readBackup(text: string): Promise<ReadBackup> {
   }
   const parsed = backupSchema.safeParse(json);
   if (!parsed.success) return { status: 'refused', message: NOT_A_BACKUP };
-  const { data } = parsed.data;
+  const checked = await checkStoredData(parsed.data.data);
+  if (checked.unreadable.length > 0) {
+    return {
+      status: 'refused',
+      message: `The ${checked.unreadable.join(', ')} in this backup cannot be read. Nothing was changed.`,
+    };
+  }
+  return { status: 'ok', backup: parsed.data, summary: checked.summary };
+}
 
-  // Each record is read by the app's own loader, as if it were saved.
+/**
+ * Reads stored records from a file with the app's own loaders, as if they were saved: the parts of
+ * the user's data that cannot be read, and what the records hold.
+ */
+export async function checkStoredData(data: Record<string, unknown>): Promise<{ unreadable: string[]; summary: BackupSummary }> {
   const stored: SettingsStorage = {
-    get: async (keys) =>
-      Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((key) => [key, data[key as keyof typeof data]])),
+    get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((key) => [key, data[key]])),
     set: async () => {
       throw new Error('A backup is only read here.');
     },
@@ -101,12 +112,8 @@ export async function readBackup(text: string): Promise<ReadBackup> {
     library.status === 'unreadable' && 'library',
     skills.status === 'unreadable' && 'skills',
   ].filter((part) => part !== false);
-  if (unreadable.length > 0) {
-    return { status: 'refused', message: `The ${unreadable.join(', ')} in this backup cannot be read. Nothing was changed.` };
-  }
   return {
-    status: 'ok',
-    backup: parsed.data,
+    unreadable,
     summary: {
       facts: context.status === 'loaded' ? context.context.aboutMe.split('\n').filter((line) => line.trim() !== '').length : 0,
       // Before ADR 0011 the profile held them; since, each skill does.

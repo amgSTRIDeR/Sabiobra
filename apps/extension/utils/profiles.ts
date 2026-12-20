@@ -69,13 +69,44 @@ function checkedName(index: ProfilesIndex, name: string, except: string | null):
   return trimmed;
 }
 
-/** A new, empty profile, not yet active: no snapshot means none of the profile's data. */
-export async function createProfile(storage: SettingsStorage, name: string): Promise<Profile> {
+/**
+ * A new profile, not yet active, holding the given data (a copy or an imported file); empty without.
+ * The snapshot is written before the index names the profile, so it is never listed without its data.
+ */
+export async function createProfile(storage: SettingsStorage, name: string, data: ProfileData = {}): Promise<Profile> {
   const index = await ensureProfiles(storage);
   if (index.profiles.length >= MAX_PROFILES) throw new ProfileEditError(`At most ${MAX_PROFILES} profiles.`);
   const profile = { id: crypto.randomUUID(), name: checkedName(index, name, null) };
+  if (Object.keys(data).length > 0) await storage.set({ [snapshotKey(profile.id)]: { version: 1, data: profileOnly(data) } });
   await storage.set({ [PROFILES_KEY]: indexSchema.parse({ ...index, profiles: [...index.profiles, profile] }) });
   return profile;
+}
+
+/** The stored records of a profile, by key: live for the active one, its snapshot for the others. */
+export type ProfileData = Record<string, unknown>;
+
+const profileOnly = (data: ProfileData): ProfileData =>
+  Object.fromEntries(PROFILE_DATA_KEYS.filter((key) => data[key] !== undefined).map((key) => [key, data[key]]));
+
+export async function loadProfileData(storage: SettingsStorage, id: string): Promise<ProfileData> {
+  const index = await loadProfiles(storage);
+  if (!index.profiles.some((profile) => profile.id === id)) throw new Error(`No profile ${id}`);
+  // During a switch cut short the live keys may be half replaced; the snapshots are whole.
+  if (id === index.activeId && index.switchingTo === undefined) return profileOnly(await storage.get(PROFILE_DATA_KEYS));
+  const stored = (await storage.get(snapshotKey(id)))[snapshotKey(id)];
+  return stored === undefined ? {} : profileOnly(snapshotSchema.parse(stored).data);
+}
+
+/** The name, or the first of "name (2)", "name (3)"… no profile has, within the length limit. */
+export function freeProfileName(index: ProfilesIndex, name: string): string {
+  const base = name.trim().slice(0, 40) || 'Profile';
+  const taken = new Set(index.profiles.map((profile) => profile.name.toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n++) {
+    const suffix = ` (${n})`;
+    const candidate = base.slice(0, 40 - suffix.length).trimEnd() + suffix;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
 }
 
 export async function renameProfile(storage: SettingsStorage, id: string, name: string): Promise<void> {

@@ -14,7 +14,7 @@ import { moveStoredCriteria } from '@/utils/skill-criteria';
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** What a backup holds, in words, for the question before it replaces the saved data. */
-function holds(summary: BackupSummary): string {
+export function holds(summary: BackupSummary): string {
   const parts = [
     count(summary.facts, 'background fact', 'background facts'),
     count(summary.criteria, 'criterion', 'criteria'),
@@ -37,13 +37,9 @@ export function DataSettings() {
   const download = async () => {
     const now = new Date();
     const backup = await exportBackup(browser.storage.local, now);
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = backupFileName(now);
-    link.click();
-    URL.revokeObjectURL(url);
-    setMessage({ text: `Saved ${link.download}.`, alert: false });
+    const name = backupFileName(now);
+    downloadJson(name, backup);
+    setMessage({ text: `Saved ${name}.`, alert: false });
   };
 
   const pick = async (file: File) => {
@@ -112,4 +108,14 @@ export function DataSettings() {
       {message !== null && <p role={message.alert ? 'alert' : 'status'}>{message.text}</p>}
     </section>
   );
+}
+
+/** Saves a value as a JSON file through the browser's download. */
+export function downloadJson(fileName: string, value: unknown): void {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
 }

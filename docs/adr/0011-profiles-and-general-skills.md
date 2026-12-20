@@ -29,6 +29,8 @@ ADR 0006 planned domains as packs: one active pack, About me and the library sha
 
    Storage (decided 2026-12-20): the active profile's data stay under the keys the screens read, the others wait as snapshots `profile.<id>`, and a switch swaps them in repeatable steps. This leaves every reader unchanged; a switch with a large library takes a moment.
 
+   A copy keeps the records' IDs (decided 2026-12-20): profiles never share storage, so equal IDs cannot clash, and a skill's files stay found when the library is copied with it. The copy is still deep: later edits never reach the source.
+
    Export and import of a profile reuse the same snapshot as a file; the key is never part of it. An imported profile is validated like stored data.
 
 4. **Setup steps** (each but the first can be skipped and done later in the Profile tab): name and start (empty, preset, copy) → Background from text, files and links → links → form fields, which the model may propose from Background → documents for the library → the profile's skills.

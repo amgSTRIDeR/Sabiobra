@@ -917,3 +917,9 @@ html:root[data-view="settings"][data-theme="day"] {
 .profile-active {
   color: var(--muted);
 }
+/* The parts to copy into a new profile, one per line. */
+.profile-parts {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0;
+}
