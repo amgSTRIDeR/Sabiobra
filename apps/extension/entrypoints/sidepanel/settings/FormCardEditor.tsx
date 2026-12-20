@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { PencilIcon, TrashIcon } from '@/components/RowIcons';
 import { EMPTY_FORM_CARD, formCardSchema, type FormCard } from '@sabiobra/contracts';
 import { CardSuggest } from './CardSuggest';
 import type { SetupStep } from './setup-step';
@@ -172,62 +173,19 @@ export function FormCardEditor(
               {textField('salaryExpectation', true)}
             </div>
 
-            <fieldset>
-              <legend>Your own fields</legend>
-              <p>
-                <small>
-                  Anything else forms ask you, such as "Pronouns" or "Instagram handle": a form field with this name gets the
-                  value. Typed in by the app, never sent to the model.
-                </small>
-              </p>
-              {draft.custom.map((own, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
-                <div key={index} className="row link-row">
-                  <input
-                    type="text"
-                    value={own.label}
-                    onChange={(event) =>
-                      set({ custom: draft.custom.map((o, i) => (i === index ? { ...o, label: event.target.value } : o)) })
-                    }
-                    maxLength={60}
-                    placeholder="Pronouns"
-                    aria-label="Field name"
-                  />
-                  <input
-                    type="text"
-                    className="link-address"
-                    value={own.value}
-                    onChange={(event) =>
-                      set({ custom: draft.custom.map((o, i) => (i === index ? { ...o, value: event.target.value } : o)) })
-                    }
-                    maxLength={500}
-                    placeholder="they/them"
-                    aria-label="Field value"
-                  />
-                  <button
-                    type="button"
-                    className="quiet icon"
-                    aria-label="Remove field"
-                    title="Remove"
-                    onClick={() => set({ custom: draft.custom.filter((_, i) => i !== index) })}
-                  >
-                    ×
-                  </button>
-                  {error(`custom.${index}.label`)}
-                  {error(`custom.${index}.value`)}
-                </div>
-              ))}
-              {error('custom')}
-              <div className="actions">
-                <button
-                  type="button"
-                  onClick={() => set({ custom: [...draft.custom, { label: '', value: '' }] })}
-                  disabled={draft.custom.length >= MAX_OWN_FIELDS}
-                >
-                  + Add field
-                </button>
-              </div>
-            </fieldset>
+            <h3 className="group-title">Your own fields</h3>
+            <p>
+              <small>
+                Anything else forms ask you, such as "Pronouns" or "Instagram handle": a form field with this name gets the value.
+                Typed in by the app, never sent to the model.
+              </small>
+            </p>
+            <OwnFields
+              fields={draft.custom}
+              onChange={(custom) => set({ custom })}
+              error={(index, part) => error(`custom.${index}.${part}`)}
+            />
+            {error('custom')}
           </>
         )}
 
@@ -309,5 +267,113 @@ export function FormCardEditor(
       </p>
       {body}
     </section>
+  );
+}
+
+type OwnField = FormCard['custom'][number];
+
+/**
+ * The own fields laid out as the card's fields: the name above the value. Rename and remove show on
+ * hover or keyboard focus of the name; a new field starts with its name to type.
+ */
+function OwnFields(props: {
+  fields: OwnField[];
+  onChange: (fields: OwnField[]) => void;
+  error: (index: number, part: 'label' | 'value') => ReactNode;
+}) {
+  const { fields, onChange, error } = props;
+  const [renaming, setRenaming] = useState<number | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (renaming !== null) nameInput.current?.focus();
+  }, [renaming]);
+
+  const change = (index: number, field: Partial<OwnField>) =>
+    onChange(fields.map((own, i) => (i === index ? { ...own, ...field } : own)));
+  const remove = (index: number) => {
+    setRenaming(null);
+    onChange(fields.filter((_, i) => i !== index));
+  };
+  // A field left without a name is not kept.
+  const doneRenaming = (index: number) => {
+    setRenaming(null);
+    if (fields[index]?.label.trim() === '') remove(index);
+  };
+
+  return (
+    <>
+      {fields.length > 0 && (
+        <div className="field-grid">
+          {fields.map((own, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
+            <div key={index} className="field own-field">
+              {renaming === index ? (
+                <input
+                  ref={nameInput}
+                  type="text"
+                  className="own-field-name"
+                  value={own.label}
+                  maxLength={60}
+                  placeholder="Field name, such as Pronouns"
+                  aria-label="Field name"
+                  onChange={(event) => change(index, { label: event.target.value })}
+                  onBlur={() => doneRenaming(index)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === 'Escape') {
+                      event.preventDefault();
+                      doneRenaming(index);
+                    }
+                  }}
+                />
+              ) : (
+                <span className="own-field-head">
+                  <span id={`own-field-${index}`}>{own.label}</span>
+                  <button
+                    type="button"
+                    className="own-field-action"
+                    aria-label={`Rename "${own.label}"`}
+                    title="Rename"
+                    onClick={() => setRenaming(index)}
+                  >
+                    <PencilIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="own-field-action own-field-delete"
+                    aria-label={`Remove "${own.label}"`}
+                    title="Remove"
+                    onClick={() => remove(index)}
+                  >
+                    <TrashIcon />
+                  </button>
+                </span>
+              )}
+              <input
+                type="text"
+                value={own.value}
+                maxLength={500}
+                aria-labelledby={renaming === index ? undefined : `own-field-${index}`}
+                aria-label={renaming === index ? 'Field value' : undefined}
+                onChange={(event) => change(index, { value: event.target.value })}
+              />
+              {error(index, 'label')}
+              {error(index, 'value')}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          onClick={() => {
+            onChange([...fields, { label: '', value: '' }]);
+            setRenaming(fields.length);
+          }}
+          disabled={fields.length >= MAX_OWN_FIELDS || renaming !== null}
+        >
+          + Add field
+        </button>
+      </div>
+    </>
   );
 }

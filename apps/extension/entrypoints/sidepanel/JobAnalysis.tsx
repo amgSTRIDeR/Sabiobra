@@ -66,6 +66,7 @@ import { RunStatus, Subject, TimelineStep } from './Timeline';
 import { UsageView } from './UsageView';
 import { PageReadError, readForSkill } from './read-page';
 import { GripIcon } from '@/components/GripIcon';
+import { PencilIcon, TrashIcon } from '@/components/RowIcons';
 import { SkillIcon } from '@/components/SkillIcon';
 import { DownloadIcon, renderCvPdf, savePdf } from './DocumentLines';
 import { Tooltip } from '@/components/Tooltip';
@@ -984,42 +985,6 @@ function FormIcon() {
     >
       <rect x="4" y="3" width="16" height="18" rx="3" />
       <path d="M8 8h8M8 12h8M8 16h5" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 13h11l1-13M9 7V4h6v3" />
-    </svg>
-  );
-}
-
-function PencilIcon() {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
     </svg>
   );
 }
