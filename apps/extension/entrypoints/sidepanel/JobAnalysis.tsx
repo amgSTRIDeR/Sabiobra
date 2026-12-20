@@ -163,7 +163,7 @@ export function JobAnalysis(props: {
     );
     const done: TabResult = { ...formJob.result, skill, result: { ...result, cv: { ...outcome, usage } }, cvDraft: null };
     await saveCurrentJob(browser.storage.local, { ...formJob, result: done });
-    return cvName(skill, outcome.fileName, result);
+    return cvName(skills, skill, outcome.fileName, result);
   };
   // The form's questions go to the user's model with Background and the instruction for forms (ADR 0010).
   const aboutMe = userContext?.aboutMe ?? '';
@@ -653,7 +653,7 @@ export function JobAnalysis(props: {
             tabId={tabId}
             answerQuestions={answerQuestions}
             rewrite={rewrite}
-            cvChoices={attachChoices(formJob === null ? null : tailoredCv(formJob.result), library)}
+            cvChoices={attachChoices(formJob === null ? null : tailoredCv(formJob.result, skills), library)}
             tailoring={{
               skills: cvSkills(skills ?? [], currentJob?.result.skill?.id ?? null),
               run: formJob === null || library === null ? null : tailorForForm,
@@ -737,7 +737,7 @@ export function JobAnalysis(props: {
             {state.result.cv?.status === 'written' && (
               <CvStep
                 cv={state.result.cv}
-                fileName={cvName(state.skill, state.result.cv.fileName, state.result)}
+                fileName={cvName(skills, state.skill, state.result.cv.fileName, state.result)}
                 // Another file needs the page again, which a saved context does not keep.
                 busy={cannotStart || state.skill === null || !pageTextKept(state)}
                 draft={state.cvDraft}
@@ -805,12 +805,12 @@ export function JobAnalysis(props: {
  * The CV tailored in this panel's run, as the user left it, to attach to a form; null without one,
  * or while a changed fact blocks its download (ADR 0007).
  */
-function tailoredCv(state: TabResult): CvChoice | null {
+function tailoredCv(state: TabResult, skills: readonly Skill[] | null): CvChoice | null {
   const cv = state.result.cv;
   if (cv === null || cv === undefined || cv.status !== 'written') return null;
   const document = state.cvDraft?.document ?? cv.tailored.document;
   if (cv.factsLocked && draftFactNotes(cv.base, cv.violations, document).blocking.length > 0) return null;
-  return { fileName: cvName(state.skill, cv.fileName, state.result), document, style: cv.style };
+  return { fileName: cvName(skills, state.skill, cv.fileName, state.result), document, style: cv.style };
 }
 
 /**
@@ -844,8 +844,12 @@ function company(result: PanelResult): string | null {
   return (result.kind === 'fit' ? result.report.extraction : result.extraction).company?.text ?? null;
 }
 
-/** The tailored CV's file name, by the skill's own rule when it has one. */
-function cvName(skill: Skill | null, base: string, result: PanelResult): string {
+/**
+ * The tailored CV's file name, by the skill's own rule when it has one. The rule of the skill as it
+ * is now, so a name set after the run applies to a CV already made; the one the run had if it is gone.
+ */
+function cvName(skills: readonly Skill[] | null, ran: Skill | null, base: string, result: PanelResult): string {
+  const skill = skills?.find((each) => each.id === ran?.id) ?? ran;
   const title = (result.kind === 'fit' ? result.report.extraction : result.extraction).title?.text ?? null;
   return cvFileName(skill?.cvFileName, { base, company: company(result), title });
 }

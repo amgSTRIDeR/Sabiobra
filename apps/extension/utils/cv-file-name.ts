@@ -20,7 +20,8 @@ export interface CvFileNameRule {
 }
 
 const MAX_STEM = 120;
-const PLACEHOLDER = /\{(base|company|title)\}/gi;
+const PLACEHOLDER = /\{\s*(base|company|title)\s*\}/gi;
+const ANY_PLACEHOLDER = /\{\s*([^{}]*?)\s*\}/g;
 // Separators a missing value leaves at either end.
 const LOOSE_ENDS = /^[\s_.,-]+|[\s_.,-]+$/g;
 
@@ -45,4 +46,12 @@ export function cvFileName(
   if (stem === '') return fallback;
   if (stem === clean(base)) stem += rule.underscores ? '_tailored' : ' - tailored';
   return `${stem}.pdf`;
+}
+
+/** The placeholders of a template the code cannot fill, such as a typo: shown under the field. */
+export function unknownPlaceholders(template: string): string[] {
+  const unknown = [...template.matchAll(ANY_PLACEHOLDER)]
+    .filter((match) => !/^(base|company|title)$/i.test(match[1]!))
+    .map((match) => `{${match[1]}}`);
+  return [...new Set(unknown)];
 }

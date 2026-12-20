@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cvFileName, tailoredFileName } from './cv-file-name';
+import { cvFileName, tailoredFileName, unknownPlaceholders } from './cv-file-name';
 
 describe('tailoredFileName', () => {
   it('names the tailored CV after its base file and the company', () => {
@@ -38,6 +38,11 @@ describe('cvFileName', () => {
     expect(cvFileName(rule, job)).toBe('CV Senior Frontend Engineer {role}.pdf');
   });
 
+  it('reads a placeholder with spaces inside the braces', () => {
+    const rule = { template: 'Rivera_Jordan_CV_{ title }-{Company}', underscores: true };
+    expect(cvFileName(rule, job)).toBe('Rivera_Jordan_CV_Senior_Frontend_Engineer-Brightloop.pdf');
+  });
+
   it('leaves out a value the job does not give, and the separator it leaves', () => {
     const rule = { template: 'Rivera_Jordan_CV_{title}', underscores: true };
     expect(cvFileName(rule, { ...job, title: null })).toBe('Rivera_Jordan_CV_tailored.pdf');
@@ -63,5 +68,16 @@ describe('cvFileName', () => {
     const name = cvFileName(rule, { ...job, title: 'Engineer '.repeat(30) });
     expect(name.length).toBeLessThanOrEqual(124);
     expect(name.endsWith('.pdf')).toBe(true);
+  });
+});
+
+describe('unknownPlaceholders', () => {
+  it('names the placeholders the code cannot fill, once each', () => {
+    expect(unknownPlaceholders('CV_{titel}_{ Company }_{role}_{titel}')).toEqual(['{titel}', '{role}']);
+  });
+
+  it('finds none in a template of known ones or plain text', () => {
+    expect(unknownPlaceholders('{base} - {TITLE} {company}')).toEqual([]);
+    expect(unknownPlaceholders('Rivera_Jordan_CV')).toEqual([]);
   });
 });

@@ -38,7 +38,7 @@ import { KIND_TEXT, type Kind, type NewFile, Upload } from './Upload';
 import { addFile } from '@/utils/library-edit';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import { skillLine } from '@/utils/skill-line';
-import { cvFileName } from '@/utils/cv-file-name';
+import { cvFileName, unknownPlaceholders } from '@/utils/cv-file-name';
 
 const loadChosenModel = () => loadModel(browser.storage.local);
 
@@ -723,6 +723,7 @@ function CvFileNameSection(props: { n: number; draft: Skill; library: DocumentLi
   const { n, draft, library, change } = props;
   const rule = draft.cvFileName;
   const base = library.files.find((file) => file.kind === 'cv' && draft.fileIds.includes(file.id))?.fileName ?? 'CV.pdf';
+  const unknown = rule === undefined ? [] : unknownPlaceholders(rule.template);
   const set = (template: string, underscores: boolean) =>
     change({ ...draft, cvFileName: template.trim() === '' ? undefined : { template, underscores } });
 
@@ -736,8 +737,17 @@ function CvFileNameSection(props: { n: number; draft: Skill; library: DocumentLi
           maxLength={120}
           placeholder="{base} - {company}"
           onChange={(event) => set(event.target.value, rule?.underscores ?? false)}
+          aria-describedby={unknown.length > 0 ? 'cv-file-name-unknown' : undefined}
         />
       </label>
+      {unknown.length > 0 && (
+        <p role="alert" id="cv-file-name-unknown">
+          <small>
+            {unknown.join(', ')} {unknown.length === 1 ? 'is' : 'are'} not known and stay{unknown.length === 1 ? 's' : ''} as
+            written: use {'{title}'}, {'{company}'} or {'{base}'}.
+          </small>
+        </p>
+      )}
       <p>
         <small>
           {'{title}'} is the job title, {'{company}'} the company, {'{base}'} the name of the CV it starts from. Used for the PDF
