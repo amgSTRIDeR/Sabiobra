@@ -13,6 +13,7 @@ import { browserPdfJs } from '@sabiobra/documents/browser';
 import { factsFromText, factsToAdd, textFromFacts, textFromMarkdown } from '@/utils/fact-list';
 import { loadFormCard } from '@/utils/form-card';
 import { libraryFileText } from '@/utils/library-text';
+import { MAX_SITE_PAGES, readSitePage, type SitePage, SiteReadError, siteAddress } from '@/utils/site-pages';
 import { type GithubProfile, GithubReadError, githubLogin, githubText, readGithub } from '@/utils/github-profile';
 import { addLink, addStoredLink, captureText, linkLabel } from '@/utils/profile-links';
 import { PageReadError, readActivePage } from '../read-page';
@@ -29,8 +30,10 @@ type Tool =
   /** Pasted or loaded text, shown before it is added. */
   | { name: 'text'; text: string }
   | { name: 'library' }
-  /** A link to read: a GitHub profile now; a site's sections next. */
-  | { name: 'link'; input: string; problem: string | null }
+  /** A link to read: a GitHub profile, or a site. `allowed`: the sites allowed before, null while loading. */
+  | { name: 'link'; input: string; problem: string | null; allowed: string[] | null }
+  /** A site's first page read, its sections offered; `ticked` holds the pages to read, the first one included. */
+  | { name: 'site'; home: URL; page: SitePage; ticked: string[]; release: () => void }
   | { name: 'running'; what: string; controller: AbortController }
   | { name: 'failed'; message: string }
   /** Facts the model read from a file or a pasted text (`source` names it), each ticked or not. */
@@ -39,6 +42,10 @@ type Tool =
       source: string;
       facts: ProposedFact[];
       ticked: boolean[];
+      /** The page each fact came from, when they came from several. */
+      from?: string[];
+      /** Pages read without text, such as ones drawn by a script. */
+      skipped?: string[];
       /** The page's address when it is not among the profile's links yet; null otherwise. */
       link: string | null;
       keepLink: boolean;
@@ -110,8 +117,15 @@ export function BackgroundTools(props: {
   };
 
   /** The model proposes facts from a document; `source` names it, `url` is where it was read. */
-  const propose = async (ready: BackgroundModel, signal: AbortSignal, source: string, document: string, url?: string) => {
-    const facts = await extractFacts(ready.generate, { document, aboutMe: value }, ready.model, signal);
+  const propose = async (
+    ready: BackgroundModel,
+    signal: AbortSignal,
+    source: string,
+    document: string,
+    url?: string,
+    read?: ProposedFact[],
+  ) => {
+    const facts = read ?? (await extractFacts(ready.generate, { document, aboutMe: value }, ready.model, signal));
     // Code ticks only what is new and what the document holds; the rest waits for the user.
     const ticked = facts.map((fact) => fact.unsupported.length === 0 && factsToAdd(kept, fact.text).add.length > 0);
     const card = url === undefined ? null : await loadFormCard(browser.storage.local);
@@ -124,10 +138,7 @@ export function BackgroundTools(props: {
 
   const readLink = (input: string) => {
     const login = githubLogin(input);
-    if (login === null) {
-      setTool({ name: 'link', input, problem: 'Enter a GitHub profile, such as github.com/your-name.' });
-      return;
-    }
+    if (login === null) return readSite(input);
     return run(`Reading GitHub profile ${login}…`, async (ready, signal): Promise<Tool> => {
       let profile: GithubProfile;
       try {
@@ -139,6 +150,80 @@ export function BackgroundTools(props: {
       return propose(ready, signal, `GitHub ${login}`, githubText(profile), profile.user.html_url);
     });
   };
+
+  /**
+   * A site: access to its exact origin is asked for in the click (Chrome needs the gesture), the first
+   * page read, its sections offered. Access the user had not given before is removed when done.
+   */
+  const readSite = (input: string) => {
+    if (tool.name !== 'link' || tool.allowed === null) return;
+    const home = siteAddress(input);
+    if (home === null) {
+      setTool({ ...tool, input, problem: 'Enter a GitHub profile or an https site, such as your-name.art.' });
+      return;
+    }
+    // With and without "www.": many sites send one to the other.
+    const host = home.hostname.replace(/^www\./, '');
+    const origins = [`https://${host}/*`, `https://www.${host}/*`];
+    const given = origins.filter((origin) => !tool.allowed?.includes(origin));
+    const release = () => {
+      if (given.length > 0) void browser.permissions.remove({ origins: given });
+    };
+    const asked = browser.permissions.request({ origins });
+    // Kept while the sections are offered; released on any other end, a failed model check included.
+    let offered = false;
+    return run(`Reading ${home.host}…`, async (_ready, signal): Promise<Tool> => {
+      if (!(await asked)) return { name: 'failed', message: `Sabiobra needs access to ${home.host} to read it.` };
+      try {
+        const page = await readSitePage(home, fetch, signal);
+        if (page.text === '' && page.sections.length === 0) return { name: 'failed', message: NO_SITE_TEXT(home.host) };
+        offered = true;
+        return { name: 'site', home, page, ticked: page.text === '' ? [] : [home.href], release };
+      } catch (error) {
+        if (!(error instanceof SiteReadError)) throw error;
+        return { name: 'failed', message: error.message };
+      }
+    }).finally(() => {
+      if (!offered) release();
+    });
+  };
+
+  /** Reads the ticked pages of a site, the model proposing facts from each page with text. */
+  const readSitePages = (site: Extract<Tool, { name: 'site' }>) =>
+    run(
+      `Reading ${site.ticked.length} ${site.ticked.length === 1 ? 'page' : 'pages'} of ${site.home.host}…`,
+      async (ready, signal) => {
+        try {
+          const facts: ProposedFact[] = [];
+          const from: string[] = [];
+          const skipped: string[] = [];
+          for (const url of site.ticked) {
+            let page: SitePage;
+            try {
+              page = url === site.home.href ? site.page : await readSitePage(new URL(url), fetch, signal);
+            } catch (error) {
+              if (!(error instanceof SiteReadError)) throw error;
+              skipped.push(`${url} (${error.message})`);
+              continue;
+            }
+            if (page.text === '') {
+              skipped.push(url);
+              continue;
+            }
+            const document = `${page.title}\n${url}\n\n${page.text}`;
+            for (const fact of await extractFacts(ready.generate, { document, aboutMe: value }, ready.model, signal)) {
+              if (facts.some((each) => each.text === fact.text)) continue;
+              facts.push(fact);
+              from.push(page.title || new URL(url).pathname);
+            }
+          }
+          const proposed = await propose(ready, signal, site.home.host, '', site.home.href, facts);
+          return { ...proposed, from, skipped };
+        } finally {
+          site.release();
+        }
+      },
+    );
 
   /** The open tab, read as a skill reads it: also a page behind a login, with the access the tab has. */
   const readThisPage = () =>
@@ -202,8 +287,18 @@ export function BackgroundTools(props: {
         <button
           type="button"
           disabled={busy || noModel !== null}
-          title={noModel ?? 'Code reads a public GitHub profile; the model proposes facts, you pick which to add.'}
-          onClick={() => setTool({ name: 'link', input: '', problem: null })}
+          title={
+            noModel ??
+            'A public GitHub profile, or a site and the sections you tick, read by code; the model proposes facts, you pick which to add.'
+          }
+          onClick={() => {
+            setTool({ name: 'link', input: '', problem: null, allowed: null });
+            void browser.permissions
+              .getAll()
+              .then(({ origins = [] }) =>
+                setTool((current) => (current.name === 'link' ? { ...current, allowed: origins } : current)),
+              );
+          }}
         >
           From a link
         </button>
@@ -289,13 +384,17 @@ export function BackgroundTools(props: {
             id="background-link"
             type="text"
             value={tool.input}
-            placeholder="github.com/your-name"
-            onChange={(event) => setTool({ name: 'link', input: event.target.value, problem: null })}
+            placeholder="github.com/your-name or your-name.art"
+            onChange={(event) => setTool({ ...tool, input: event.target.value, problem: null })}
           />
           {tool.problem !== null && <small role="alert">{tool.problem}</small>}
-          <small>A public GitHub profile and its repositories, read without signing in; you pick which facts to add.</small>
+          <small>
+            A GitHub profile is read without signing in. For a site, Chrome asks for access to it; you then tick its sections, and
+            access you had not given before is removed when done. For a page you sign in to, such as LinkedIn, open it and use
+            "From this page".
+          </small>
           <div className="actions">
-            <button type="submit" className="primary" disabled={tool.input.trim() === ''}>
+            <button type="submit" className="primary" disabled={tool.input.trim() === '' || tool.allowed === null}>
               Read
             </button>
             <button type="button" className="quiet" onClick={() => setTool({ name: 'none' })}>
@@ -303,6 +402,18 @@ export function BackgroundTools(props: {
             </button>
           </div>
         </form>
+      )}
+
+      {tool.name === 'site' && (
+        <SiteSections
+          site={tool}
+          onTick={(ticked) => setTool({ ...tool, ticked })}
+          onRead={() => void readSitePages(tool)}
+          onCancel={() => {
+            tool.release();
+            setTool({ name: 'none' });
+          }}
+        />
       )}
 
       {tool.name === 'running' && (
@@ -445,6 +556,7 @@ function ProposedFacts(props: {
             <input type="checkbox" checked={tool.ticked[index]} onChange={(event) => onTick(index, event.target.checked)} />
             <span>
               {fact.text}
+              {tool.from?.[index] && <small className="proposed-note"> · {tool.from[index]}</small>}
               {repeat && <small className="proposed-note"> · already in your background</small>}
               {fact.unsupported.length > 0 && (
                 <small className="tidy-warning"> · not in the source: {fact.unsupported.join(', ')}</small>
@@ -457,6 +569,11 @@ function ProposedFacts(props: {
         <small role="status">
           {known > 0 && `${known} already in your background ${known === 1 ? 'is' : 'are'} left out.`}
           {over > 0 && ` That is ${over} characters over the ${maxLength.toLocaleString('en')} limit: tick fewer.`}
+        </small>
+      )}
+      {tool.skipped !== undefined && tool.skipped.length > 0 && (
+        <small className="tidy-warning">
+          No text read from {tool.skipped.join(', ')}. A page drawn by a script has none here: open it and use "From this page".
         </small>
       )}
       {tool.link !== null && (
@@ -551,6 +668,57 @@ function TidyReview(props: {
       <div className="actions">
         <button type="button" className="primary" disabled={chosen.length === 0 || stale} onClick={() => onApply(next)}>
           Apply {chosen.length} {chosen.length === 1 ? 'change' : 'changes'}
+        </button>
+        <button type="button" className="quiet" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </section>
+  );
+}
+
+const NO_SITE_TEXT = (host: string) =>
+  `No text or sections were read from ${host}: it may be drawn by a script, or refuse automated reading. Open it and use "From this page".`;
+
+/** A site's sections to tick, the first page first; at most ten pages, a request to the model each. */
+function SiteSections(props: {
+  site: Extract<Tool, { name: 'site' }>;
+  onTick: (ticked: string[]) => void;
+  onRead: () => void;
+  onCancel: () => void;
+}) {
+  const { site, onTick, onRead, onCancel } = props;
+  const pages = [
+    { url: site.home.href, label: site.page.title || site.home.host, empty: site.page.text === '' },
+    ...site.page.sections.map((section) => ({ ...section, empty: false })),
+  ];
+  const full = site.ticked.length >= MAX_SITE_PAGES;
+  return (
+    <section className="tool-box" aria-label={`Sections of ${site.home.host}`}>
+      <p className="tool-title">Sections of {site.home.host}: tick the pages to read</p>
+      {pages.map((page) => (
+        <label key={page.url} className="proposed-fact">
+          <input
+            type="checkbox"
+            checked={site.ticked.includes(page.url)}
+            disabled={page.empty || (full && !site.ticked.includes(page.url))}
+            onChange={(event) =>
+              onTick(event.target.checked ? [...site.ticked, page.url] : site.ticked.filter((url) => url !== page.url))
+            }
+          />
+          <span>
+            {page.label}
+            <small className="proposed-note"> · {new URL(page.url).pathname}</small>
+            {page.empty && <small className="tidy-warning"> · no text here</small>}
+          </span>
+        </label>
+      ))}
+      <small role="status">
+        {site.ticked.length} of at most {MAX_SITE_PAGES} pages ticked: a request to the model for each page with text.
+      </small>
+      <div className="actions">
+        <button type="button" className="primary" disabled={site.ticked.length === 0} onClick={onRead}>
+          {`Read ${site.ticked.length} ${site.ticked.length === 1 ? 'page' : 'pages'}`}
         </button>
         <button type="button" className="quiet" onClick={onCancel}>
           Cancel

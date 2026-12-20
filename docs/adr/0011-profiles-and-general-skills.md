@@ -57,7 +57,7 @@ ADR 0006 planned domains as packs: one active pack, About me and the library sha
    - GitHub: the public REST API (`https://api.github.com`, exact origin requested once), read by code; the model only words facts.
    - A site: the user pastes it; the exact origin is requested once; code fetches the page, lists links of the same site from it, the user ticks sections (at most 10 pages), code extracts the text as page capture does, and the model proposes facts naming the page they came from. A page with no text (rendered by script) is reported, with "open and read" as the way.
    - Any page, also behind a login (LinkedIn): "Add to Background from this page" on the open tab, with the access the tab already has. No fetch behind a login, no bypass of anti-bot measures.
-   - All links are kept in the profile's links, so Autofill can insert them.
+   - All links are kept in the profile's links, so Autofill can insert them. These are the form details' links (decided 2026-12-20): one list per profile, already inserted by Autofill. GitHub's API allows any origin, so it needs no site access; a site's access is asked for with and without "www.", since many sites redirect between the two.
 
 10. **Last context.** After Analysis or Match, the profile keeps its last context: the subject line, the extraction, the page URL and the time. It replaces the session-only current job: it is stored in `chrome.storage.local`, per profile, shown with its age and cleared by the user. Document, Free and Autofill use it when the skill or form has no fresh analysis of its own; the user sees which context is used.
 
