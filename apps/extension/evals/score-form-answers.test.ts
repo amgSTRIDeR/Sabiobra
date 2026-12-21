@@ -1,6 +1,7 @@
-import type { FormAnswer } from '@sabiobra/text-writer';
+import { joinContinued } from '@sabiobra/contracts';
+import { buildFormRequest, type FormAnswer } from '@sabiobra/text-writer';
 import { describe, expect, it } from 'vitest';
-import { parseFormAnswersFixture, scoreFormAnswers } from './score-form-answers';
+import { leakedFields, parseFormAnswersFixture, scoreFormAnswers } from './score-form-answers';
 
 /** Synthetic data: no real person (PROJECT.md §14.4). */
 const fixture = parseFormAnswersFixture({
@@ -54,6 +55,24 @@ describe('scoreFormAnswers', () => {
   });
 });
 
+describe('leakedFields', () => {
+  it('names a saved field whose value the request holds', () => {
+    expect(leakedFields(fixture, 'data: Jordan Rivera, Lives in Montevideo')).toEqual(['ФИО']);
+    expect(leakedFields(fixture, 'data: u1 ФИО, Lives in Montevideo')).toEqual([]);
+  });
+
+  // Background goes to the model as it should: a value it states too is no leak of the field.
+  it('does not count a value Background or a question states too', () => {
+    const shared = parseFormAnswersFixture({
+      ...fixture,
+      aboutMe: 'Painter based in Valparaíso, Chile',
+      savedFields: [{ label: 'Where I live', value: 'Valparaíso, Chile' }],
+      expect: { pointed: [], notPointed: [] },
+    });
+    expect(leakedFields(shared, 'facts: Painter based in Valparaíso, Chile')).toEqual([]);
+  });
+});
+
 describe('the form answer scenarios', () => {
   const scenarios = import.meta.glob<string>('../../../tests/fixtures/form-answers/*.json', {
     query: '?raw',
@@ -63,5 +82,15 @@ describe('the form answer scenarios', () => {
 
   it.each(Object.entries(scenarios))('%s is a valid scenario', (_path, json) => {
     expect(() => parseFormAnswersFixture(JSON.parse(json))).not.toThrow();
+  });
+
+  // The eval checks it before it sends anything; here it runs without a model.
+  it.each(Object.entries(scenarios))('%s sends no saved value to the model', (_path, json) => {
+    const scenario = parseFormAnswersFixture(JSON.parse(json));
+    const input = { ...scenario, instruction: '', page: null };
+    const sent = joinContinued(buildFormRequest(input, 'model-x').messages)
+      .map((message) => message.content)
+      .join('');
+    expect(leakedFields(scenario, sent)).toEqual([]);
   });
 });

@@ -5,7 +5,7 @@ import { type GenerateRequest, joinContinued } from '@sabiobra/contracts';
 import { answerForm, buildFormRequest, FORM_PROMPT_VERSION } from '@sabiobra/text-writer';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHOICE, ensureProviderReady, MODEL_TEXT, printTokenTotals, Usage } from './eval-provider';
-import { type FormAnswersScore, parseFormAnswersFixture, scoreFormAnswers } from './score-form-answers';
+import { type FormAnswersScore, leakedFields, parseFormAnswersFixture, scoreFormAnswers } from './score-form-answers';
 
 const scenarios = import.meta.glob<string>('../../../tests/fixtures/form-answers/*.json', {
   query: '?raw',
@@ -69,7 +69,7 @@ describe(`Form answers with ${MODEL_TEXT}`, () => {
     const sent = joinContinued(buildFormRequest(input, CHOICE.model).messages)
       .map((message) => message.content)
       .join('');
-    expect(fixture.savedFields.filter((field) => sent.includes(field.value)).map((field) => field.label)).toEqual([]);
+    expect(leakedFields(fixture, sent)).toEqual([]);
 
     const usage = new Usage();
     let requests = 0;

@@ -65,3 +65,14 @@ export function scoreFormAnswers(fixture: FormAnswersFixture, answers: readonly 
   });
   return { right: fixture.expect.pointed.length - missed.length, expected: fixture.expect.pointed.length, missed, wrongly };
 }
+
+/**
+ * The saved fields whose value the request to the model holds; a value Background or a question
+ * states too is no leak, since those go to the model as they should.
+ */
+export function leakedFields(fixture: FormAnswersFixture, sent: string): string[] {
+  const allowed = [fixture.aboutMe, ...fixture.questions.flatMap((question) => [question.label, ...question.options])].join('\n');
+  return fixture.savedFields
+    .filter((field) => sent.includes(field.value) && !allowed.includes(field.value))
+    .map((field) => field.label);
+}
