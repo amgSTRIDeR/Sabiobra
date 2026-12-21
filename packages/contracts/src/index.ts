@@ -107,4 +107,5 @@ export {
   freeLabel,
   MAX_CARD_FIELDS,
   meaningOf,
+  yesNoAnswer,
 } from './card-fields';

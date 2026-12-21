@@ -67,15 +67,17 @@ const answer = (
   guess = false,
   factIds: string[] = [],
   savedFieldId: string | null = null,
+  savedFieldPart: 'whole' | 'first' | 'last' = 'whole',
 ) => ({
   questionId,
   answer: value,
   guess,
   factIds,
   savedFieldId,
+  savedFieldPart,
 });
 
-/** The user's own Autofill fields: the model sees their names and types, never their values. */
+/** The user's own Autofill fields: the model sees their names, never their values. */
 const savedFields = [
   { label: 'Gallery', value: 'Sala Norte' },
   { label: 'Relocation', value: 'yes' },
@@ -114,6 +116,57 @@ describe('the saved fields', () => {
       // Too long for the field: left to the user.
       { questionId: 'f9', answer: null, guess: false, facts: [], savedField: 'Bio' },
     ]);
+  });
+
+  it('take the part of a value the model names: the first or the rest of a name, either side of a comma', () => {
+    const fields = [
+      { label: 'Как зовут', value: 'Robin  Sample Díaz' },
+      { label: 'Where I live', value: 'Valparaíso, Chile' },
+    ];
+    const asks: FormQuestion[] = ['First name', 'Last name', 'City', 'Country'].map((label, i) => ({
+      id: `q${i}`,
+      label,
+      kind: 'text',
+      options: [],
+      maxLength: null,
+      sensitive: false,
+    }));
+    const parsed = parseFormAnswers(
+      result({
+        answers: [
+          answer('q0', null, false, [], 'u1', 'first'),
+          answer('q1', null, false, [], 'u1', 'last'),
+          answer('q2', null, false, [], 'u2', 'first'),
+          answer('q3', null, false, [], 'u2', 'last'),
+        ],
+      }),
+      asks,
+      facts,
+      fields,
+    );
+    expect(parsed.map((each) => each.answer)).toEqual(['Robin', 'Sample Díaz', 'Valparaíso', 'Chile']);
+  });
+
+  it('leave a part the value does not have to the user', () => {
+    const asks: FormQuestion[] = [{ id: 'q0', label: 'Last name', kind: 'text', options: [], maxLength: null, sensitive: false }];
+    const parsed = parseFormAnswers(result({ answers: [answer('q0', null, false, [], 'u1', 'last')] }), asks, facts, [
+      { label: 'Name', value: 'Robin' },
+    ]);
+    expect(parsed[0]?.answer).toBeNull();
+  });
+
+  it.each([
+    ['да', ['Sí', 'No'], 'Sí'],
+    ['нет', ['Yes', 'No'], 'No'],
+    ['Yes', ['Oui', 'Non'], 'Oui'],
+    ['sim', ['Ja', 'Nein'], 'Ja'],
+    ['no', ['Yes, I can', 'No, I cannot'], 'No, I cannot'],
+  ])('choose the option that says %s among %j', (value, options, chosen) => {
+    const asks: FormQuestion[] = [{ id: 'q0', label: 'Relocate?', kind: 'choice', options, maxLength: null, sensitive: false }];
+    const parsed = parseFormAnswers(result({ answers: [answer('q0', null, false, [], 'u1')] }), asks, facts, [
+      { label: 'Переезд', value },
+    ]);
+    expect(parsed[0]?.answer).toBe(chosen);
   });
 
   it('refuses an answer that points to a saved field that does not exist', () => {

@@ -1,10 +1,10 @@
-import { type GenerateRequest, type GenerateResult, SchemaInvalidError } from '@sabiobra/contracts';
+import { type GenerateRequest, type GenerateResult, SchemaInvalidError, yesNoAnswer } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, parseJson, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import type { TextPage } from './page';
 import { type TextFact, type TextJob, textFacts } from './write-text';
 
-export const FORM_PROMPT_VERSION = '0.5.1';
+export const FORM_PROMPT_VERSION = '0.6.0';
 
 /** The instruction for forms when the user has written none (PROJECT.md §9.1, ADR 0010). */
 export const DEFAULT_FORM_INSTRUCTION = `Answer briefly and plainly, as the job seeker would type it into the form.
@@ -64,6 +64,7 @@ const answersSchema = z.strictObject({
       guess: z.boolean(),
       factIds: z.array(z.string()),
       savedFieldId: z.string().nullable(),
+      savedFieldPart: z.enum(['whole', 'first', 'last']),
     }),
   ),
 });
@@ -82,7 +83,7 @@ A question that asks for a person, such as who referred the job seeker or the na
 const INSTRUCTIONS = `The facts about the job seeker have IDs such as "f3". For each answer, list in factIds the facts it uses; an empty list when it uses none.
 For a choice question, the answer is the exact text of one of its options. For a choices question (select all that apply), the answer is the exact text of each option that applies, one per line. A text answer fits within maxLength characters when one is given.
 Answer every question, in the first person of the job seeker, in the language of the form.
-savedFields, when given, are details the job seeker keeps for forms, by ID and name; you never see their values. When a question asks for what one of them holds, even in other words or another language, set savedFieldId to its ID and answer to null: the app types the value in. Otherwise savedFieldId is null.`;
+savedFields, when given, are details the job seeker keeps for forms, by ID and name; you never see their values. When a question asks for what one of them holds, even in other words or another language, set savedFieldId to its ID and answer to null: the app types the value in. When the question asks for only a part of what the field holds, such as the first name or the last name of a full name, or the city or the country of a place, set savedFieldPart to first or last; else whole. Otherwise savedFieldId is null and savedFieldPart is whole.`;
 
 const CONTRACT_REMINDER = `Reply with JSON only, matching this JSON Schema:
 ${JSON.stringify(responseJsonSchema)}
@@ -167,7 +168,10 @@ export function parseFormAnswers(
         throw new SchemaInvalidError(`The model points to saved field ${each.savedFieldId}, which does not exist`);
       kept.set(question.id, {
         questionId: question.id,
-        answer: savedAnswer(question, saved.value),
+        answer: (() => {
+          const value = partOf(saved.value, each.savedFieldPart);
+          return value === null ? null : savedAnswer(question, value);
+        })(),
         guess: false,
         facts: [],
         savedField: saved.label,
@@ -185,11 +189,31 @@ export function parseFormAnswers(
   return questions.map((question) => kept.get(question.id) ?? { questionId: question.id, answer: null, guess: false, facts: [] });
 }
 
+/**
+ * The part of a saved value the model names: either side of the first comma ("Valparaíso, Chile"),
+ * else the first word or the words after it ("Robin Sample Díaz"); null when the value has no such part.
+ */
+function partOf(value: string, part: 'whole' | 'first' | 'last'): string | null {
+  const text = value.trim();
+  if (part === 'whole') return text;
+  const comma = text.indexOf(',');
+  const [head, tail] =
+    comma >= 0
+      ? [text.slice(0, comma), text.slice(comma + 1)]
+      : [text.split(/\s+/)[0] ?? '', text.split(/\s+/).slice(1).join(' ')];
+  const chosen = (part === 'first' ? head : tail).trim();
+  return chosen === '' ? null : chosen;
+}
+
 /** A saved value as the question takes it: the option that says it, or the text when it fits. */
 function savedAnswer(question: FormQuestion, value: string): string | null {
   if (question.kind === 'choices') return null;
   if (question.kind === 'choice') {
-    const found = question.options.filter((option) => option.trim().toLowerCase() === value.trim().toLowerCase());
+    const same = question.options.filter((option) => option.trim().toLowerCase() === value.trim().toLowerCase());
+    if (same.length === 1) return same[0]!;
+    // "да" for a form that offers "Sí" and "No": the one option that gives the same answer.
+    const answer = yesNoAnswer(value);
+    const found = answer === null ? [] : question.options.filter((option) => yesNoAnswer(option) === answer);
     return found.length === 1 ? found[0]! : null;
   }
   return question.maxLength !== null && value.length > question.maxLength ? null : value;

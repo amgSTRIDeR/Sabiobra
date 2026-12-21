@@ -147,7 +147,19 @@ const BY_NAME = new Map<string, ValueMeaning>(
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WEB = /^https:\/\/\S+$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const YES_NO = /^(yes|no)$/i;
+// Yes and no as forms and people write them, in the languages forms come in most.
+const YES = new Set(['yes', 'y', 'да', 'si', 'sí', 'sim', 'oui', 'ja', 'tak', 'так', 'sì']);
+const NO = new Set(['no', 'n', 'нет', 'não', 'nao', 'non', 'nein', 'nie', 'ні']);
+
+/** Whether a text answers yes or no, by its first word: "Yes, I can", "нет", "Sí". */
+export function yesNoAnswer(text: string): 'yes' | 'no' | null {
+  const first =
+    text
+      .trim()
+      .toLowerCase()
+      .split(/[\s,.;:!—–-]+/)[0] ?? '';
+  return YES.has(first) ? 'yes' : NO.has(first) ? 'no' : null;
+}
 
 /**
  * What a field means: an email address, an https address or a date by the value's shape; else what
@@ -161,7 +173,7 @@ export function meaningOf(label: string, value: string): CardMeaning | undefined
   const named = BY_NAME.get(words(label));
   if (named === undefined) return undefined;
   if (named === 'email' || named === 'availableFrom') return undefined;
-  if (named === 'needsSponsorship' || named === 'willingToRelocate') return YES_NO.test(text) ? named : undefined;
+  if (named === 'needsSponsorship' || named === 'willingToRelocate') return yesNoAnswer(text) === null ? undefined : named;
   return formCardSchema.shape[named].safeParse(text).success ? named : undefined;
 }
 
@@ -214,7 +226,7 @@ export function formValues(fields: readonly CardField[]): FormCard {
     } else if (meaning !== undefined && meaning !== 'link' && !taken.has(meaning)) {
       taken.add(meaning);
       if (meaning === 'needsSponsorship' || meaning === 'willingToRelocate') {
-        card[meaning] = value.toLowerCase() === 'yes' ? 'yes' : 'no';
+        card[meaning] = yesNoAnswer(value);
       } else card[meaning] = value;
     } else card.custom.push({ label, value });
   }

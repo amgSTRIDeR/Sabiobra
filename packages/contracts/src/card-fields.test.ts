@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CardField, cardFieldsSchema, fieldsFromCard, formValues, freeLabel, meaningOf } from './card-fields';
+import { type CardField, cardFieldsSchema, fieldsFromCard, formValues, freeLabel, meaningOf, yesNoAnswer } from './card-fields';
 import { EMPTY_FORM_CARD, type FormCard } from './form-card';
 
 /** Synthetic data: no real person (PROJECT.md §14.4). */
@@ -106,8 +106,10 @@ describe('formValues', () => {
     expect(formValues([])).toEqual(EMPTY_FORM_CARD);
   });
 
-  it('reads yes and no in any case', () => {
+  it('reads yes and no in any case and in the languages forms come in', () => {
     expect(formValues([{ label: 'Visa sponsorship', value: 'No' }]).needsSponsorship).toBe('no');
+    expect(formValues([{ label: 'Готов к переезду', value: 'да' }]).willingToRelocate).toBe('yes');
+    expect(formValues([{ label: 'Visa', value: 'Não' }]).needsSponsorship).toBe('no');
   });
 });
 
@@ -155,5 +157,23 @@ describe('freeLabel', () => {
   it('numbers a name another field has', () => {
     expect(freeLabel([{ label: 'Site' }, { label: 'site 2' }], 'Site')).toBe('Site 3');
     expect(freeLabel([], 'Site')).toBe('Site');
+  });
+});
+
+describe('yesNoAnswer', () => {
+  it.each([
+    ['Yes', 'yes'],
+    ['да', 'yes'],
+    ['Sí', 'yes'],
+    ['Oui', 'yes'],
+    ['Yes, I can', 'yes'],
+    ['нет', 'no'],
+    ['Não', 'no'],
+    ['Nein', 'no'],
+    ['No, I cannot', 'no'],
+    ['Maybe', null],
+    ['Norway', null],
+  ] as const)('reads %s as %s by its first word', (text, answer) => {
+    expect(yesNoAnswer(text)).toBe(answer);
   });
 });
