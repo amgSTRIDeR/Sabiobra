@@ -66,7 +66,8 @@ export function addSuggestions(card: FormCard, fields: readonly SuggestedField[]
   let next = { ...card, links: [...card.links], custom: [...card.custom] };
   for (const field of fields) {
     if (field.kind === 'card') {
-      next = { ...next, [field.key]: field.value };
+      const key = field.key;
+      next = { ...next, [key]: field.value, hidden: next.hidden.filter((removed) => removed !== key) };
     } else if (field.kind === 'link') {
       const index = next.links.findIndex((link) => same(link.label, field.label));
       if (index >= 0) next.links[index] = { ...next.links[index]!, url: field.url };

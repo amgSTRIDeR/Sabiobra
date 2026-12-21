@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PencilIcon, TrashIcon } from '@/components/RowIcons';
-import { EMPTY_FORM_CARD, formCardSchema, type FormCard } from '@sabiobra/contracts';
+import { EMPTY_FORM_CARD, type FormCard, formCardSchema, USUAL_FORM_FIELDS, type UsualFormField } from '@sabiobra/contracts';
 import { CardSuggest } from './CardSuggest';
 import type { SetupStep } from './setup-step';
 import { useFormCard } from './use-form-card';
@@ -18,10 +18,17 @@ const TEXT_FIELDS: Record<TextKey, { label: string; max: number; type?: string; 
   salaryExpectation: { label: 'Salary expectation', max: 100, placeholder: 'USD 5,000 per month' },
 };
 
-const YES_NO: { key: 'needsSponsorship' | 'willingToRelocate'; label: string }[] = [
-  { key: 'needsSponsorship', label: 'Needs visa sponsorship' },
-  { key: 'willingToRelocate', label: 'Willing to relocate' },
-];
+const YES_NO_LABEL = { needsSponsorship: 'Needs visa sponsorship', willingToRelocate: 'Willing to relocate' } as const;
+
+const usualLabel = (key: UsualFormField): string =>
+  key === 'needsSponsorship' || key === 'willingToRelocate'
+    ? YES_NO_LABEL[key]
+    : key === 'availableFrom'
+      ? 'Available from'
+      : TEXT_FIELDS[key].label;
+
+// A sentence takes a whole row once the panel is wide.
+const WIDE = new Set<UsualFormField>(['workAuthorization', 'salaryExpectation']);
 
 const MAX_LINKS = 10;
 const MAX_OWN_FIELDS = 30;
@@ -44,6 +51,8 @@ export function FormCardEditor(
   const [draft, setDraft] = useState<FormCard>(saved);
   const [errors, setErrors] = useState<Map<string, string>>(new Map());
   const [message, setMessage] = useState<string | null>(null);
+  // The own field whose name is being typed, by its index.
+  const [renaming, setRenaming] = useState<number | null>(null);
 
   // Show the stored values once they have loaded.
   useEffect(() => {
@@ -90,25 +99,48 @@ export function FormCardEditor(
       </small>
     ) : null;
 
-  const textField = (key: TextKey, wide = false) => {
-    const { label, max, type, autoComplete, placeholder } = TEXT_FIELDS[key];
+  const invalid = (key: string) => ({
+    'aria-invalid': errors.has(key),
+    'aria-describedby': errors.has(key) ? `card-error-${key}` : undefined,
+  });
+
+  const usualControl = (key: UsualFormField) => {
+    if (key === 'needsSponsorship' || key === 'willingToRelocate') {
+      return (
+        <select
+          aria-labelledby={`card-field-${key}`}
+          value={draft[key] ?? ''}
+          onChange={(event) => set({ [key]: event.target.value === '' ? null : (event.target.value as 'yes' | 'no') })}
+        >
+          <option value="">Not given</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </select>
+      );
+    }
+    if (key === 'availableFrom') {
+      return (
+        <input
+          type="date"
+          aria-labelledby={`card-field-${key}`}
+          value={draft.availableFrom ?? ''}
+          onChange={(event) => set({ availableFrom: event.target.value === '' ? null : event.target.value })}
+          {...invalid(key)}
+        />
+      );
+    }
+    const { max, type, autoComplete, placeholder } = TEXT_FIELDS[key];
     return (
-      <div className={wide ? 'wide' : undefined}>
-        <label className="field">
-          <span>{label}</span>
-          <input
-            type={type ?? 'text'}
-            value={draft[key]}
-            onChange={(event) => set({ [key]: event.target.value })}
-            maxLength={max}
-            autoComplete={autoComplete}
-            placeholder={placeholder}
-            aria-invalid={errors.has(key)}
-            aria-describedby={errors.has(key) ? `card-error-${key}` : undefined}
-          />
-        </label>
-        {error(key)}
-      </div>
+      <input
+        type={type ?? 'text'}
+        aria-labelledby={`card-field-${key}`}
+        value={draft[key]}
+        onChange={(event) => set({ [key]: event.target.value })}
+        maxLength={max}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        {...invalid(key)}
+      />
     );
   };
 
@@ -128,64 +160,59 @@ export function FormCardEditor(
       >
         {part !== 'links' && (
           <>
-            <h3 className="group-title">Contact</h3>
-            <div className="field-grid">
-              {textField('fullName')}
-              {textField('email')}
-              {textField('phone')}
-              {textField('city')}
-              {textField('country')}
-            </div>
-
-            <h3 className="group-title">Work</h3>
-            <div className="field-grid">
-              {/* A sentence, so it takes a whole row; the fields after it come in pairs. */}
-              {textField('workAuthorization', true)}
-              {YES_NO.map(({ key, label }) => (
-                <div key={key}>
-                  <label className="field">
-                    <span>{label}</span>
-                    <select
-                      value={draft[key] ?? ''}
-                      onChange={(event) =>
-                        set({ [key]: event.target.value === '' ? null : (event.target.value as 'yes' | 'no') })
-                      }
-                    >
-                      <option value="">Not given</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                    </select>
-                  </label>
-                </div>
-              ))}
-              <div>
-                <label className="field">
-                  <span>Available from</span>
-                  <input
-                    type="date"
-                    value={draft.availableFrom ?? ''}
-                    onChange={(event) => set({ availableFrom: event.target.value === '' ? null : event.target.value })}
-                  />
-                </label>
-                {error('availableFrom')}
-              </div>
-              {textField('noticePeriod')}
-              {textField('salaryExpectation', true)}
-            </div>
-
-            <h3 className="group-title">Your own fields</h3>
             <p>
               <small>
-                Anything else forms ask you, such as "Pronouns" or "Instagram handle": a form field with this name gets the value.
-                Typed in by the app, never sent to the model.
+                A form field with the same name gets the value. Remove the fields you never give; add your own, such as "Pronouns"
+                or "Instagram handle".
               </small>
             </p>
-            <OwnFields
-              fields={draft.custom}
-              onChange={(custom) => set({ custom })}
-              error={(index, part) => error(`custom.${index}.${part}`)}
-            />
+            <div className="field-grid card-fields">
+              {USUAL_FORM_FIELDS.filter((key) => !draft.hidden.includes(key)).map((key) => (
+                <CardField
+                  key={key}
+                  id={key}
+                  label={usualLabel(key)}
+                  wide={WIDE.has(key)}
+                  onRemove={() =>
+                    set({ [key]: key === 'availableFrom' || key in YES_NO_LABEL ? null : '', hidden: [...draft.hidden, key] })
+                  }
+                  error={error(key)}
+                >
+                  {usualControl(key)}
+                </CardField>
+              ))}
+              <OwnFields
+                fields={draft.custom}
+                onChange={(custom) => set({ custom })}
+                error={(index, part) => error(`custom.${index}.${part}`)}
+                renaming={renaming}
+                onRenaming={setRenaming}
+              />
+            </div>
             {error('custom')}
+            <div className="actions">
+              <button
+                type="button"
+                onClick={() => {
+                  set({ custom: [...draft.custom, { label: '', value: '' }] });
+                  setRenaming(draft.custom.length);
+                }}
+                disabled={draft.custom.length >= MAX_OWN_FIELDS || renaming !== null}
+              >
+                + Add field
+              </button>
+              {draft.hidden.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="quiet"
+                  aria-label={`Bring back "${usualLabel(key)}"`}
+                  onClick={() => set({ hidden: draft.hidden.filter((removed) => removed !== key) })}
+                >
+                  + {usualLabel(key)}
+                </button>
+              ))}
+            </div>
           </>
         )}
 
@@ -270,19 +297,56 @@ export function FormCardEditor(
   );
 }
 
+/**
+ * A field of the card, usual or own: its name above its value, as one record that a faint tint marks
+ * on hover. Rename (own fields only) and remove show beside the name on hover or keyboard focus.
+ */
+function CardField(props: {
+  id: string;
+  label: string;
+  wide?: boolean;
+  onRename?: () => void;
+  onRemove: () => void;
+  error: ReactNode;
+  children: ReactNode;
+}) {
+  const { id, label, wide, onRename, onRemove, error, children } = props;
+  return (
+    <div className={wide ? 'field card-field wide' : 'field card-field'}>
+      <span className="card-field-head">
+        <span id={`card-field-${id}`}>{label}</span>
+        {onRename && (
+          <button type="button" className="skill-edit" aria-label={`Rename "${label}"`} title="Rename" onClick={onRename}>
+            <PencilIcon />
+          </button>
+        )}
+        <button
+          type="button"
+          className="skill-edit skill-delete"
+          aria-label={`Remove "${label}"`}
+          title="Remove"
+          onClick={onRemove}
+        >
+          <TrashIcon />
+        </button>
+      </span>
+      {children}
+      {error}
+    </div>
+  );
+}
+
 type OwnField = FormCard['custom'][number];
 
-/**
- * The own fields laid out as the card's fields: the name above the value. Rename and remove show on
- * hover or keyboard focus of the name; a new field starts with its name to type.
- */
+/** The own fields, after the usual ones in the same grid; a new one starts with its name to type. */
 function OwnFields(props: {
   fields: OwnField[];
   onChange: (fields: OwnField[]) => void;
   error: (index: number, part: 'label' | 'value') => ReactNode;
+  renaming: number | null;
+  onRenaming: (index: number | null) => void;
 }) {
-  const { fields, onChange, error } = props;
-  const [renaming, setRenaming] = useState<number | null>(null);
+  const { fields, onChange, error, renaming, onRenaming } = props;
   const nameInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (renaming !== null) nameInput.current?.focus();
@@ -291,89 +355,70 @@ function OwnFields(props: {
   const change = (index: number, field: Partial<OwnField>) =>
     onChange(fields.map((own, i) => (i === index ? { ...own, ...field } : own)));
   const remove = (index: number) => {
-    setRenaming(null);
+    onRenaming(null);
     onChange(fields.filter((_, i) => i !== index));
   };
   // A field left without a name is not kept.
   const doneRenaming = (index: number) => {
-    setRenaming(null);
+    onRenaming(null);
     if (fields[index]?.label.trim() === '') remove(index);
   };
 
-  return (
-    <>
-      {fields.length > 0 && (
-        <div className="field-grid">
-          {fields.map((own, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
-            <div key={index} className="field own-field">
-              {renaming === index ? (
-                <input
-                  ref={nameInput}
-                  type="text"
-                  className="own-field-name"
-                  value={own.label}
-                  maxLength={60}
-                  placeholder="Field name, such as Pronouns"
-                  aria-label="Field name"
-                  onChange={(event) => change(index, { label: event.target.value })}
-                  onBlur={() => doneRenaming(index)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === 'Escape') {
-                      event.preventDefault();
-                      doneRenaming(index);
-                    }
-                  }}
-                />
-              ) : (
-                <span className="own-field-head">
-                  <span id={`own-field-${index}`}>{own.label}</span>
-                  <button
-                    type="button"
-                    className="skill-edit"
-                    aria-label={`Rename "${own.label}"`}
-                    title="Rename"
-                    onClick={() => setRenaming(index)}
-                  >
-                    <PencilIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="skill-edit skill-delete"
-                    aria-label={`Remove "${own.label}"`}
-                    title="Remove"
-                    onClick={() => remove(index)}
-                  >
-                    <TrashIcon />
-                  </button>
-                </span>
-              )}
-              <input
-                type="text"
-                value={own.value}
-                maxLength={500}
-                aria-labelledby={renaming === index ? undefined : `own-field-${index}`}
-                aria-label={renaming === index ? 'Field value' : undefined}
-                onChange={(event) => change(index, { value: event.target.value })}
-              />
-              {error(index, 'label')}
-              {error(index, 'value')}
-            </div>
-          ))}
+  return fields.map((own, index) => {
+    const value = (
+      <input
+        type="text"
+        value={own.value}
+        maxLength={500}
+        aria-labelledby={renaming === index ? undefined : `card-field-own-${index}`}
+        aria-label={renaming === index ? 'Field value' : undefined}
+        onChange={(event) => change(index, { value: event.target.value })}
+      />
+    );
+    const errors = (
+      <>
+        {error(index, 'label')}
+        {error(index, 'value')}
+      </>
+    );
+    if (renaming === index) {
+      return (
+        // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
+        <div key={index} className="field card-field">
+          <input
+            ref={nameInput}
+            type="text"
+            className="card-field-name"
+            value={own.label}
+            maxLength={60}
+            placeholder="Field name, such as Pronouns"
+            aria-label="Field name"
+            onChange={(event) => change(index, { label: event.target.value })}
+            onBlur={() => doneRenaming(index)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === 'Escape') {
+                event.preventDefault();
+                doneRenaming(index);
+              }
+            }}
+          />
+          {value}
+          {errors}
         </div>
-      )}
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() => {
-            onChange([...fields, { label: '', value: '' }]);
-            setRenaming(fields.length);
-          }}
-          disabled={fields.length >= MAX_OWN_FIELDS || renaming !== null}
-        >
-          + Add field
-        </button>
-      </div>
-    </>
-  );
+      );
+    }
+    return (
+      <CardField
+        // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity; the index is the path of their errors.
+        key={index}
+        id={`own-${index}`}
+        label={own.label}
+        onRename={() => onRenaming(index)}
+        onRemove={() => remove(index)}
+        error={errors}
+      >
+        {value}
+      </CardField>
+    );
+  });
 }

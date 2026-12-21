@@ -51,7 +51,7 @@ export {
 export type { DocumentLibrary, LibraryDocument, LibraryFile, LibraryLetter, LibraryText } from './document-library';
 export { letterDocumentSchema, letterStyleSchema } from './letter-document';
 export type { LetterDocument, LetterStyle } from './letter-document';
-export { EMPTY_FORM_CARD, formCardSchema } from './form-card';
+export { EMPTY_FORM_CARD, formCardSchema, USUAL_FORM_FIELDS, type UsualFormField } from './form-card';
 export type { FormCard } from './form-card';
 export {
   CAPABILITIES,

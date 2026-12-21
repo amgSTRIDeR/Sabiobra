@@ -45,6 +45,11 @@ describe('addSuggestions', () => {
     ]);
   });
 
+  it('brings back a removed field the user takes a value for', () => {
+    const removed: FormCard = { ...card, hidden: ['email', 'phone'] };
+    expect(addSuggestions(removed, [fields[2]!]).hidden).toEqual(['phone']);
+  });
+
   it('keeps within 10 links and 30 own fields', () => {
     const full: FormCard = {
       ...card,

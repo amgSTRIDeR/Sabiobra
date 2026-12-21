@@ -20,6 +20,7 @@ const card: FormCard = {
   availableFrom: '2027-02-01',
   salaryExpectation: 'USD 5,000 per month',
   custom: [],
+  hidden: [],
 };
 
 let next = 0;

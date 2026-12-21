@@ -967,31 +967,40 @@ html:root[data-view="settings"][data-theme="day"] {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
 }
-/* Autofill data → own fields, laid out as the card's fields. On hover a faint tint joins the name and
-   its value into one record; the padding is always there, so nothing moves. */
-.settings .own-field {
-  margin: -6px -8px;
+/* Autofill data: one grid of fields, the usual ones and the user's own. On hover or focus a tint and
+   a line join a field's name and value into one record; padding and a clear border are always there,
+   so nothing moves. The section is --surface, so the tint is the page's --bg. */
+.settings .card-fields {
+  column-gap: 20px;
+}
+.settings .card-field {
+  margin: -7px -9px;
   padding: 6px 8px;
+  border: 1px solid transparent;
   border-radius: 10px;
-  transition: background-color 0.12s ease-out;
+  transition:
+    background-color 0.12s ease-out,
+    border-color 0.12s ease-out;
 }
-.settings .own-field:hover,
-.settings .own-field:focus-within {
-  background: var(--surface);
+.settings .card-field:hover,
+.settings .card-field:focus-within {
+  border-color: var(--line);
+  background: var(--bg);
 }
-@media (prefers-reduced-motion: reduce) {
-  .settings .own-field {
-    transition: none;
-  }
-}
-.settings .own-field-head {
+.settings .card-field-head {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  font-weight: 600;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 /* The pencil and the bin of Run, smaller; shown on hover or focus of the field. */
+.settings .card-field:hover .skill-edit,
+.settings .card-field:focus-within .skill-edit {
+  opacity: 1;
+}
 /* The settings' button reset would make them tall and square: they keep Run's look (panel.css .skill-edit), smaller. */
 .settings button.skill-edit {
   width: 22px;
@@ -1012,10 +1021,11 @@ html:root[data-view="settings"][data-theme="day"] {
   color: var(--check-text);
   border-color: var(--check-text);
 }
-.settings .own-field:hover .skill-edit,
-.settings .own-field:focus-within .skill-edit {
-  opacity: 1;
-}
-.settings .own-field-name {
+.settings .card-field-name {
   font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings .card-field {
+    transition: none;
+  }
 }
