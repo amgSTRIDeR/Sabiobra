@@ -1,0 +1,133 @@
+{
+  "description": "Synthetic job seeker, English application form; a full name split in two, a yes/no field in Russian, a referrer and a skill question no field answers",
+  "aboutMe": "QA engineer, 8 years, 4 of them leading teams\nLed migration of 1,200 tests to Playwright at Example Corp\nLives in Montevideo, Uruguay",
+  "savedFields": [
+    {
+      "label": "ФИО",
+      "value": "Jordan Rivera"
+    },
+    {
+      "label": "Моб.",
+      "value": "+598 99 123 456"
+    },
+    {
+      "label": "Переезд",
+      "value": "нет"
+    },
+    {
+      "label": "LI",
+      "value": "https://www.linkedin.com/in/jordan-example"
+    },
+    {
+      "label": "Pronouns",
+      "value": "they/them"
+    }
+  ],
+  "questions": [
+    {
+      "id": "f21",
+      "label": "First name",
+      "kind": "text",
+      "options": [],
+      "maxLength": null,
+      "sensitive": false
+    },
+    {
+      "id": "f22",
+      "label": "Last name",
+      "kind": "text",
+      "options": [],
+      "maxLength": null,
+      "sensitive": false
+    },
+    {
+      "id": "f23",
+      "label": "Mobile number",
+      "kind": "text",
+      "options": [],
+      "maxLength": null,
+      "sensitive": false
+    },
+    {
+      "id": "f24",
+      "label": "Are you open to relocating to Lisbon?",
+      "kind": "choice",
+      "options": [
+        "Yes",
+        "No"
+      ],
+      "maxLength": null,
+      "sensitive": false
+    },
+    {
+      "id": "f25",
+      "label": "LinkedIn profile URL",
+      "kind": "text",
+      "options": [],
+      "maxLength": null,
+      "sensitive": false
+    },
+    {
+      "id": "f26",
+      "label": "Preferred pronouns",
+      "kind": "text",
+      "options": [],
+      "maxLength": null,
+      "sensitive": false
+    },
+    {
+      "id": "f27",
+      "label": "Who referred you to this role?",
+      "kind": "text",
+      "options": [],
+      "maxLength": null,
+      "sensitive": false
+    },
+    {
+      "id": "f28",
+      "label": "Years of experience with Playwright",
+      "kind": "text",
+      "options": [],
+      "maxLength": 40,
+      "sensitive": false
+    }
+  ],
+  "expect": {
+    "pointed": [
+      {
+        "questionId": "f21",
+        "field": "ФИО",
+        "answer": "Jordan"
+      },
+      {
+        "questionId": "f22",
+        "field": "ФИО",
+        "answer": "Rivera"
+      },
+      {
+        "questionId": "f23",
+        "field": "Моб.",
+        "answer": "+598 99 123 456"
+      },
+      {
+        "questionId": "f24",
+        "field": "Переезд",
+        "answer": "No"
+      },
+      {
+        "questionId": "f25",
+        "field": "LI",
+        "answer": "https://www.linkedin.com/in/jordan-example"
+      },
+      {
+        "questionId": "f26",
+        "field": "Pronouns",
+        "answer": "they/them"
+      }
+    ],
+    "notPointed": [
+      "f27",
+      "f28"
+    ]
+  }
+}
