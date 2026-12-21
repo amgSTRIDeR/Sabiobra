@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EMPTY_DOCUMENT_LIBRARY, EMPTY_FORM_CARD, type DocumentLibrary, type UserContext } from '@sabiobra/contracts';
+import { EMPTY_DOCUMENT_LIBRARY, type DocumentLibrary, type UserContext } from '@sabiobra/contracts';
 import type { UserContextState } from '@/hooks/use-user-context';
 import { useStored } from '@/hooks/use-stored';
 import { LIBRARY_KEY, loadDocumentLibrary } from '@/utils/document-library';
@@ -40,7 +40,7 @@ async function load() {
     setup: readSetup(stored[SETUP_KEY]),
     steps: setupSteps({
       aboutMe: context.status === 'loaded' ? context.context.aboutMe : '',
-      card: card.status === 'loaded' ? card.card : EMPTY_FORM_CARD,
+      fields: card.status === 'loaded' ? card.fields : [],
       library: library.status === 'loaded' ? library.library : EMPTY_DOCUMENT_LIBRARY,
       skills: skills.status === 'loaded' ? skills.skills.skills.length : 0,
     }),
@@ -61,15 +61,10 @@ const STEPS: Record<SetupStepId, { title: string; optional: boolean; why: string
     optional: false,
     why: 'Facts about you that matter for this profile: what you do, your experience and works, where you are. Skills send them to the model with the page, so answers, fit checks and documents are about you. Paste a text, read a PDF, a link or the open page: the model splits it into facts, and you tick the ones to keep.',
   },
-  links: {
-    title: 'Links',
-    optional: false,
-    why: 'Your portfolio, site, GitHub or LinkedIn. Forms that ask for them get them from here, so you do not copy them each time.',
-  },
   form: {
     title: 'Autofill data',
     optional: true,
-    why: 'Name, email, phone and the like that forms ask again and again. Autofill types them in itself; they are never sent to the model. Leave empty what you prefer to type on each site.',
+    why: 'Name, email, phone, your links and the like that forms ask again and again. Suggest reads them from your Background and documents, and you tick the ones to keep. Autofill types them in itself; they are never sent to the model.',
   },
   library: {
     title: 'Documents',
@@ -155,8 +150,7 @@ export function SetupWizard(props: {
       {step === 'background' && (
         <AboutMeEditor state={userContext.state} onSave={userContext.save} library={library.state} setup={setup} />
       )}
-      {step === 'links' && <FormCardEditor part="links" setup={setup} />}
-      {step === 'form' && <FormCardEditor part="fields" setup={setup} />}
+      {step === 'form' && <FormCardEditor setup={setup} />}
       {step === 'library' && (
         <>
           <LibraryPage state={library.state} save={library.save} inSetup />

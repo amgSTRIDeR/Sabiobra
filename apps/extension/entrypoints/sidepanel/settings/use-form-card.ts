@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FormCard } from '@sabiobra/contracts';
+import { type CardField, formValues } from '@sabiobra/contracts';
 import { loadFormCard, saveFormCard, type LoadedFormCard } from '@/utils/form-card';
 
 export type FormCardState = { status: 'loading' } | LoadedFormCard;
 
-export function useFormCard(): { state: FormCardState; save: (card: FormCard) => Promise<void> } {
+export function useFormCard(): { state: FormCardState; save: (fields: CardField[]) => Promise<void> } {
   const [state, setState] = useState<FormCardState>({ status: 'loading' });
 
   useEffect(() => {
@@ -17,9 +17,9 @@ export function useFormCard(): { state: FormCardState; save: (card: FormCard) =>
     };
   }, []);
 
-  const save = useCallback(async (card: FormCard) => {
-    await saveFormCard(browser.storage.local, card);
-    setState({ status: 'loaded', card });
+  const save = useCallback(async (fields: CardField[]) => {
+    await saveFormCard(browser.storage.local, fields);
+    setState({ status: 'loaded', fields, card: formValues(fields) });
   }, []);
 
   return { state, save };

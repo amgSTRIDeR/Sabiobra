@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormCard } from '@sabiobra/contracts';
+import type { CardField } from '@sabiobra/contracts';
 import { suggestFormFields } from '@sabiobra/text-writer';
 import { addSuggestions, type SuggestionRow, suggestionRows } from '@/utils/card-suggest';
 import { loadDocumentLibrary } from '@/utils/document-library';
@@ -17,13 +17,8 @@ type State =
  * Autofill data → the model proposes values from Background and the library (ADR 0011): code keeps
  * only those their sources state, and the user ticks each. Nothing is saved until the user saves.
  */
-export function CardSuggest(props: {
-  draft: FormCard;
-  /** In the setup wizard, the links or the other fields only. */
-  part?: 'links' | 'fields' | undefined;
-  onAdd: (next: FormCard) => void;
-}) {
-  const { draft, part, onAdd } = props;
+export function CardSuggest(props: { draft: CardField[]; onAdd: (next: CardField[]) => void }) {
+  const { draft, onAdd } = props;
   const model = useBackgroundModel();
   const [state, setState] = useState<State>({ status: 'idle' });
 
@@ -47,9 +42,7 @@ export function CardSuggest(props: {
       }
       const documents = files.map((file) => ({ name: file.fileName, text: libraryFileText(file) }));
       const { fields } = await suggestFormFields(model.generate, { aboutMe, documents }, model.model, controller.signal);
-      const rows = suggestionRows(draft, fields).filter(({ field }) =>
-        part === 'links' ? field.kind === 'link' : part === 'fields' ? field.kind !== 'link' : true,
-      );
+      const rows = suggestionRows(draft, fields);
       if (rows.length === 0) {
         setState({ status: 'message', text: 'Nothing new found in Background and Library.', alert: false });
         return;
@@ -110,7 +103,7 @@ export function CardSuggest(props: {
     <div className="tool-box">
       <p>
         <button type="button" disabled={state.status === 'running'} onClick={() => void run()}>
-          {state.status === 'running' ? 'Reading…' : 'Suggest from Background'}
+          {state.status === 'running' ? 'Reading…' : draft.length === 0 ? 'Suggest fields' : 'Suggest more'}
         </button>{' '}
         {state.status === 'running' && (
           <button type="button" className="quiet" onClick={() => state.controller.abort()}>
@@ -119,8 +112,8 @@ export function CardSuggest(props: {
         )}
       </p>
       <small>
-        Your model reads Background and the files in Library, the contacts of your CV included, and proposes values each source
-        states. You tick which to use.
+        Your model reads Background, with the links you read into it, and the files in Library, the contacts of your CV included,
+        and proposes fields with the values they state. You tick which to use.
       </small>
       {state.status === 'message' && (
         <p role={state.alert ? 'alert' : 'status'}>

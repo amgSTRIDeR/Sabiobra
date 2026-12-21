@@ -54,7 +54,7 @@ describe('addLink', () => {
 describe('addStoredLink', () => {
   it('adds the link to the saved form details', async () => {
     const storage = memoryStorage();
-    await saveFormCard(storage, { ...EMPTY_FORM_CARD, fullName: 'Jordan Rivera' });
+    await saveFormCard(storage, [{ label: 'Full name', value: 'Jordan Rivera', type: 'fullName' }]);
 
     await addStoredLink(storage, 'https://github.com/jrivera');
 
@@ -64,6 +64,19 @@ describe('addStoredLink', () => {
       fullName: 'Jordan Rivera',
       links: links('https://github.com/jrivera'),
     });
+  });
+
+  it('numbers its name when a field already has it', async () => {
+    const storage = memoryStorage();
+    await saveFormCard(storage, [{ label: 'GitHub', value: 'jrivera' }]);
+
+    await addStoredLink(storage, 'https://github.com/jrivera');
+
+    const card = await loadFormCard(storage);
+    expect(card.status === 'loaded' && card.fields).toEqual([
+      { label: 'GitHub', value: 'jrivera' },
+      { label: 'GitHub 2', value: 'https://github.com/jrivera', type: 'link' },
+    ]);
   });
 
   it('leaves unreadable form details as they are', async () => {

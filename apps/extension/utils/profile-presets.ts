@@ -1,5 +1,5 @@
 import { z } from '@sabiobra/contracts/zod';
-import { EMPTY_SKILLS, type DocumentLibrary, type FormCard, type Skills } from '@sabiobra/contracts';
+import { EMPTY_SKILLS, type DocumentLibrary, type CardField, type Skills } from '@sabiobra/contracts';
 import { SKILL_TEMPLATES } from './skill-templates';
 import { addSkill, SKILLS_KEY } from './skills';
 
@@ -44,23 +44,21 @@ export function presetData(id: PresetId): Record<string, unknown> {
   return { [SKILLS_KEY]: presetSkills(id), [SETUP_KEY]: SETUP_SHOWN };
 }
 
-export const SETUP_STEP_IDS = ['background', 'links', 'form', 'library', 'skills'] as const;
+// Documents come before Autofill data, so its Suggest button reads them too.
+export const SETUP_STEP_IDS = ['background', 'library', 'form', 'skills'] as const;
 export type SetupStepId = (typeof SETUP_STEP_IDS)[number];
 
 /** The setup steps in order, each done by what the profile holds; any can be left for later. */
 export function setupSteps(profile: {
   aboutMe: string;
-  card: FormCard;
+  fields: readonly CardField[];
   library: DocumentLibrary;
   skills: number;
 }): { id: SetupStepId; done: boolean }[] {
-  const { links, custom, hidden, ...rest } = profile.card;
-  const formFilled = custom.length > 0 || Object.values(rest).some((value) => value !== '' && value !== null);
   return [
     { id: 'background', done: profile.aboutMe.trim() !== '' },
-    { id: 'links', done: links.length > 0 },
-    { id: 'form', done: formFilled },
     { id: 'library', done: profile.library.files.length > 0 },
+    { id: 'form', done: profile.fields.length > 0 },
     { id: 'skills', done: profile.skills > 0 },
   ];
 }
@@ -71,7 +69,11 @@ const setupSchema = z.object({
   /** Closed with "Fill in later": Profile shows a line to come back. */
   paused: z.boolean().optional(),
   /** The step the wizard was on, so it opens there again. */
-  step: z.enum(SETUP_STEP_IDS).optional(),
+  // Links were a step of their own before they joined the autofill fields.
+  step: z
+    .enum([...SETUP_STEP_IDS, 'links'])
+    .transform((step) => (step === 'links' ? 'form' : step))
+    .optional(),
 });
 
 /** The wizard, the line it left when paused, or nothing (no setup, hidden for good, unreadable). */

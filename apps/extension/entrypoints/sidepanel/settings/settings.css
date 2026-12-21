@@ -84,18 +84,6 @@ html:root[data-view="settings"][data-theme="day"] {
 .settings legend + * {
   clear: both;
 }
-.settings .group-title {
-  margin: 18px 0 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  font:
-    700 12px Inter,
-    system-ui,
-    sans-serif;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
 .settings label {
   display: block;
   margin: 4px 0;
@@ -232,23 +220,6 @@ html:root[data-view="settings"][data-theme="day"] {
 }
 .settings .row > [role="alert"] {
   flex-basis: 100%;
-}
-/* A link: its name above its address in a narrow panel. */
-.settings .link-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-.settings .link-address {
-  grid-column: 1;
-}
-.settings .link-row > button {
-  grid-column: 2;
-  grid-row: 1;
-}
-.settings .link-row > [role="alert"] {
-  grid-column: 1 / -1;
 }
 .settings .actions {
   display: flex;

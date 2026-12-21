@@ -17,12 +17,6 @@ const valid = {
 };
 
 describe('formCardSchema', () => {
-  // The usual fields are a template: the user removes the ones they never give.
-  it('keeps the usual fields the user removed, empty', () => {
-    const card = { ...valid, noticePeriod: '', availableFrom: null, hidden: ['noticePeriod', 'availableFrom'] };
-    expect(formCardSchema.parse(card).hidden).toEqual(['noticePeriod', 'availableFrom']);
-  });
-
   it('keeps own fields: a label and a value each, trimmed', () => {
     const custom = [{ label: ' Instagram handle ', value: ' @robin.paints ' }];
     expect(formCardSchema.parse({ ...valid, custom }).custom).toEqual([{ label: 'Instagram handle', value: '@robin.paints' }]);
@@ -30,7 +24,7 @@ describe('formCardSchema', () => {
 
   it('accepts a filled card and the empty default', () => {
     // A card saved before own fields has none.
-    expect(formCardSchema.parse(valid)).toEqual({ ...valid, custom: [], hidden: [] });
+    expect(formCardSchema.parse(valid)).toEqual({ ...valid, custom: [] });
     expect(formCardSchema.parse(EMPTY_FORM_CARD)).toEqual(EMPTY_FORM_CARD);
   });
 
@@ -54,9 +48,6 @@ describe('formCardSchema', () => {
     ['a name over 100 characters', { ...valid, fullName: 'x'.repeat(101) }],
     ['work authorization over 300 characters', { ...valid, workAuthorization: 'x'.repeat(301) }],
     ['a missing field', { ...valid, city: undefined }],
-    ['a removed field the card does not have', { ...valid, hidden: ['password'] }],
-    ['a removed field that still holds a value', { ...valid, hidden: ['city'] }],
-    ['a field removed twice', { ...valid, city: '', hidden: ['city', 'city'] }],
     ['an own field without a label', { ...valid, custom: [{ label: ' ', value: 'Lisbon' }] }],
     ['an own field without a value', { ...valid, custom: [{ label: 'Pronouns', value: '' }] }],
     [

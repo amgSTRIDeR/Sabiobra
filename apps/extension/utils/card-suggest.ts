@@ -1,32 +1,17 @@
-import type { FormCard } from '@sabiobra/contracts';
-import type { SuggestCardKey, SuggestedField } from '@sabiobra/text-writer';
+import { CARD_FIELD_LABEL, type CardField, freeLabel } from '@sabiobra/contracts';
+import type { SuggestedField } from '@sabiobra/text-writer';
 
 const MAX_LINKS = 10;
 const MAX_OWN_FIELDS = 30;
 
-/** The names Autofill data shows for its keys. */
-const KEY_LABEL: Record<SuggestCardKey, string> = {
-  fullName: 'Full name',
-  email: 'Email',
-  phone: 'Phone',
-  city: 'City',
-  country: 'Country',
-  workAuthorization: 'Work authorization',
-  needsSponsorship: 'Needs visa sponsorship',
-  willingToRelocate: 'Willing to relocate',
-  noticePeriod: 'Notice period',
-  availableFrom: 'Available from',
-  salaryExpectation: 'Salary expectation',
-};
-
-/** A proposal as the user sees it: its name, its value, what the form data holds now. */
+/** A proposal as the user sees it: its name, its value, what the fields hold now. */
 export interface SuggestionRow {
   field: SuggestedField;
   label: string;
   value: string;
-  /** The value it would replace; null when the place is empty. */
+  /** The value it would replace; null when it adds a field. */
   now: string | null;
-  /** Ticked at first only when it fills an empty place: the user's own values are never replaced unasked. */
+  /** Ticked at first only when it adds a field: the user's own values are never replaced unasked. */
   ticked: boolean;
 }
 
@@ -39,43 +24,44 @@ const address = (url: string) =>
     .replace(/^www\./, '')
     .replace(/\/+$/, '');
 
-/** The proposals worth showing: what the form data already holds is left out. */
-export function suggestionRows(card: FormCard, fields: readonly SuggestedField[]): SuggestionRow[] {
-  return fields.flatMap((field): SuggestionRow[] => {
-    if (field.kind === 'card') {
-      const current = card[field.key] ?? '';
-      if (same(current, field.value)) return [];
-      const now = current === '' ? null : current;
-      return [{ field, label: KEY_LABEL[field.key], value: field.value, now, ticked: now === null }];
-    }
-    if (field.kind === 'link') {
-      if (card.links.some((link) => address(link.url) === address(field.url))) return [];
-      const named = card.links.find((link) => same(link.label, field.label));
-      const now = named?.url ?? null;
-      return [{ field, label: field.label, value: field.url, now, ticked: now === null }];
-    }
-    const named = card.custom.find((own) => same(own.label, field.label));
-    if (named && same(named.value, field.value)) return [];
-    const now = named?.value ?? null;
-    return [{ field, label: field.label, value: field.value, now, ticked: now === null }];
+/** The field a proposal would change: the one of its type, the link of its name, the own field of its name. */
+function target(fields: readonly CardField[], field: SuggestedField): number {
+  if (field.kind === 'card') return fields.findIndex((kept) => kept.type === field.key);
+  if (field.kind === 'link') return fields.findIndex((kept) => kept.type === 'link' && same(kept.label, field.label));
+  return fields.findIndex((kept) => kept.type === undefined && same(kept.label, field.label));
+}
+
+const suggestedValue = (field: SuggestedField) => (field.kind === 'link' ? field.url : field.value);
+
+/** The proposals worth showing: what the fields already hold is left out. */
+export function suggestionRows(fields: readonly CardField[], suggested: readonly SuggestedField[]): SuggestionRow[] {
+  return suggested.flatMap((field): SuggestionRow[] => {
+    const value = suggestedValue(field);
+    if (field.kind === 'link' && fields.some((kept) => kept.type === 'link' && address(kept.value) === address(value))) return [];
+    const kept = fields[target(fields, field)];
+    if (kept && same(kept.value, value)) return [];
+    const label = kept?.label ?? (field.kind === 'card' ? CARD_FIELD_LABEL[field.key] : field.label);
+    return [{ field, label, value, now: kept?.value ?? null, ticked: kept === undefined }];
   });
 }
 
-/** The form data with the ticked proposals in, within its limits; saved only when the user saves. */
-export function addSuggestions(card: FormCard, fields: readonly SuggestedField[]): FormCard {
-  let next = { ...card, links: [...card.links], custom: [...card.custom] };
-  for (const field of fields) {
+/** The fields with the ticked proposals in, within their limits; saved only when the user saves. */
+export function addSuggestions(fields: readonly CardField[], chosen: readonly SuggestedField[]): CardField[] {
+  const next = [...fields];
+  for (const field of chosen) {
+    const value = suggestedValue(field);
+    const index = target(next, field);
+    if (index >= 0) {
+      next[index] = { ...next[index]!, value };
+      continue;
+    }
+    const count = (link: boolean) => next.filter((kept) => (link ? kept.type === 'link' : kept.type === undefined)).length;
     if (field.kind === 'card') {
-      const key = field.key;
-      next = { ...next, [key]: field.value, hidden: next.hidden.filter((removed) => removed !== key) };
-    } else if (field.kind === 'link') {
-      const index = next.links.findIndex((link) => same(link.label, field.label));
-      if (index >= 0) next.links[index] = { ...next.links[index]!, url: field.url };
-      else if (next.links.length < MAX_LINKS) next.links.push({ label: field.label, url: field.url });
-    } else {
-      const index = next.custom.findIndex((own) => same(own.label, field.label));
-      if (index >= 0) next.custom[index] = { ...next.custom[index]!, value: field.value };
-      else if (next.custom.length < MAX_OWN_FIELDS) next.custom.push({ label: field.label, value: field.value });
+      next.push({ label: freeLabel(next, CARD_FIELD_LABEL[field.key]), value, type: field.key });
+    } else if (field.kind === 'link' && count(true) < MAX_LINKS) {
+      next.push({ label: freeLabel(next, field.label), value, type: 'link' });
+    } else if (field.kind === 'own' && count(false) < MAX_OWN_FIELDS) {
+      next.push({ label: freeLabel(next, field.label), value });
     }
   }
   return next;

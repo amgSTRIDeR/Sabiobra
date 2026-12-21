@@ -1,4 +1,4 @@
-import type { FormCard, PageCapture } from '@sabiobra/contracts';
+import { type FormCard, freeLabel, type PageCapture } from '@sabiobra/contracts';
 import { loadFormCard, saveFormCard } from './form-card';
 import type { SettingsStorage } from './model-setting';
 
@@ -62,7 +62,10 @@ export async function addStoredLink(storage: SettingsStorage, url: string): Prom
   const loaded = await loadFormCard(storage);
   if (loaded.status !== 'loaded') throw new Error('Your form details could not be read. They were left unchanged.');
   const links = addLink(loaded.card.links, url);
-  if (links !== loaded.card.links) await saveFormCard(storage, { ...loaded.card, links });
+  const added = links.at(-1);
+  if (links === loaded.card.links || added === undefined) return;
+  const field = { label: freeLabel(loaded.fields, added.label), value: added.url, type: 'link' as const };
+  await saveFormCard(storage, [...loaded.fields, field]);
 }
 
 const BLOCK_PREFIX = { heading: '# ', 'list-item': '- ', text: '' } as const;

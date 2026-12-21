@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_DOCUMENT_LIBRARY, EMPTY_FORM_CARD, skillsSchema } from '@sabiobra/contracts';
+import { EMPTY_DOCUMENT_LIBRARY, skillsSchema } from '@sabiobra/contracts';
 import { SKILL_TEMPLATES } from './skill-templates';
 import {
   nextStep,
@@ -49,7 +49,7 @@ describe('presets', () => {
 describe('setupSteps', () => {
   const empty = {
     aboutMe: '',
-    card: EMPTY_FORM_CARD,
+    fields: [],
     library: EMPTY_DOCUMENT_LIBRARY,
     skills: 0,
   };
@@ -57,9 +57,8 @@ describe('setupSteps', () => {
   it('lists the steps in order, none done for an empty profile', () => {
     expect(setupSteps(empty).map((step) => [step.id, step.done])).toEqual([
       ['background', false],
-      ['links', false],
-      ['form', false],
       ['library', false],
+      ['form', false],
       ['skills', false],
     ]);
   });
@@ -67,22 +66,22 @@ describe('setupSteps', () => {
   it('marks a step done by what the profile holds', () => {
     const steps = setupSteps({
       aboutMe: 'Painter based in Valparaíso',
-      card: { ...EMPTY_FORM_CARD, fullName: 'Robin Sample', links: [{ label: 'GitHub', url: 'https://github.com/robin' }] },
+      fields: [{ label: 'GitHub', value: 'https://github.com/robin', type: 'link' as const }],
       library: EMPTY_DOCUMENT_LIBRARY,
       skills: 2,
     });
 
-    expect(steps.filter((step) => step.done).map((step) => step.id)).toEqual(['background', 'links', 'form', 'skills']);
+    expect(steps.filter((step) => step.done).map((step) => step.id)).toEqual(['background', 'form', 'skills']);
   });
 
-  it('counts an own field as autofill data', () => {
-    const steps = setupSteps({ ...empty, card: { ...EMPTY_FORM_CARD, custom: [{ label: 'Pronouns', value: 'they' }] } });
+  it('counts any field as autofill data', () => {
+    const steps = setupSteps({ ...empty, fields: [{ label: 'Pronouns', value: 'they' }] });
     expect(steps.find((step) => step.id === 'form')?.done).toBe(true);
   });
 });
 
 describe('the setup wizard', () => {
-  const none = setupSteps({ aboutMe: '', card: EMPTY_FORM_CARD, library: EMPTY_DOCUMENT_LIBRARY, skills: 0 });
+  const none = setupSteps({ aboutMe: '', fields: [], library: EMPTY_DOCUMENT_LIBRARY, skills: 0 });
 
   it('reads a new profile as the wizard, from no step yet', () => {
     expect(readSetup({ version: 1, hidden: false })).toEqual({ mode: 'wizard', step: null });
@@ -91,6 +90,11 @@ describe('the setup wizard', () => {
   it('reads a paused or a moved-on wizard with its step', () => {
     expect(readSetup(setupAt('paused', 'form'))).toEqual({ mode: 'paused', step: 'form' });
     expect(readSetup(setupAt('wizard', 'library'))).toEqual({ mode: 'wizard', step: 'library' });
+  });
+
+  // Links were a step of their own before they joined the autofill fields.
+  it('opens a wizard left at the links step at the autofill data', () => {
+    expect(readSetup({ version: 1, hidden: false, paused: true, step: 'links' })).toEqual({ mode: 'paused', step: 'form' });
   });
 
   it('shows nothing for a profile without setup, a hidden one or an unreadable value', () => {
@@ -105,7 +109,7 @@ describe('the setup wizard', () => {
   });
 
   it('starts a new wizard at the first step not done', () => {
-    const steps = none.map((step) => (step.id === 'background' || step.id === 'links' ? { ...step, done: true } : step));
+    const steps = none.map((step) => (step.id === 'background' || step.id === 'library' ? { ...step, done: true } : step));
     expect(startStep(null, steps)).toBe('form');
   });
 
@@ -119,10 +123,11 @@ describe('the setup wizard', () => {
   });
 
   it('goes forward and back in order, and stops at both ends', () => {
-    expect(nextStep('background')).toBe('links');
-    expect(nextStep('library')).toBe('skills');
+    expect(nextStep('background')).toBe('library');
+    expect(nextStep('library')).toBe('form');
+    expect(nextStep('form')).toBe('skills');
     expect(nextStep('skills')).toBeNull();
-    expect(previousStep('links')).toBe('background');
+    expect(previousStep('library')).toBe('background');
     expect(previousStep('background')).toBeNull();
   });
 });
