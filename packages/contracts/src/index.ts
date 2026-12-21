@@ -98,11 +98,13 @@ export type {
 } from './form-fill';
 export {
   CARD_FIELD_LABEL,
-  CARD_FIELD_TYPES,
+  CARD_MEANINGS,
   type CardField,
-  type CardFieldType,
+  type CardMeaning,
   cardFieldsSchema,
   fieldsFromCard,
   formValues,
   freeLabel,
+  MAX_CARD_FIELDS,
+  meaningOf,
 } from './card-fields';

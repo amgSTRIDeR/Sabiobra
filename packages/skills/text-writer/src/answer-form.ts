@@ -4,7 +4,7 @@ import { assemblePrompt, generateStructured, parseJson, type Generate, type Prom
 import type { TextPage } from './page';
 import { type TextFact, type TextJob, textFacts } from './write-text';
 
-export const FORM_PROMPT_VERSION = '0.5.0';
+export const FORM_PROMPT_VERSION = '0.5.1';
 
 /** The instruction for forms when the user has written none (PROJECT.md §9.1, ADR 0010). */
 export const DEFAULT_FORM_INSTRUCTION = `Answer briefly and plainly, as the job seeker would type it into the form.
@@ -25,11 +25,10 @@ export interface FormQuestion {
   sensitive: boolean;
 }
 
-/** A field of the user's Autofill data: the model sees its name and type, never its value. */
+/** A field of the user's Autofill data: the model sees its name, never its value. */
 export interface SavedField {
   label: string;
   value: string;
-  type?: string;
 }
 
 export interface FormAnswerInput {
@@ -83,7 +82,7 @@ A question that asks for a person, such as who referred the job seeker or the na
 const INSTRUCTIONS = `The facts about the job seeker have IDs such as "f3". For each answer, list in factIds the facts it uses; an empty list when it uses none.
 For a choice question, the answer is the exact text of one of its options. For a choices question (select all that apply), the answer is the exact text of each option that applies, one per line. A text answer fits within maxLength characters when one is given.
 Answer every question, in the first person of the job seeker, in the language of the form.
-savedFields, when given, are details the job seeker keeps for forms, by ID, name and type; you never see their values. When a question asks for what one of them holds, even in other words or another language, set savedFieldId to its ID and answer to null: the app types the value in. Otherwise savedFieldId is null.`;
+savedFields, when given, are details the job seeker keeps for forms, by ID and name; you never see their values. When a question asks for what one of them holds, even in other words or another language, set savedFieldId to its ID and answer to null: the app types the value in. Otherwise savedFieldId is null.`;
 
 const CONTRACT_REMINDER = `Reply with JSON only, matching this JSON Schema:
 ${JSON.stringify(responseJsonSchema)}
@@ -113,12 +112,8 @@ export function buildFormRequest(input: FormAnswerInput, model: string): Generat
     ...(sensitive ? { sensitive } : {}),
   }));
   const instruction = input.instruction.trim() === '' ? DEFAULT_FORM_INSTRUCTION : input.instruction;
-  // Names and types only: the values stay with code.
-  const saved = (input.savedFields ?? []).map(({ label, type }, index) => ({
-    id: `u${index + 1}`,
-    label,
-    ...(type ? { type } : {}),
-  }));
+  // Names only: the values stay with code.
+  const saved = (input.savedFields ?? []).map(({ label }, index) => ({ id: `u${index + 1}`, label }));
   return {
     model,
     messages: assemblePrompt(formPrompt, {

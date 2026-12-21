@@ -5,9 +5,9 @@ import { addSuggestions, suggestionRows } from './card-suggest';
 
 /** Synthetic data: no real person (PROJECT.md §14.4). */
 const kept: CardField[] = [
-  { label: 'Name', value: 'Robin Sample', type: 'fullName' },
-  { label: 'Town', value: 'Santiago', type: 'city' },
-  { label: 'Instagram', value: 'https://www.instagram.com/robin.paints', type: 'link' },
+  { label: 'Name', value: 'Robin Sample' },
+  { label: 'Town', value: 'Santiago' },
+  { label: 'Instagram', value: 'https://www.instagram.com/robin.paints' },
   { label: 'Gallery', value: 'Sala Sur' },
 ];
 
@@ -34,29 +34,29 @@ describe('suggestionRows', () => {
 });
 
 describe('addSuggestions', () => {
-  it('replaces the value of a field the user has, under its name, and adds the others with a type', () => {
+  it('replaces the value of the field that means the same, under its name, and adds the others', () => {
     expect(addSuggestions(kept, [fields[1]!, fields[2]!, fields[4]!, fields[5]!, fields[6]!])).toEqual([
-      { label: 'Name', value: 'Robin Sample', type: 'fullName' },
-      { label: 'Town', value: 'Valparaíso', type: 'city' },
-      { label: 'Instagram', value: 'https://www.instagram.com/robin.paints', type: 'link' },
+      { label: 'Name', value: 'Robin Sample' },
+      { label: 'Town', value: 'Valparaíso' },
+      { label: 'Instagram', value: 'https://www.instagram.com/robin.paints' },
       { label: 'Gallery', value: 'Sala Norte' },
-      { label: 'Email', value: 'robin@example.com', type: 'email' },
-      { label: 'Site', value: 'https://robin.example', type: 'link' },
+      { label: 'Email', value: 'robin@example.com' },
+      { label: 'Site', value: 'https://robin.example' },
       { label: 'English level', value: 'B2' },
     ]);
   });
 
-  it('numbers a name another field has', () => {
+  it('replaces the value of a field of the same name when no field means it, and is unticked', () => {
     const named: CardField[] = [{ label: 'Email', value: 'see my site' }];
-    expect(addSuggestions(named, [fields[2]!])).toEqual([
-      { label: 'Email', value: 'see my site' },
-      { label: 'Email 2', value: 'robin@example.com', type: 'email' },
+    expect(suggestionRows(named, [fields[2]!])).toEqual([
+      { field: fields[2], label: 'Email', value: 'robin@example.com', now: 'see my site', ticked: false },
     ]);
+    expect(addSuggestions(named, [fields[2]!])).toEqual([{ label: 'Email', value: 'robin@example.com' }]);
   });
 
-  it('keeps within 10 links and 30 fields of the user own', () => {
+  it('keeps within 10 links and 40 fields', () => {
     const full: CardField[] = [
-      ...Array.from({ length: 10 }, (_, i) => ({ label: `L${i}`, value: `https://example.com/${i}`, type: 'link' as const })),
+      ...Array.from({ length: 10 }, (_, i) => ({ label: `L${i}`, value: `https://example.com/${i}` })),
       ...Array.from({ length: 30 }, (_, i) => ({ label: `F${i}`, value: 'x' })),
     ];
     expect(addSuggestions(full, [fields[4]!, fields[6]!])).toEqual(full);

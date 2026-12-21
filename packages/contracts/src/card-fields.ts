@@ -2,10 +2,11 @@ import { EMPTY_FORM_CARD, type FormCard, formCardSchema } from './form-card';
 import { z } from './zod';
 
 /**
- * The types a field of Autofill data may have (ADR 0011). A type tells Autofill and the letter header
- * what the value is, whatever the user names the field; a field without one is filled by its name.
+ * What a field of Autofill data means to Autofill and the letter header (ADR 0011). Fields have no
+ * stored type: code reads the meaning from the value's shape and the field's name each time, and a
+ * field it cannot read is the user's own, filled by its name or where the model points a question to it.
  */
-export const CARD_FIELD_TYPES = [
+export const CARD_MEANINGS = [
   'fullName',
   'email',
   'phone',
@@ -19,11 +20,11 @@ export const CARD_FIELD_TYPES = [
   'salaryExpectation',
   'link',
 ] as const;
-export type CardFieldType = (typeof CARD_FIELD_TYPES)[number];
-type ValueType = Exclude<CardFieldType, 'link'>;
+export type CardMeaning = (typeof CARD_MEANINGS)[number];
+type ValueMeaning = Exclude<CardMeaning, 'link'>;
 
-/** The name a field of each type gets when a card saved before, or a suggestion, brings it. */
-export const CARD_FIELD_LABEL: Record<ValueType, string> = {
+/** The name a field gets when a card saved before, or a suggestion, brings it. */
+export const CARD_FIELD_LABEL: Record<ValueMeaning, string> = {
   fullName: 'Full name',
   email: 'Email',
   phone: 'Phone',
@@ -37,57 +38,158 @@ export const CARD_FIELD_LABEL: Record<ValueType, string> = {
   salaryExpectation: 'Salary expectation',
 };
 
-const VALUE_TYPES = Object.keys(CARD_FIELD_LABEL) as ValueType[];
-const MAX_LINKS = 10;
-const MAX_UNTYPED = 30;
+/**
+ * The names a field of each meaning goes by, in the languages forms come in most. A name matches as
+ * a whole, not a word of it: "Company name" is not a person's name, "Gallery city" not where one lives.
+ */
+const NAMES: Record<Exclude<CardMeaning, 'link'>, string[]> = {
+  fullName: [
+    'name',
+    'full name',
+    'nombre',
+    'nombre completo',
+    'nome',
+    'nome completo',
+    'nom',
+    'nom complet',
+    'имя',
+    'фио',
+    'полное имя',
+    'имя и фамилия',
+  ],
+  email: [
+    'email',
+    'e mail',
+    'mail',
+    'email address',
+    'correo',
+    'correo electronico',
+    'e mail address',
+    'courriel',
+    'почта',
+    'электронная почта',
+    'емейл',
+  ],
+  phone: [
+    'phone',
+    'phone number',
+    'telephone',
+    'mobile',
+    'mobile phone',
+    'cell',
+    'cell phone',
+    'telefono',
+    'celular',
+    'movil',
+    'telefone',
+    'telephone portable',
+    'telefon',
+    'handy',
+    'телефон',
+    'мобильный телефон',
+    'номер телефона',
+  ],
+  city: ['city', 'town', 'ciudad', 'cidade', 'ville', 'stadt', 'город'],
+  country: ['country', 'pais', 'pays', 'land', 'страна'],
+  workAuthorization: [
+    'work authorization',
+    'work authorisation',
+    'work permit',
+    'right to work',
+    'permiso de trabajo',
+    'разрешение на работу',
+  ],
+  needsSponsorship: ['visa sponsorship', 'sponsorship', 'needs visa sponsorship', 'visa', 'виза'],
+  willingToRelocate: ['relocation', 'relocate', 'willing to relocate', 'переезд', 'готов к переезду'],
+  availableFrom: [
+    'available from',
+    'start date',
+    'availability',
+    'fecha de inicio',
+    'disponibilidad',
+    'дата выхода',
+    'готов приступить',
+  ],
+  noticePeriod: ['notice period', 'notice', 'preaviso', 'срок уведомления'],
+  salaryExpectation: [
+    'salary',
+    'expected salary',
+    'salary expectation',
+    'salary expectations',
+    'desired salary',
+    'salario',
+    'expectativa salarial',
+    'salaire',
+    'зарплата',
+    'ожидаемая зарплата',
+  ],
+};
 
-const cardFieldSchema = z.strictObject({
+const OPENERS = /^(your|my|tu|su|seu|sua|votre|ваш|ваша|твой|твоя|мой|моя) /;
+
+/** A name as words: lower case, no accents or marks, no "your" in front. */
+function words(label: string): string {
+  return label
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(OPENERS, '');
+}
+
+const BY_NAME = new Map<string, ValueMeaning>(
+  Object.entries(NAMES).flatMap(([meaning, names]) =>
+    names.map((name): [string, ValueMeaning] => [words(name), meaning as ValueMeaning]),
+  ),
+);
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const WEB = /^https:\/\/\S+$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const YES_NO = /^(yes|no)$/i;
+
+/**
+ * What a field means: an email address, an https address or a date by the value's shape; else what
+ * its name says, when the value fits it. A phone is never read from digits alone, as an ID looks the same.
+ */
+export function meaningOf(label: string, value: string): CardMeaning | undefined {
+  const text = value.trim();
+  if (EMAIL.test(text)) return 'email';
+  if (WEB.test(text)) return 'link';
+  if (DATE.test(text) && formCardSchema.shape.availableFrom.safeParse(text).success) return 'availableFrom';
+  const named = BY_NAME.get(words(label));
+  if (named === undefined) return undefined;
+  if (named === 'email' || named === 'availableFrom') return undefined;
+  if (named === 'needsSponsorship' || named === 'willingToRelocate') return YES_NO.test(text) ? named : undefined;
+  return formCardSchema.shape[named].safeParse(text).success ? named : undefined;
+}
+
+const cardFieldSchema = z.object({
   label: z.string().trim().min(1, 'Name the field').max(60),
-  value: z.string().trim().min(1, 'Fill it in, or remove the field').max(2_000),
-  type: z.enum(CARD_FIELD_TYPES).optional(),
+  value: z.string().trim().min(1, 'Fill it in, or remove the field').max(500),
 });
 export type CardField = z.infer<typeof cardFieldSchema>;
 
-const linkUrl = formCardSchema.shape.links.element.shape;
+export const MAX_CARD_FIELDS = 40;
 
 /**
- * Autofill data as the user keeps it: fields with a name and a value, in their order. Each value is
- * checked as its type wants it (an email, an https link, a calendar date, yes or no); a type is used
- * once, links aside, and names do not repeat.
+ * Autofill data as the user keeps it: fields with a name and a value, in their order; names do not
+ * repeat, and a web address is https. Anything else a stored field has is dropped.
  */
 export const cardFieldsSchema = z
   .array(cardFieldSchema)
-  .max(VALUE_TYPES.length + MAX_LINKS + MAX_UNTYPED)
+  .max(MAX_CARD_FIELDS)
   .superRefine((fields, context) => {
     const names = new Set<string>();
-    const types = new Set<CardFieldType>();
     fields.forEach((field, index) => {
       const name = field.label.toLowerCase();
       if (names.has(name)) context.addIssue({ code: 'custom', path: [index, 'label'], message: 'Another field has this name' });
       names.add(name);
-      if (field.type === undefined) {
-        if (field.value.length > 500)
-          context.addIssue({ code: 'custom', path: [index, 'value'], message: 'At most 500 characters' });
-        return;
+      if (/^http:\/\//i.test(field.value)) {
+        context.addIssue({ code: 'custom', path: [index, 'value'], message: 'Use the https:// address' });
       }
-      if (field.type !== 'link' && types.has(field.type)) {
-        context.addIssue({ code: 'custom', path: [index, 'type'], message: 'Another field already holds this' });
-      }
-      types.add(field.type);
-      const checks =
-        field.type === 'link'
-          ? [linkUrl.url.safeParse(field.value), linkUrl.label.safeParse(field.label)]
-          : [formCardSchema.shape[field.type].safeParse(field.value)];
-      const [value, label] = checks;
-      if (value && !value.success) {
-        context.addIssue({ code: 'custom', path: [index, 'value'], message: value.error.issues[0]?.message ?? 'Invalid value' });
-      }
-      if (label && !label.success) context.addIssue({ code: 'custom', path: [index, 'label'], message: 'At most 50 characters' });
     });
-    const count = (typed: boolean) => fields.filter((field) => (typed ? field.type === 'link' : field.type === undefined)).length;
-    if (count(true) > MAX_LINKS) context.addIssue({ code: 'custom', path: [], message: `At most ${MAX_LINKS} links` });
-    if (count(false) > MAX_UNTYPED)
-      context.addIssue({ code: 'custom', path: [], message: `At most ${MAX_UNTYPED} fields of your own` });
   });
 
 /** The name, numbered when another field has it already: "Site", then "Site 2". */
@@ -98,27 +200,36 @@ export function freeLabel(fields: readonly Pick<CardField, 'label'>[], label: st
   return free;
 }
 
-/** The values Autofill and the letter header read, by type: links and untyped fields as they are. */
+/**
+ * The values Autofill and the letter header read, by what each field means; the first field of a
+ * meaning wins, and the others, like fields of no meaning, are the user's own. Up to 10 links.
+ */
 export function formValues(fields: readonly CardField[]): FormCard {
   const card: FormCard = { ...EMPTY_FORM_CARD, links: [], custom: [] };
-  for (const { label, value, type } of fields) {
-    if (type === undefined) card.custom.push({ label, value });
-    else if (type === 'link') card.links.push({ label, url: value });
-    else if (type === 'needsSponsorship' || type === 'willingToRelocate') card[type] = value === 'yes' ? 'yes' : 'no';
-    else card[type] = value;
+  const taken = new Set<CardMeaning>();
+  for (const { label, value } of fields) {
+    const meaning = meaningOf(label, value);
+    if (meaning === 'link' && card.links.length < 10 && label.length <= 50) {
+      card.links.push({ label, url: value });
+    } else if (meaning !== undefined && meaning !== 'link' && !taken.has(meaning)) {
+      taken.add(meaning);
+      if (meaning === 'needsSponsorship' || meaning === 'willingToRelocate') {
+        card[meaning] = value.toLowerCase() === 'yes' ? 'yes' : 'no';
+      } else card[meaning] = value;
+    } else card.custom.push({ label, value });
   }
   return card;
 }
 
 /** A card saved before, as fields: the values given, under the names the card showed, then links and own fields. */
 export function fieldsFromCard(card: FormCard): CardField[] {
-  const typed = VALUE_TYPES.flatMap((type): CardField[] => {
-    const value = card[type];
-    return value === null || value === '' ? [] : [{ label: CARD_FIELD_LABEL[type], value, type }];
+  const given = (Object.keys(CARD_FIELD_LABEL) as ValueMeaning[]).flatMap((meaning): CardField[] => {
+    const value = card[meaning];
+    return value === null || value === '' ? [] : [{ label: CARD_FIELD_LABEL[meaning], value }];
   });
   const fields = [
-    ...typed,
-    ...card.links.map((link): CardField => ({ label: link.label, value: link.url, type: 'link' })),
+    ...given,
+    ...card.links.map((link): CardField => ({ label: link.label, value: link.url })),
     ...card.custom.map((own): CardField => ({ label: own.label, value: own.value })),
   ];
   // The card let links share a name and an own field take a usual one's: a number sets them apart.

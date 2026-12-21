@@ -78,7 +78,7 @@ const answer = (
 /** The user's own Autofill fields: the model sees their names and types, never their values. */
 const savedFields = [
   { label: 'Gallery', value: 'Sala Norte' },
-  { label: 'Relocation', value: 'yes', type: 'willingToRelocate' },
+  { label: 'Relocation', value: 'yes' },
   { label: 'Bio', value: 'Painter in oil and egg tempera since 2012, based in Valparaíso.' },
 ];
 const savedQuestions: FormQuestion[] = [
@@ -90,10 +90,10 @@ const savedQuestions: FormQuestion[] = [
 describe('the saved fields', () => {
   const withSaved = { ...input, questions: savedQuestions, savedFields };
 
-  it('go to the model by ID, name and type, never with their values', () => {
+  it('go to the model by ID and name, never with their values', () => {
     const text = userText(buildFormRequest(withSaved, 'model-x').messages);
     expect(text).toContain('{"id":"u1","label":"Gallery"}');
-    expect(text).toContain('{"id":"u2","label":"Relocation","type":"willingToRelocate"}');
+    expect(text).toContain('{"id":"u2","label":"Relocation"}');
     expect(text).not.toContain('Sala Norte');
     expect(text).not.toContain('tempera');
     expect(userText(request().messages)).not.toContain('savedFields');

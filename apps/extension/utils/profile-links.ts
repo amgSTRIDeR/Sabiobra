@@ -64,7 +64,7 @@ export async function addStoredLink(storage: SettingsStorage, url: string): Prom
   const links = addLink(loaded.card.links, url);
   const added = links.at(-1);
   if (links === loaded.card.links || added === undefined) return;
-  const field = { label: freeLabel(loaded.fields, added.label), value: added.url, type: 'link' as const };
+  const field = { label: freeLabel(loaded.fields, added.label), value: added.url };
   await saveFormCard(storage, [...loaded.fields, field]);
 }
 

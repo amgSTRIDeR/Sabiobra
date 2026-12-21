@@ -1,52 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { PencilIcon, TrashIcon } from '@/components/RowIcons';
-import { type CardField, CARD_FIELD_TYPES, type CardFieldType, cardFieldsSchema } from '@sabiobra/contracts';
-import { autoType } from '@/utils/card-type';
+import { type CardField, cardFieldsSchema, MAX_CARD_FIELDS } from '@sabiobra/contracts';
+import { httpsAddress } from '@/utils/card-value';
 import { CardSuggest } from './CardSuggest';
 import type { SetupStep } from './setup-step';
 import { useFormCard } from './use-form-card';
 
-const MAX_LINKS = 10;
-const MAX_OWN_FIELDS = 30;
-
-/** The control a typed value takes; a field without a type is plain text. */
-const CONTROL: Partial<Record<CardFieldType, { type: string; max: number; autoComplete?: string; placeholder?: string }>> = {
-  fullName: { type: 'text', max: 100, autoComplete: 'name' },
-  email: { type: 'email', max: 254, autoComplete: 'email' },
-  phone: { type: 'tel', max: 40, autoComplete: 'tel' },
-  city: { type: 'text', max: 100, autoComplete: 'address-level2' },
-  country: { type: 'text', max: 100, autoComplete: 'country-name' },
-  workAuthorization: { type: 'text', max: 300 },
-  noticePeriod: { type: 'text', max: 100 },
-  salaryExpectation: { type: 'text', max: 100 },
-  availableFrom: { type: 'date', max: 10 },
-  link: { type: 'url', max: 2_000, placeholder: 'https://' },
-};
-
-/** The type as its tag shows it; "Text" is no type. */
-const TYPE_NAME: Record<CardFieldType, string> = {
-  fullName: 'Name',
-  email: 'Email',
-  phone: 'Phone',
-  city: 'City',
-  country: 'Country',
-  workAuthorization: 'Work permit',
-  needsSponsorship: 'Visa: yes/no',
-  willingToRelocate: 'Relocate: yes/no',
-  noticePeriod: 'Notice',
-  availableFrom: 'Date',
-  salaryExpectation: 'Salary',
-  link: 'Link',
-};
-const YES_NO = new Set<CardFieldType | undefined>(['needsSponsorship', 'willingToRelocate']);
-
-// A sentence takes a whole row once the panel is wide.
-const WIDE = new Set<CardFieldType | undefined>(['workAuthorization']);
-
 /**
  * Settings → Profile → Autofill data: fields with a name and a value that Autofill types into
  * application forms. "Suggest" proposes them from Background and the library; any can be renamed or
- * removed. A field's hidden type tells Autofill and the letter header what it holds (ADR 0011).
+ * removed. Code reads what a field means from its name and value (`meaningOf`, ADR 0011).
  */
 export function FormCardEditor(
   props: {
@@ -63,8 +26,6 @@ export function FormCardEditor(
   // The field whose name is being typed, by its index.
   const [renaming, setRenaming] = useState<number | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
-  // Fields whose type the user set or took away by hand: code no longer guesses theirs.
-  const [manual, setManual] = useState<ReadonlySet<number>>(new Set());
 
   // Show the stored values once they have loaded.
   useEffect(() => {
@@ -86,30 +47,13 @@ export function FormCardEditor(
     set(draft.map((kept, i) => (i === index ? { ...kept, ...field } : kept)));
   const remove = (index: number) => {
     setRenaming(null);
-    setManual(new Set([...manual].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
     set(draft.filter((_, i) => i !== index));
-  };
-  // Once a name or a value is typed, a field without a type gets the one it most likely has.
-  const guess = (index: number) => {
-    const field = draft[index];
-    if (field === undefined || manual.has(index)) return;
-    const typed = autoType(field, draft);
-    if (typed !== field) change(index, typed);
-  };
-  const setType = (index: number, type: CardFieldType | undefined) => {
-    setManual(new Set([...manual, index]));
-    const field = draft[index]!;
-    // A yes/no field holds only yes or no: another value is chosen again.
-    const value = YES_NO.has(type) && field.value !== 'yes' && field.value !== 'no' ? '' : field.value;
-    set(draft.map((kept, i) => (i === index ? { label: kept.label, value, ...(type ? { type } : {}) } : kept)));
   };
   // A field left without a name is not kept.
   const doneRenaming = (index: number) => {
     setRenaming(null);
     if (draft[index]?.label.trim() === '') remove(index);
-    else guess(index);
   };
-  const untyped = draft.filter((field) => field.type === undefined).length;
 
   const submit = async () => {
     if (setup && !dirty) {
@@ -150,52 +94,18 @@ export function FormCardEditor(
       'aria-invalid': invalid,
       'aria-describedby': invalid ? `card-error-${index}.value` : undefined,
     };
-    if (field.type === 'needsSponsorship' || field.type === 'willingToRelocate') {
-      return (
-        <select {...common} value={field.value} onChange={(event) => change(index, { value: event.target.value })}>
-          {field.value !== 'yes' && field.value !== 'no' && (
-            <option value="" disabled>
-              Choose
-            </option>
-          )}
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
-        </select>
-      );
-    }
-    const { type, max, autoComplete, placeholder } = (field.type && CONTROL[field.type]) || { type: 'text', max: 500 };
     return (
       <input
         {...common}
-        type={type}
+        type="text"
         value={field.value}
-        maxLength={max}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
+        maxLength={500}
         onChange={(event) => change(index, { value: event.target.value })}
-        onBlur={() => guess(index)}
+        onBlur={() => {
+          const value = httpsAddress(field.value);
+          if (value !== field.value) change(index, { value });
+        }}
       />
-    );
-  };
-
-  // The type as a quiet tag beside the name: code sets it, the user can change it or take it away.
-  const typeTag = (field: CardField, index: number) => {
-    const taken = new Set(draft.flatMap((other, i) => (i === index || other.type === undefined ? [] : [other.type])));
-    return (
-      <select
-        className="card-field-type"
-        aria-label={`Type of "${field.label}"`}
-        title="What it holds: Autofill finds the form fields that ask for it, and checks the value"
-        value={field.type ?? ''}
-        onChange={(event) => setType(index, event.target.value === '' ? undefined : (event.target.value as CardFieldType))}
-      >
-        <option value="">Text</option>
-        {CARD_FIELD_TYPES.map((type) => (
-          <option key={type} value={type} disabled={type !== 'link' && taken.has(type)}>
-            {TYPE_NAME[type]}
-          </option>
-        ))}
-      </select>
     );
   };
 
@@ -223,7 +133,7 @@ export function FormCardEditor(
               <div
                 // biome-ignore lint/suspicious/noArrayIndexKey: fields have no identity; the index is the path of their errors.
                 key={index}
-                className={WIDE.has(field.type) ? 'field card-field wide' : 'field card-field'}
+                className="field card-field"
               >
                 {renaming === index ? (
                   <input
@@ -231,8 +141,8 @@ export function FormCardEditor(
                     type="text"
                     className="card-field-name"
                     value={field.label}
-                    maxLength={field.type === 'link' ? 50 : 60}
-                    placeholder={field.type === 'link' ? 'Link name, such as GitHub' : 'Field name, such as Pronouns'}
+                    maxLength={60}
+                    placeholder="Field name, such as Pronouns or GitHub"
                     aria-label="Field name"
                     onChange={(event) => change(index, { label: event.target.value })}
                     onBlur={() => doneRenaming(index)}
@@ -246,7 +156,6 @@ export function FormCardEditor(
                 ) : (
                   <span className="card-field-head">
                     <span id={`card-field-${index}`}>{field.label}</span>
-                    {typeTag(field, index)}
                     <button
                       type="button"
                       className="skill-edit"
@@ -270,7 +179,6 @@ export function FormCardEditor(
                 {control(field, index)}
                 {error(`${index}.label`)}
                 {error(`${index}.value`)}
-                {error(`${index}.type`)}
               </div>
             ))}
           </div>
@@ -283,20 +191,9 @@ export function FormCardEditor(
               set([...draft, { label: '', value: '' }]);
               setRenaming(draft.length);
             }}
-            disabled={untyped >= MAX_OWN_FIELDS || renaming !== null}
+            disabled={draft.length >= MAX_CARD_FIELDS || renaming !== null}
           >
             + Add field
-          </button>
-          <button
-            type="button"
-            className="quiet"
-            onClick={() => {
-              set([...draft, { label: '', value: '', type: 'link' }]);
-              setRenaming(draft.length);
-            }}
-            disabled={draft.filter((field) => field.type === 'link').length >= MAX_LINKS || renaming !== null}
-          >
-            + Add link
           </button>
         </div>
 
@@ -317,7 +214,7 @@ export function FormCardEditor(
       <h2 id="form-card-heading">Autofill data</h2>
       <p className="lead">
         Fields the app types into application forms itself: a form field with the same name, or asking the same, gets the value.
-        They are never sent to the model.
+        Their values are never sent to the model; their names help it match the form's questions.
       </p>
       {body}
     </section>

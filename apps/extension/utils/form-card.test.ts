@@ -16,8 +16,8 @@ function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage &
 
 /** Synthetic data: no real person (PROJECT.md §14.4). */
 const fields: CardField[] = [
-  { label: 'Name', value: 'Jordan Rivera', type: 'fullName' },
-  { label: 'E-mail', value: 'jordan@example.com', type: 'email' },
+  { label: 'Name', value: 'Jordan Rivera' },
+  { label: 'E-mail', value: 'jordan@example.com' },
   { label: 'Pronouns', value: 'they/them' },
 ];
 const card: FormCard = {
@@ -50,16 +50,25 @@ describe('form card storage', () => {
     await expect(loadFormCard(storage)).resolves.toEqual({
       status: 'loaded',
       fields: [
-        { label: 'Full name', value: 'Jordan Rivera', type: 'fullName' },
-        { label: 'Needs visa sponsorship', value: 'no', type: 'needsSponsorship' },
+        { label: 'Full name', value: 'Jordan Rivera' },
+        { label: 'Needs visa sponsorship', value: 'no' },
       ],
       card: { ...old, custom: [] },
     });
   });
 
+  // Fields had a type for a while before it went: it is dropped.
+  it('reads fields saved with a type, without it', async () => {
+    const storage = memoryStorage({
+      'user.formCard': { version: 2, fields: [{ label: 'E-mail', value: 'jordan@example.com', type: 'email' }] },
+    });
+    const loaded = await loadFormCard(storage);
+    expect(loaded.status === 'loaded' && loaded.fields).toEqual([{ label: 'E-mail', value: 'jordan@example.com' }]);
+  });
+
   it.each([
     ['an unknown version', { version: 3, fields }],
-    ['an invalid value', { version: 2, fields: [{ label: 'Email', value: 'not an email', type: 'email' }] }],
+    ['an invalid value', { version: 2, fields: [{ label: 'Site', value: 'http://example.com' }] }],
     ['an invalid card saved before', { version: 1, card: { ...EMPTY_FORM_CARD, email: 'not an email' } }],
   ])('reports %s as unreadable and leaves it untouched', async (_case, stored) => {
     const storage = memoryStorage({ 'user.formCard': stored });
@@ -72,7 +81,7 @@ describe('form card storage', () => {
     const storage = memoryStorage();
     await saveFormCard(storage, fields);
 
-    await expect(saveFormCard(storage, [{ label: 'Phone', value: 'call me', type: 'phone' }])).rejects.toThrow();
+    await expect(saveFormCard(storage, [{ label: 'Phone', value: '' }])).rejects.toThrow();
     await expect(loadFormCard(storage)).resolves.toEqual({ status: 'loaded', fields, card });
   });
 });

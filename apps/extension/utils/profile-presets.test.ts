@@ -66,7 +66,7 @@ describe('setupSteps', () => {
   it('marks a step done by what the profile holds', () => {
     const steps = setupSteps({
       aboutMe: 'Painter based in Valparaíso',
-      fields: [{ label: 'GitHub', value: 'https://github.com/robin', type: 'link' as const }],
+      fields: [{ label: 'GitHub', value: 'https://github.com/robin' }],
       library: EMPTY_DOCUMENT_LIBRARY,
       skills: 2,
     });
