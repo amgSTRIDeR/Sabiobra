@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PencilIcon, TrashIcon } from '@/components/RowIcons';
-import { type CardField, type CardFieldType, cardFieldsSchema } from '@sabiobra/contracts';
+import { type CardField, CARD_FIELD_TYPES, type CardFieldType, cardFieldsSchema } from '@sabiobra/contracts';
+import { autoType } from '@/utils/card-type';
 import { CardSuggest } from './CardSuggest';
 import type { SetupStep } from './setup-step';
 import { useFormCard } from './use-form-card';
@@ -21,6 +22,23 @@ const CONTROL: Partial<Record<CardFieldType, { type: string; max: number; autoCo
   availableFrom: { type: 'date', max: 10 },
   link: { type: 'url', max: 2_000, placeholder: 'https://' },
 };
+
+/** The type as its tag shows it; "Text" is no type. */
+const TYPE_NAME: Record<CardFieldType, string> = {
+  fullName: 'Name',
+  email: 'Email',
+  phone: 'Phone',
+  city: 'City',
+  country: 'Country',
+  workAuthorization: 'Work permit',
+  needsSponsorship: 'Visa: yes/no',
+  willingToRelocate: 'Relocate: yes/no',
+  noticePeriod: 'Notice',
+  availableFrom: 'Date',
+  salaryExpectation: 'Salary',
+  link: 'Link',
+};
+const YES_NO = new Set<CardFieldType | undefined>(['needsSponsorship', 'willingToRelocate']);
 
 // A sentence takes a whole row once the panel is wide.
 const WIDE = new Set<CardFieldType | undefined>(['workAuthorization']);
@@ -45,6 +63,8 @@ export function FormCardEditor(
   // The field whose name is being typed, by its index.
   const [renaming, setRenaming] = useState<number | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  // Fields whose type the user set or took away by hand: code no longer guesses theirs.
+  const [manual, setManual] = useState<ReadonlySet<number>>(new Set());
 
   // Show the stored values once they have loaded.
   useEffect(() => {
@@ -66,12 +86,28 @@ export function FormCardEditor(
     set(draft.map((kept, i) => (i === index ? { ...kept, ...field } : kept)));
   const remove = (index: number) => {
     setRenaming(null);
+    setManual(new Set([...manual].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
     set(draft.filter((_, i) => i !== index));
+  };
+  // Once a name or a value is typed, a field without a type gets the one it most likely has.
+  const guess = (index: number) => {
+    const field = draft[index];
+    if (field === undefined || manual.has(index)) return;
+    const typed = autoType(field, draft);
+    if (typed !== field) change(index, typed);
+  };
+  const setType = (index: number, type: CardFieldType | undefined) => {
+    setManual(new Set([...manual, index]));
+    const field = draft[index]!;
+    // A yes/no field holds only yes or no: another value is chosen again.
+    const value = YES_NO.has(type) && field.value !== 'yes' && field.value !== 'no' ? '' : field.value;
+    set(draft.map((kept, i) => (i === index ? { label: kept.label, value, ...(type ? { type } : {}) } : kept)));
   };
   // A field left without a name is not kept.
   const doneRenaming = (index: number) => {
     setRenaming(null);
     if (draft[index]?.label.trim() === '') remove(index);
+    else guess(index);
   };
   const untyped = draft.filter((field) => field.type === undefined).length;
 
@@ -117,6 +153,11 @@ export function FormCardEditor(
     if (field.type === 'needsSponsorship' || field.type === 'willingToRelocate') {
       return (
         <select {...common} value={field.value} onChange={(event) => change(index, { value: event.target.value })}>
+          {field.value !== 'yes' && field.value !== 'no' && (
+            <option value="" disabled>
+              Choose
+            </option>
+          )}
           <option value="yes">Yes</option>
           <option value="no">No</option>
         </select>
@@ -132,7 +173,29 @@ export function FormCardEditor(
         autoComplete={autoComplete}
         placeholder={placeholder}
         onChange={(event) => change(index, { value: event.target.value })}
+        onBlur={() => guess(index)}
       />
+    );
+  };
+
+  // The type as a quiet tag beside the name: code sets it, the user can change it or take it away.
+  const typeTag = (field: CardField, index: number) => {
+    const taken = new Set(draft.flatMap((other, i) => (i === index || other.type === undefined ? [] : [other.type])));
+    return (
+      <select
+        className="card-field-type"
+        aria-label={`Type of "${field.label}"`}
+        title="What it holds: Autofill finds the form fields that ask for it, and checks the value"
+        value={field.type ?? ''}
+        onChange={(event) => setType(index, event.target.value === '' ? undefined : (event.target.value as CardFieldType))}
+      >
+        <option value="">Text</option>
+        {CARD_FIELD_TYPES.map((type) => (
+          <option key={type} value={type} disabled={type !== 'link' && taken.has(type)}>
+            {TYPE_NAME[type]}
+          </option>
+        ))}
+      </select>
     );
   };
 
@@ -183,6 +246,7 @@ export function FormCardEditor(
                 ) : (
                   <span className="card-field-head">
                     <span id={`card-field-${index}`}>{field.label}</span>
+                    {typeTag(field, index)}
                     <button
                       type="button"
                       className="skill-edit"

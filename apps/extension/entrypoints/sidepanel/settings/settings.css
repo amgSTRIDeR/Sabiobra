@@ -1000,3 +1000,22 @@ html:root[data-view="settings"][data-theme="day"] {
     transition: none;
   }
 }
+/* A field's type as a quiet tag beside its name: a select that looks like a word until hovered. */
+.settings .field select.card-field-type {
+  width: auto;
+  min-height: 0;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.settings .field select.card-field-type:hover,
+.settings .field select.card-field-type:focus-visible {
+  border-color: var(--line);
+  color: var(--text);
+}
