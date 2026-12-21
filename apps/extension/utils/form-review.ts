@@ -17,6 +17,8 @@ export interface ReviewRow {
   reason: string | null;
   /** The model's best guess rather than the form card, Background or the instruction for forms. */
   guess: boolean;
+  /** The Autofill field the model pointed the question to, whose value code typed in; null otherwise. */
+  savedField: string | null;
   /** The text before the last rewrite from a note, for "Use previous"; null when there is none. */
   previous: string | null;
 }
@@ -40,6 +42,7 @@ export function reviewRows(inspection: FormInspection, plans: FieldPlan[]): Revi
       proposed: plan?.value ?? null,
       value: plan?.value ?? '',
       guess: false,
+      savedField: null,
       previous: null,
     };
     if (!plan || plan.status !== 'ready' || plan.value === null) {

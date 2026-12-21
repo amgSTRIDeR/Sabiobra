@@ -68,6 +68,11 @@ describe('rewriteRow and restorePrevious', () => {
     expect(restorePrevious(rewritten)).toMatchObject({ value: 'I built the checkout.', previous: null, selected: true });
   });
 
+  it('no longer names the saved field once the answer is rewritten', () => {
+    const row = { ...rowOf(field({})), savedField: 'Gallery' };
+    expect(rewriteRow(row, 'Sala Norte, since 2024.').savedField).toBeNull();
+  });
+
   it('gives an answer to a field left to the user, and puts a question about the person under Check before filling', () => {
     expect(rewriteRow(rowOf(field({ kind: 'text', label: 'Which team member referred you?' }), null), 'Sam Lee')).toMatchObject({
       group: 'ready',

@@ -61,6 +61,7 @@ export function applyAnswers(rows: readonly ReviewRow[], answers: readonly FormA
       selected: !sensitive,
       reason: null,
       guess: answer.guess,
+      savedField: answer.savedField ?? null,
     };
   });
 }

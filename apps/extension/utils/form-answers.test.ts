@@ -135,6 +135,13 @@ describe('applyAnswers', () => {
     ]);
   });
 
+  it('names the saved field an answer comes from', () => {
+    const [row] = applyAnswers(rowsOf([why]), [{ ...answer(why.id, 'Sala Norte', false), savedField: 'Gallery' }]);
+    expect(row).toMatchObject({ group: 'ready', value: 'Sala Norte', selected: true, guess: false, savedField: 'Gallery' });
+    const [plain] = applyAnswers(rowsOf([why]), [answer(why.id, 'Your product fits my work.', false)]);
+    expect(plain?.savedField).toBeNull();
+  });
+
   it('puts the answer to a sensitive question under Check before filling, never ticked', () => {
     const [row] = applyAnswers(rowsOf([gender]), [answer(gender.id, 'Decline to answer', false)]);
 

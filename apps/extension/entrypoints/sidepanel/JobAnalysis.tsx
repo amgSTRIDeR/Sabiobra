@@ -175,8 +175,11 @@ export function JobAnalysis(props: {
     return async (questions, signal) => {
       await checkProviderAccess([model], ready.providers, hasPermission);
       const instruction = await loadFormInstruction(browser.storage.local);
+      // Their names and types go to the model; code types the values of the ones it points to.
+      const card = await loadFormCard(browser.storage.local);
+      const savedFields = card.status === 'loaded' ? card.fields : [];
       const generate = generateFor(model, buildProviders(ready.providers));
-      return answerForm(generate, { questions, aboutMe, instruction, page: null, job }, model.model, signal);
+      return answerForm(generate, { questions, aboutMe, instruction, page: null, job, savedFields }, model.model, signal);
     };
   }, [ready, aboutMe, job]);
   const rewrite = useMemo<RewriteAnswer | null>(() => {

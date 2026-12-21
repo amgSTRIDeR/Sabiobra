@@ -371,6 +371,7 @@ function FieldGroup(props: {
               <span className="form-label">
                 <FieldName row={row} />
                 {row.guess && <span className="form-guess"> · guess</span>}
+                {row.savedField !== null && <span className="form-guess"> · from {row.savedField}</span>}
               </span>
               <span className="form-cell">
                 {replace && <span className="form-replace">Replace with</span>}

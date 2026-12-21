@@ -48,6 +48,7 @@ export {
   FORM_PROMPT_VERSION,
   type FormAnswer,
   type FormAnswerInput,
+  type SavedField,
   type FormQuestion,
   formPrompt,
   parseFormAnswers,

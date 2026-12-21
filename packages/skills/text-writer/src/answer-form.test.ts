@@ -61,12 +61,69 @@ function userText(messages: Message[]): string {
     .join('');
 }
 
-const answer = (questionId: string, value: string | null, guess = false, factIds: string[] = []) => ({
+const answer = (
+  questionId: string,
+  value: string | null,
+  guess = false,
+  factIds: string[] = [],
+  savedFieldId: string | null = null,
+) => ({
   questionId,
   answer: value,
   guess,
   factIds,
+  savedFieldId,
 });
+
+/** The user's own Autofill fields: the model sees their names and types, never their values. */
+const savedFields = [
+  { label: 'Gallery', value: 'Sala Norte' },
+  { label: 'Relocation', value: 'yes', type: 'willingToRelocate' },
+  { label: 'Bio', value: 'Painter in oil and egg tempera since 2012, based in Valparaíso.' },
+];
+const savedQuestions: FormQuestion[] = [
+  { id: 'f7', label: 'Which gallery represents you?', kind: 'text', options: [], maxLength: null, sensitive: false },
+  { id: 'f8', label: 'Could you move to Lisbon?', kind: 'choice', options: ['Yes', 'No'], maxLength: null, sensitive: false },
+  { id: 'f9', label: 'Short bio', kind: 'text', options: [], maxLength: 20, sensitive: false },
+];
+
+describe('the saved fields', () => {
+  const withSaved = { ...input, questions: savedQuestions, savedFields };
+
+  it('go to the model by ID, name and type, never with their values', () => {
+    const text = userText(buildFormRequest(withSaved, 'model-x').messages);
+    expect(text).toContain('{"id":"u1","label":"Gallery"}');
+    expect(text).toContain('{"id":"u2","label":"Relocation","type":"willingToRelocate"}');
+    expect(text).not.toContain('Sala Norte');
+    expect(text).not.toContain('tempera');
+    expect(userText(request().messages)).not.toContain('savedFields');
+  });
+
+  it('fill an answer the model points to with the value, as an option of the form when it is a choice', () => {
+    const parsed = parseFormAnswers(
+      result({
+        answers: [answer('f7', null, false, [], 'u1'), answer('f8', null, false, [], 'u2'), answer('f9', null, false, [], 'u3')],
+      }),
+      savedQuestions,
+      facts,
+      savedFields,
+    );
+    expect(parsed).toEqual([
+      { questionId: 'f7', answer: 'Sala Norte', guess: false, facts: [], savedField: 'Gallery' },
+      { questionId: 'f8', answer: 'Yes', guess: false, facts: [], savedField: 'Relocation' },
+      // Too long for the field: left to the user.
+      { questionId: 'f9', answer: null, guess: false, facts: [], savedField: 'Bio' },
+    ]);
+  });
+
+  it('refuses an answer that points to a saved field that does not exist', () => {
+    expect(() =>
+      parseFormAnswers(result({ answers: [answer('f7', null, false, [], 'u9')] }), savedQuestions, facts, savedFields),
+    ).toThrow(SchemaInvalidError);
+  });
+});
+
+const request = () => buildFormRequest(input, 'model-x');
 
 describe('buildFormRequest', () => {
   const request = buildFormRequest(input, 'model-x');

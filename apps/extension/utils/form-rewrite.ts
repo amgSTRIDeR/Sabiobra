@@ -31,6 +31,7 @@ export function rewriteRow(row: ReviewRow, answer: string): ReviewRow {
     selected: group === 'ready' || (group === 'filled' && row.selected),
     reason: null,
     guess: false,
+    savedField: null,
     previous: row.value,
   };
 }
