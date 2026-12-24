@@ -15,7 +15,9 @@ Every requirement has an ID such as "r3" and every fact an ID such as "f2". Give
 - status "not_evidenced": the requirement can be checked against facts of this kind, but no fact shows it.
 - status "unknown": the facts cannot show it either way, such as personal qualities, work habits or soft skills.
 - factIds: the facts that support a "matched" or "partial" status; an empty list for "not_evidenced" and "unknown".
-- A listed skill is not proof of years of commercial experience with it.",
+- A listed skill is not proof of a stated number of years of commercial experience with it.
+- A requirement that names a skill or tool without a number of years or a level, such as "Experience with Kafka", is "matched" by a fact that shows the job seeker has used it, also when the fact names it inside a longer line, such as "Spring: 3 years, including Kafka".
+- A degree requirement that also accepts equivalent experience, such as "BS in Computer Science or equivalent experience", is "matched" by facts showing several years of work in that field.",
       "role": "system",
     },
     {
@@ -29,6 +31,6 @@ Give one match for every requirement ID and cite only fact IDs that exist in the
       "role": "user",
     },
   ],
-  "version": "0.1.1",
+  "version": "0.1.2",
 }
 `;

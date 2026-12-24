@@ -4,7 +4,7 @@ import { assemblePrompt, generateStructured, parseJson, type Generate, type Prom
 import type { JobExtraction } from './extraction';
 import type { RequirementMatch } from './fit';
 
-export const MATCH_PROMPT_VERSION = '0.1.1';
+export const MATCH_PROMPT_VERSION = '0.1.2';
 
 /** One line of the user's About me, the unit the model cites as evidence. */
 export interface CandidateFact {
@@ -53,7 +53,9 @@ const INSTRUCTIONS = `- status "matched": the facts show the candidate meets the
 - status "not_evidenced": the requirement can be checked against facts of this kind, but no fact shows it.
 - status "unknown": the facts cannot show it either way, such as personal qualities, work habits or soft skills.
 - factIds: the facts that support a "matched" or "partial" status; an empty list for "not_evidenced" and "unknown".
-- A listed skill is not proof of years of commercial experience with it.`;
+- A listed skill is not proof of a stated number of years of commercial experience with it.
+- A requirement that names a skill or tool without a number of years or a level, such as "Experience with Kafka", is "matched" by a fact that shows the job seeker has used it, also when the fact names it inside a longer line, such as "Spring: 3 years, including Kafka".
+- A degree requirement that also accepts equivalent experience, such as "BS in Computer Science or equivalent experience", is "matched" by facts showing several years of work in that field.`;
 
 const CONTRACT_REMINDER = `Reply with JSON only, matching this JSON Schema:
 ${JSON.stringify(responseJsonSchema)}
