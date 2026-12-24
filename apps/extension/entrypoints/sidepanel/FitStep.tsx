@@ -8,6 +8,8 @@ import {
   type CheckStatus,
   type CriteriaGroup,
   fitChecks,
+  MARK_ORDER,
+  type Mark as CheckMark,
   type SkillsCheck,
   type SoftMark,
 } from '@/utils/fit-checks';
@@ -270,13 +272,15 @@ function StatusIcon({ status }: { status: CheckStatus | SoftMark }) {
   );
 }
 
-/** The ring's statuses in the panel's order, with the colour class of each segment. */
-const RING: { status: CheckStatus; label: string }[] = [
-  { status: 'not_met', label: 'not met' },
-  { status: 'met', label: 'met' },
-  { status: 'unclear', label: 'unclear' },
-  { status: 'not_checked', label: 'skipped' },
-];
+/** The ring's marks in the panel's order, as the lines show them; the colour class of each segment follows. */
+const RING: { status: CheckMark; label: string }[] = MARK_ORDER.map(([status, label]) => ({
+  status,
+  label: status === 'not_checked' ? 'skipped' : label,
+}));
+
+/** The legend's entries: a gap and a no bonus only when the run has them, the rest always. */
+const legendOf = (counts: FitOverall['counts']) =>
+  RING.filter(({ status }) => (status !== 'gap' && status !== 'no_bonus') || counts[status] > 0);
 
 /**
  * Every check of the run as a ring, a segment per status in proportion to its count, and the
@@ -295,9 +299,9 @@ function FitRing(props: { overall: FitOverall; mark: Mark }) {
     start += length;
     return segment;
   });
-  const label = `${overall.score === null ? 'No score' : `Score ${overall.score} of 100`}: ${RING.map(
-    ({ status, label: name }) => `${overall.counts[status]} ${name}`,
-  ).join(', ')}`;
+  const label = `${overall.score === null ? 'No score' : `Score ${overall.score} of 100`}: ${legendOf(overall.counts)
+    .map(({ status, label: name }) => `${overall.counts[status]} ${name}`)
+    .join(', ')}`;
   return (
     <div className="fit-ring" role="img" aria-label={label}>
       <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
@@ -325,7 +329,7 @@ function FitRing(props: { overall: FitOverall; mark: Mark }) {
 function RingLegend(props: { counts: FitOverall['counts'] }) {
   return (
     <ul className="ring-legend">
-      {RING.map(({ status, label }) => (
+      {legendOf(props.counts).map(({ status, label }) => (
         <li key={status}>
           <span className={`ring-key ring-${status.replace('_', '-')}`} aria-hidden="true" />
           {props.counts[status]} {label}

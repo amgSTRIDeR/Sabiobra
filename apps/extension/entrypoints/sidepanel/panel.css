@@ -386,6 +386,19 @@
   stroke: var(--not-fit-mark);
   background: var(--not-fit-mark);
 }
+/* A gap and a no bonus as their marks: an ochre and a grey segment, outlined keys. */
+.ring-segment.ring-gap {
+  stroke: var(--check);
+}
+.ring-key.ring-gap {
+  border: 2px solid var(--check);
+}
+.ring-segment.ring-no-bonus {
+  stroke: var(--faint);
+}
+.ring-key.ring-no-bonus {
+  border: 2px solid var(--faint);
+}
 .ring-segment.ring-met,
 .ring-key.ring-met {
   stroke: var(--fits);
@@ -430,6 +443,7 @@
   white-space: nowrap;
 }
 .ring-key {
+  box-sizing: border-box;
   width: 8px;
   height: 8px;
   flex: none;

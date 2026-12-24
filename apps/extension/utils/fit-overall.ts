@@ -1,13 +1,16 @@
 import type { CriterionImportance } from '@sabiobra/contracts';
 import type { RequirementImportance } from '@sabiobra/job-analyzer';
 import type { FitReport } from './check-fit';
-import type { CheckStatus } from './fit-checks';
+import { criterionMark, type Mark, requirementMark } from './fit-checks';
 
-/** The Fit ring: how many checks have each status, and one score for them all. */
+/**
+ * The Fit ring: how many checks have each mark, as the lines of the Fit step show them, and one
+ * score for them all.
+ */
 export interface FitOverall {
   /** 0–100, or null when nothing was checked. */
   score: number | null;
-  counts: Record<CheckStatus, number>;
+  counts: Record<Mark, number>;
 }
 
 /**
@@ -22,17 +25,16 @@ const CRITERION_WEIGHT: Record<Exclude<CriterionImportance, 'off'>, number> = {
 };
 const REQUIREMENT_WEIGHT: Record<RequirementImportance, number> = { required: 2, preferred: 1, unclear: 1 };
 
-/** What a status gives of its weight; checks not made are left out of the score. */
-const VALUE: Record<Exclude<CheckStatus, 'not_checked'>, number> = { met: 1, unclear: 0.5, not_met: 0 };
+/** What a mark gives of its weight: a gap and a no bonus nothing, as not met; checks not made are left out. */
+const VALUE: Record<Exclude<Mark, 'not_checked'>, number> = { met: 1, unclear: 0.5, not_met: 0, gap: 0, no_bonus: 0 };
 
 const ELIGIBILITY_STATUS = { meets: 'met', fails: 'not_met', unknown: 'unclear' } as const;
-const MATCH_STATUS = { matched: 'met', partial: 'unclear', unknown: 'unclear', not_evidenced: 'not_met' } as const;
 
 /**
- * Every check of the run (conditions, criteria, requirements) with its status and weight; the
+ * Every check of the run (conditions, criteria, requirements) with its mark and weight; the
  * requirements count as not checked when matching was skipped.
  */
-function weighedChecks(report: FitReport): { status: CheckStatus; weight: number }[] {
+function weighedChecks(report: FitReport): { status: Mark; weight: number }[] {
   // Conditions are checked only with Background facts, as the Fit step shows them.
   const conditions =
     report.facts.length === 0
@@ -41,7 +43,7 @@ function weighedChecks(report: FitReport): { status: CheckStatus; weight: number
   const criteria = report.criteriaResults.map((result, index) => {
     const importance = report.criteria[index]?.importance;
     return {
-      status: result.status,
+      status: criterionMark(result.status, importance),
       weight: importance === undefined || importance === 'off' ? 0 : CRITERION_WEIGHT[importance],
     };
   });
@@ -55,14 +57,19 @@ function weighedChecks(report: FitReport): { status: CheckStatus; weight: number
         const requirement = requirements[index];
         return requirement === undefined
           ? []
-          : [{ status: MATCH_STATUS[match.status], weight: REQUIREMENT_WEIGHT[requirement.importance] }];
+          : [
+              {
+                status: requirementMark(match.status, requirement.importance),
+                weight: REQUIREMENT_WEIGHT[requirement.importance],
+              },
+            ];
       });
   return [...conditions, ...criteria, ...skills];
 }
 
 export function fitOverall(report: FitReport): FitOverall {
   const checks = weighedChecks(report);
-  const counts: Record<CheckStatus, number> = { not_met: 0, met: 0, unclear: 0, not_checked: 0 };
+  const counts: Record<Mark, number> = { not_met: 0, gap: 0, no_bonus: 0, met: 0, unclear: 0, not_checked: 0 };
   let total = 0;
   let gained = 0;
   for (const { status, weight } of checks) {

@@ -4,6 +4,7 @@ import {
   type CriterionStatus,
   type EligibilityStatus,
   type RequirementImportance,
+  type RequirementMatch,
 } from '@sabiobra/job-analyzer';
 import type { CriterionImportance } from '@sabiobra/contracts';
 import type { FitReport } from './check-fit';
@@ -99,14 +100,33 @@ const CRITERION_STATUS: Record<CriterionStatus, CheckStatus> = {
   not_checked: 'not_checked',
 };
 
-type Mark = CheckStatus | SoftMark;
-const markOf = (item: CheckItem): Mark => item.soft ?? item.status;
+/** How a check shows: its status, or the soft kind of a not met that cannot rule the job out. */
+export type Mark = CheckStatus | SoftMark;
+export const markOf = (item: CheckItem): Mark => item.soft ?? item.status;
+
+const SOFT: Partial<Record<CriterionImportance, SoftMark>> = { important: 'gap', nice_to_have: 'no_bonus' };
+
+/** A criterion's mark: not met is a gap when important, no bonus when nice to have. */
+export function criterionMark(status: CriterionStatus, importance: CriterionImportance | undefined): Mark {
+  const soft = importance === undefined ? undefined : SOFT[importance];
+  return status === 'not_met' && soft !== undefined ? soft : CRITERION_STATUS[status];
+}
+
+const MATCH_STATUS = { matched: 'met', partial: 'unclear', unknown: 'unclear', not_evidenced: 'not_met' } as const;
+
+/** A requirement's mark: the skills never rule the job out, so a missing one is a gap when required, else no bonus. */
+export function requirementMark(status: RequirementMatch['status'], importance: RequirementImportance): Mark {
+  if (status !== 'not_evidenced') return MATCH_STATUS[status];
+  return importance === 'required' ? 'gap' : 'no_bonus';
+}
+
+const softOf = (mark: Mark): SoftMark | undefined => (mark === 'gap' || mark === 'no_bonus' ? mark : undefined);
 
 /**
  * The panel's order of statuses everywhere (decided 2026-12-19): not met, met, unclear, skipped;
  * the soft kinds of not met right after it.
  */
-const MARK_ORDER: [Mark, string][] = [
+export const MARK_ORDER: [Mark, string][] = [
   ['not_met', 'not met'],
   ['gap', 'gap'],
   ['no_bonus', 'no bonus'],
@@ -165,13 +185,13 @@ function eligibilitySection(report: FitReport): CheckSection | null {
   return { status: worst(items.map((item) => item.status)), summary: summary(items), items: byStatus(items) };
 }
 
-const SOFT: Partial<Record<CriterionImportance, SoftMark>> = { important: 'gap', nice_to_have: 'no_bonus' };
 const LEVELS = ['dealbreaker', 'important', 'nice_to_have'] as const;
 
 function criteriaSection(report: FitReport): CheckSection | null {
   if (report.criteria.length === 0) return null;
   const items = report.criteriaResults.map((result, index): CheckItem => {
     const criterion = report.criteria[index];
+    const soft = softOf(criterionMark(result.status, criterion?.importance));
     return {
       id: result.id,
       status: CRITERION_STATUS[result.status],
@@ -180,7 +200,7 @@ function criteriaSection(report: FitReport): CheckSection | null {
       quote: result.quote,
       detail: result.reason,
       ...(criterion && { tag: IMPORTANCE_MARK[criterion.importance].label }),
-      ...(result.status === 'not_met' && criterion && SOFT[criterion.importance] && { soft: SOFT[criterion.importance] }),
+      ...(soft !== undefined && { soft }),
       sourceBlockIds: sourceBlockIdsOf(report.extraction, result.sources),
     };
   });
@@ -203,7 +223,6 @@ function criteriaSection(report: FitReport): CheckSection | null {
   };
 }
 
-const MATCH_STATUS = { matched: 'met', partial: 'unclear', unknown: 'unclear', not_evidenced: 'not_met' } as const;
 const REQUIREMENT_TAG: Record<RequirementImportance, string | undefined> = {
   required: 'Required',
   preferred: 'Preferred',
@@ -225,6 +244,7 @@ function skillsCheck(report: FitReport): SkillsCheck | null {
   const items = requirements.flatMap(({ requirement, match }): CheckItem[] => {
     if (match === undefined) return [];
     const tag = REQUIREMENT_TAG[requirement.importance];
+    const soft = softOf(requirementMark(match.status, requirement.importance));
     const detail =
       match.status === 'not_evidenced'
         ? 'Not in your background'
@@ -241,7 +261,7 @@ function skillsCheck(report: FitReport): SkillsCheck | null {
         quote: '',
         detail,
         ...(tag !== undefined && { tag }),
-        ...(match.status === 'not_evidenced' && { soft: requirement.importance === 'required' ? 'gap' : 'no_bonus' }),
+        ...(soft !== undefined && { soft }),
         sourceBlockIds: requirement.sourceBlockIds,
       },
     ];
