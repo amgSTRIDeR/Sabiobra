@@ -144,10 +144,24 @@ describe('parseCriterion', () => {
     });
   });
 
-  // PROJECT.md §10.1: a citation that does not exist in the captured job makes the result unclear.
-  it('makes a result citing a job item that does not exist unclear, keeping the valid sources', () => {
-    expect(parse({ ...notMet, sources: ['e1', 'e7'] })).toMatchObject({ status: 'unclear', sources: ['e1'] });
-    expect(parse({ ...notMet, sources: ['schedule'] })).toMatchObject({ status: 'unclear', sources: [] });
+  it('makes met without a quote unclear when it also cites an item that does not exist', () => {
+    expect(parse({ status: 'met', sources: ['eligibility', 'e7'], quote: '', reason: 'Not mentioned.' })).toMatchObject({
+      status: 'unclear',
+      sources: ['eligibility'],
+    });
+  });
+
+  // PROJECT.md §10.1: a citation that does not exist is dropped; the quote found in a job item decides.
+  it('drops a cited job item that does not exist and keeps a result its quote supports', () => {
+    expect(parse({ ...notMet, sources: ['e1', 'e7'] })).toMatchObject({ status: 'not_met', sources: ['e1'] });
+    expect(parse({ ...notMet, sources: ['schedule'] })).toMatchObject({ status: 'not_met', sources: ['e1'] });
+  });
+
+  it('makes a result citing a job item that does not exist unclear when no job item holds its quote', () => {
+    expect(parse({ ...notMet, sources: ['e1', 'e7'], quote: 'export control rules apply' })).toMatchObject({
+      status: 'unclear',
+      sources: ['e1'],
+    });
   });
 
   it('keeps an unclear result as it is', () => {
@@ -449,7 +463,7 @@ describe('parseCriterion quote in an uncited job item', () => {
     });
   });
 
-  it('still makes a result with a cited ID that does not exist unclear', () => {
-    expect(parse({ ...notMet, sources: ['e7'] })).toMatchObject({ status: 'unclear' });
+  it('finds the item for a quote when the only cited ID does not exist', () => {
+    expect(parse({ ...notMet, sources: ['e7'] })).toMatchObject({ status: 'not_met', sources: ['e1'] });
   });
 });

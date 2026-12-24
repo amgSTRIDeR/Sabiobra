@@ -171,10 +171,19 @@ describe('criterionAnswerCheck', () => {
     ).toEqual({ said: 'met', problem: null, unknownSources: [], quoteShapes: [] });
   });
 
-  it('names a cited item that does not exist', () => {
+  it('accepts an answer whose quote is found though it also cites an item that does not exist', () => {
     expect(
       criterionAnswerCheck(answer({ status: 'met', sources: ['work_type'], quote: 'remote', reason: 'Remote' }), extraction),
-    ).toEqual({ said: 'met', problem: 'unknown_source', unknownSources: ['other'], quoteShapes: [] });
+    ).toEqual({ said: 'met', problem: null, unknownSources: ['other'], quoteShapes: [] });
+  });
+
+  it('names a cited item that does not exist beside a quote the job does not hold', () => {
+    expect(
+      criterionAnswerCheck(
+        answer({ status: 'met', sources: ['work_type'], quote: 'Fully remote', reason: 'Remote' }),
+        extraction,
+      ),
+    ).toEqual({ said: 'met', problem: 'quote_not_found', unknownSources: ['other'], quoteShapes: ['new_words'] });
   });
 
   it('names a quote that the cited items do not contain', () => {

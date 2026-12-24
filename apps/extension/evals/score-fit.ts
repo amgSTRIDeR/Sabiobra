@@ -140,7 +140,7 @@ export function scoreFit(
   };
 }
 
-export type CitationProblem = 'unknown_source' | 'quote_not_found';
+export type CitationProblem = 'quote_not_found';
 /** Kinds of cited IDs that name no job item; the IDs themselves are model output. */
 export type UnknownSourceKind = 'path' | 'missing_item' | 'block' | 'eligibility_kind' | 'text' | 'other';
 
@@ -206,7 +206,8 @@ function namesJobItem(source: string, extraction: JobExtraction): boolean {
 
 /**
  * What the model answered for one criterion before the citation check, and why the check turned a
- * met or not met answer into unclear. Statuses, kinds and shapes only: the answer text stays out of the report.
+ * met or not met answer into unclear, with the kinds of cited names that do not exist (dropped by the check).
+ * Statuses, kinds and shapes only: the answer text stays out of the report.
  */
 export function criterionAnswerCheck(
   result: GenerateResult,
@@ -222,6 +223,5 @@ export function criterionAnswerCheck(
   const unknown = answer.sources.filter((source) => !candidateFact(source) && !namesJobItem(source, extraction));
   const unknownSources = [...new Set(unknown.map((source) => unknownSourceKind(source, extraction)))].sort();
   if (checked.status === answer.status) return { said: answer.status, problem: null, unknownSources, quoteShapes: [] };
-  if (unknownSources.length > 0) return { said: answer.status, problem: 'unknown_source', unknownSources, quoteShapes: [] };
   return { said: answer.status, problem: 'quote_not_found', unknownSources, quoteShapes: quoteShapes(answer.quote, extraction) };
 }

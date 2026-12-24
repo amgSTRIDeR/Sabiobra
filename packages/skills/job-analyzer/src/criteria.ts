@@ -165,10 +165,10 @@ function resolveSource(source: string, ids: Map<string, string>): string | null 
 /**
  * Accepts "met" or "not_met" only with a quote found in a job item, so the user sees the job's own
  * words rather than the model's account of them; an item that holds the quote but was not cited is
- * added to the sources. A citation that does not exist makes the result unclear (PROJECT.md §10.1);
- * cited candidate facts are left out, as they back no quote.
- * "met" citing only the whole eligibility list needs no quote: it states that the job sets no such
- * condition.
+ * added to the sources. A citation that does not exist is dropped (PROJECT.md §10.1), and so are
+ * cited candidate facts, as they back no quote.
+ * "met" citing only the whole eligibility list, and nothing that does not exist, needs no quote: it
+ * states that the job sets no such condition.
  */
 export function parseCriterion(result: GenerateResult, extraction: JobExtraction, id: string): CriterionResult {
   const answer = parseJson(result, criterionAnswerSchema);
@@ -178,12 +178,13 @@ export function parseCriterion(result: GenerateResult, extraction: JobExtraction
   const cited = [...new Set(resolved.filter((source): source is string => typeof source === 'string'))];
   const quote = normalizeForMatch(answer.quote);
   const holdsQuote = (item: string) => quote !== '' && normalizeForMatch(texts.get(item) ?? '').includes(quote);
-  const unknown = resolved.includes(undefined);
   // A quote from an item the model did not cite is still the job's words: cite that item too.
-  const sources = unknown || cited.some(holdsQuote) ? cited : [...cited, ...[...texts.keys()].filter(holdsQuote)];
+  const sources = cited.some(holdsQuote) ? cited : [...cited, ...[...texts.keys()].filter(holdsQuote)];
   const quoted = sources.some(holdsQuote);
-  const absence = answer.status === 'met' && sources.length === 1 && sources[0] === 'eligibility' && quote === '';
-  const supported = !unknown && (answer.status === 'unclear' || quoted || absence);
+  // A cited name that does not exist is dropped; without the quote in a job item it leaves nothing to stand on.
+  const unknown = resolved.includes(undefined);
+  const absence = !unknown && answer.status === 'met' && sources.length === 1 && sources[0] === 'eligibility' && quote === '';
+  const supported = answer.status === 'unclear' || quoted || absence;
   return {
     id,
     status: supported ? answer.status : 'unclear',
