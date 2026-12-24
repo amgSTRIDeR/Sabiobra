@@ -299,7 +299,7 @@ function optionFor(options: FormFieldOption[], key: FormKey, value: string): str
   return matches.length === 1 ? (matches[0]?.value ?? null) : null;
 }
 
-/** The Yes or No a card text starts with, such as "Yes in Uruguay"; null when it starts otherwise. */
+/** The Yes or No a card text starts with, such as "Yes in Canada"; null when it starts otherwise. */
 function leadingAnswer(value: string): 'yes' | 'no' | null {
   const first = words(value).split(' ')[0];
   return first === 'yes' || first === 'no' ? first : null;

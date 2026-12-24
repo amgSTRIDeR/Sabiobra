@@ -89,7 +89,7 @@ export function CriteriaEditor(props: {
                 if (event.key === 'Enter') event.preventDefault();
               }}
               maxLength={MAX_CRITERION}
-              placeholder="Remote work from Uruguay is allowed"
+              placeholder="Remote work from Poland is allowed"
               aria-label="Criterion"
               readOnly={row.rule !== undefined}
               title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : undefined}

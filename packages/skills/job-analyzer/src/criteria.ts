@@ -5,7 +5,7 @@ import type { JobExtraction } from './extraction';
 import type { CriterionResult } from './fit';
 import { requirementRefs, type CandidateFact, type FitOptions } from './match';
 
-export const CRITERIA_PROMPT_VERSION = '0.4.4';
+export const CRITERIA_PROMPT_VERSION = '0.4.5';
 
 type Criteria = UserContext['criteria'];
 
@@ -76,7 +76,7 @@ const INSTRUCTIONS = `- status "met": the job clearly satisfies the criterion. C
 - status "unclear": the job does not mention what the criterion is about, or what it states is ambiguous. Use empty sources and an empty quote.
 - A criterion that rules out a legal or geographic condition on who can be hired, such as "no citizenship requirement" or "no security clearance", is "met" when no eligibility condition or requirement states that condition: cite only "eligibility" with an empty quote. It is "not_met" when one states it: cite and quote it. Anything else the job does not mention, such as on-call duty or overtime, is "unclear": the eligibility list does not cover it.
 - Different conditions are not the same: a background check is not a security clearance, an office location is not a citizenship requirement, and a condition to already live somewhere is not a requirement to move there.
-- A criterion that applies only in some cases, such as "on-site jobs must be in Uruguay", is "met" when its case does not arise.
+- A criterion that applies only in some cases, such as "on-site jobs must be in Spain", is "met" when its case does not arise.
 - Use the candidate facts to judge criteria about the job seeker, such as their location or languages.
 - A job whose eligibility conditions limit hiring to certain places does not allow work from elsewhere, remote or not. That is about where one may work from: a criterion about the work arrangement alone, such as working remotely or having no office days, is judged by workMode: cite "workMode" and quote its value exactly as given, such as remote or hybrid, onsite.
 - The stated location alone, such as "Brazil (Remote)" or "United States (Remote)", says where the job is listed, not where remote work is allowed from: a criterion about working from another place is "unclear" unless an eligibility condition or the location itself limits it with words such as "only". The company's headquarters is never such a limit.

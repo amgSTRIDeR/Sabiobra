@@ -4,7 +4,7 @@ import { assemblePrompt, generateStructured, parseJson, type Generate, type Prom
 import type { JobExtraction } from './extraction';
 import type { CandidateFact, FitOptions } from './match';
 
-export const ELIGIBILITY_PROMPT_VERSION = '0.2.0';
+export const ELIGIBILITY_PROMPT_VERSION = '0.2.1';
 
 export type EligibilityStatus = 'meets' | 'fails' | 'unknown';
 
@@ -51,7 +51,7 @@ Every condition has an ID such as "e2" or "location" and every fact an ID such a
 const INSTRUCTIONS = `- status "meets": the facts show the job seeker satisfies the condition as stated.
 - status "fails": the facts show the job seeker cannot satisfy it, such as living outside the only places the job hires in, lacking a required citizenship, residency or work authorization, or refusing a mandatory relocation.
 - status "unknown": the facts do not show it either way, or the condition is ambiguous.
-- A condition naming the places the job seeker must live in, such as "open to candidates living in Montevideo or Buenos Aires", meets when the facts show they live in one of them.
+- A condition naming the places the job seeker must live in, such as "open to candidates living in Lisbon or Madrid", meets when the facts show they live in one of them.
 - Unwillingness to relocate fails only a condition that requires moving; it never fails a condition the job seeker already meets where they live.
 - A condition about the job seeker's own country of residence, such as "authorized to work in your country of residence", is met by someone the facts show may work where they live.
 - A limit on what the employer offers, such as "we do not sponsor visas", fails only when the facts show the job seeker needs it; someone working remotely from where they live and may work does not.
