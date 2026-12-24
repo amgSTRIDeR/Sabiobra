@@ -3,9 +3,9 @@ import { EMPTY_USER_CONTEXT, userContextSchema } from './user-context';
 
 const valid = {
   version: 2,
-  aboutMe: '5 years of TypeScript and Node.js\nLive in Uruguay, Uruguayan citizen',
+  aboutMe: '5 years of TypeScript and Node.js\nLive in Peru, Peruvian citizen',
   criteria: [
-    { text: 'Remote work from Uruguay is allowed', importance: 'dealbreaker' },
+    { text: 'Remote work from Peru is allowed', importance: 'dealbreaker' },
     { text: 'Fully remote, not hybrid', importance: 'important' },
   ],
 };

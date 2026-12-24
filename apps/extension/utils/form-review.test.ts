@@ -162,15 +162,15 @@ describe('shown names and values', () => {
   });
 
   it('shows the label of a chosen option and a ticked checkbox as Yes', () => {
-    const select = field({ kind: 'select', options: [{ value: 'UY', label: 'Uruguay' }] });
+    const select = field({ kind: 'select', options: [{ value: 'CA', label: 'Canada' }] });
     const box = field({ kind: 'checkbox' });
     const [choice, tick] = rowsOf([
-      [select, { key: 'country', value: 'UY' }],
+      [select, { key: 'country', value: 'CA' }],
       [box, { key: 'willingToRelocate', value: 'checked' }],
     ]);
     if (!choice || !tick) throw new Error('no rows');
 
-    expect(shownValue(choice)).toBe('Uruguay');
+    expect(shownValue(choice)).toBe('Canada');
     expect(shownValue(tick)).toBe('Yes');
   });
 });

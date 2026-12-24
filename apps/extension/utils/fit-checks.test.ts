@@ -25,7 +25,7 @@ const extraction: JobExtraction = {
 const report: FitReport = {
   extraction,
   facts: [
-    { id: 'f1', text: 'Location: Montevideo, Uruguay' },
+    { id: 'f1', text: 'Location: Lima, Peru' },
     { id: 'f2', text: 'TypeScript, 6 years' },
   ],
   eligibility: [{ id: 'e1', status: 'meets', factIds: ['f1'] }],
@@ -63,7 +63,7 @@ describe('fitChecks', () => {
           status: 'met',
           title: 'Remote, LATAM only',
           quote: '',
-          detail: 'Background: Location: Montevideo, Uruguay',
+          detail: 'Background: Location: Lima, Peru',
           sourceBlockIds: ['b2'],
         },
       ],

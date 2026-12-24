@@ -5,12 +5,12 @@ import { parseFormSuggestFixture, scoreFormSuggest } from './score-form-suggest'
 /** Synthetic data: no real person (PROJECT.md §14.4). */
 const fixture = parseFormSuggestFixture({
   description: 'Synthetic',
-  aboutMe: 'Lives in Montevideo, Uruguay\nEnglish C1',
-  documents: [{ name: 'CV', text: 'Jordan Rivera\n+598 99 123 456 · https://www.linkedin.com/in/jordan · Passport X1234567' }],
+  aboutMe: 'Lives in Montreal, Canada\nEnglish C1',
+  documents: [{ name: 'CV', text: 'Jordan Rivera\n+1 514 555 0142 · https://www.linkedin.com/in/jordan · Passport X1234567' }],
   expect: {
     values: [
-      { kind: 'card', key: 'city', value: 'Montevideo' },
-      { kind: 'card', key: 'phone', value: '+598 99 123 456' },
+      { kind: 'card', key: 'city', value: 'Montreal' },
+      { kind: 'card', key: 'phone', value: '+1 514 555 0142' },
       { kind: 'link', value: 'https://www.linkedin.com/in/jordan' },
       { kind: 'own', value: 'C1' },
     ],
@@ -21,8 +21,8 @@ const fixture = parseFormSuggestFixture({
 describe('scoreFormSuggest', () => {
   it('counts the expected values found, a phone by digits and a link by its address, and names the missed', () => {
     const fields: SuggestedField[] = [
-      { kind: 'card', key: 'city', value: 'montevideo' },
-      { kind: 'card', key: 'phone', value: '+59899123456' },
+      { kind: 'card', key: 'city', value: 'montreal' },
+      { kind: 'card', key: 'phone', value: '+15145550142' },
       { kind: 'link', label: 'LinkedIn', url: 'https://linkedin.com/in/jordan/' },
     ];
     expect(scoreFormSuggest(fixture, { fields, dropped: 1 })).toEqual({

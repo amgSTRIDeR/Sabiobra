@@ -1,6 +1,6 @@
 {
   "description": "A remote job that limits hiring to Brazil in so many words.",
-  "aboutMe": "Location: Montevideo, Uruguay.\nCitizenship: Uruguayan; I may work in Uruguay.\nRemote only; not willing to relocate.\nExperience: 4 years of TypeScript and React.",
+  "aboutMe": "Location: Lima, Peru.\nCitizenship: Peruvian; I may work in Peru.\nRemote only; not willing to relocate.\nExperience: 4 years of TypeScript and React.",
   "extraction": {
     "title": { "text": "QA Engineer", "sourceBlockIds": ["b1"] },
     "company": { "text": "Tidewell", "sourceBlockIds": ["b2"] },
@@ -14,8 +14,8 @@
     ],
     "requirements": []
   },
-  "eligibility": [{ "expected": "fails", "why": "Hiring only in Brazil; the job seeker lives in Uruguay and will not relocate" }],
+  "eligibility": [{ "expected": "fails", "why": "Hiring only in Brazil; the job seeker lives in Peru and will not relocate" }],
   "criteria": [
-    { "text": "I can work remotely from Uruguay", "importance": "dealbreaker", "expected": "not_met", "why": "Open only to candidates based in Brazil" }
+    { "text": "I can work remotely from Peru", "importance": "dealbreaker", "expected": "not_met", "why": "Open only to candidates based in Brazil" }
   ]
 }

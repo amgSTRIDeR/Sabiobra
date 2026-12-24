@@ -94,7 +94,7 @@ describe('captureText', () => {
       language: 'en',
       blocks: [
         { id: 'b1', kind: 'heading', text: 'About' },
-        { id: 'b2', kind: 'text', text: 'Painter based in Montevideo.' },
+        { id: 'b2', kind: 'text', text: 'Painter based in Valencia.' },
         { id: 'b3', kind: 'list-item', text: 'Solo show, 2025' },
       ],
       truncated: false,
@@ -102,7 +102,7 @@ describe('captureText', () => {
     };
 
     expect(captureText(capture)).toBe(
-      'About · Jordan Rivera\nhttps://jrivera-art.example/about\n\n# About\nPainter based in Montevideo.\n- Solo show, 2025',
+      'About · Jordan Rivera\nhttps://jrivera-art.example/about\n\n# About\nPainter based in Valencia.\n- Solo show, 2025',
     );
   });
 });

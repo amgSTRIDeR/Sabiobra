@@ -28,8 +28,7 @@ const extraction: JobExtraction = {
   ],
 };
 
-const aboutMe =
-  'Location: Montevideo, Uruguay.\n\n  Programming: TypeScript, Python.  \nExperience: ~4 years in web development.\n';
+const aboutMe = 'Location: Lima, Peru.\n\n  Programming: TypeScript, Python.  \nExperience: ~4 years in web development.\n';
 const facts = aboutMeFacts(aboutMe);
 
 const answer = {
@@ -51,7 +50,7 @@ function result(content: unknown, finishReason: string | null = 'stop'): Generat
 describe('aboutMeFacts', () => {
   it('turns each non-empty line into a numbered fact', () => {
     expect(facts).toEqual([
-      { id: 'f1', text: 'Location: Montevideo, Uruguay.' },
+      { id: 'f1', text: 'Location: Lima, Peru.' },
       { id: 'f2', text: 'Programming: TypeScript, Python.' },
       { id: 'f3', text: 'Experience: ~4 years in web development.' },
     ]);

@@ -118,7 +118,7 @@ describe('fieldsFromCard', () => {
     const card: FormCard = {
       ...EMPTY_FORM_CARD,
       fullName: 'Jordan Rivera',
-      phone: '+598 99 123 456',
+      phone: '+1 514 555 0142',
       availableFrom: '2027-02-01',
       willingToRelocate: 'yes',
       links: [{ label: 'LinkedIn', url: 'https://www.linkedin.com/in/jordan-example' }],
@@ -127,7 +127,7 @@ describe('fieldsFromCard', () => {
     const converted = fieldsFromCard(card);
     expect(converted).toEqual([
       { label: 'Full name', value: 'Jordan Rivera' },
-      { label: 'Phone', value: '+598 99 123 456' },
+      { label: 'Phone', value: '+1 514 555 0142' },
       { label: 'Willing to relocate', value: 'yes' },
       { label: 'Available from', value: '2027-02-01' },
       { label: 'LinkedIn', value: 'https://www.linkedin.com/in/jordan-example' },

@@ -26,11 +26,11 @@ const extraction: JobExtraction = {
 };
 
 const criteria: UserContext['criteria'] = [
-  { text: 'Remote work must be permitted from Uruguay', importance: 'dealbreaker' },
+  { text: 'Remote work must be permitted from Peru', importance: 'dealbreaker' },
   { text: 'No US citizenship required', importance: 'dealbreaker' },
 ];
 
-const facts = aboutMeFacts('Location: Montevideo, Uruguay.\nLanguages: English C1, Spanish A2.');
+const facts = aboutMeFacts('Location: Lima, Peru.\nLanguages: English C1, Spanish A2.');
 
 const notMet = { status: 'not_met', sources: ['e1'], quote: 'hire only in the US', reason: 'US only.' };
 
@@ -193,7 +193,7 @@ describe('checkCriteria', () => {
 
   const mixed: UserContext['criteria'] = [
     { text: 'Salary of at least USD 60,000 per year', importance: 'important' },
-    { text: 'Remote work must be permitted from Uruguay', importance: 'dealbreaker' },
+    { text: 'Remote work must be permitted from Peru', importance: 'dealbreaker' },
     { text: 'No US citizenship required', importance: 'dealbreaker' },
   ];
 

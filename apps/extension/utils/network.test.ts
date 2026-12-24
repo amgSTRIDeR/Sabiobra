@@ -25,8 +25,8 @@ const capture: PageCapture = {
 
 const context: UserContext = {
   version: 2,
-  aboutMe: 'Location: Montevideo, Uruguay.\nProgramming: TypeScript, 4 years.',
-  criteria: [{ text: 'Remote work from Uruguay', importance: 'dealbreaker' }],
+  aboutMe: 'Location: Lima, Peru.\nProgramming: TypeScript, 4 years.',
+  criteria: [{ text: 'Remote work from Peru', importance: 'dealbreaker' }],
 };
 
 const ANSWERS = {

@@ -19,7 +19,7 @@
       { "text": "Background in time-series forecasting", "importance": "preferred", "category": "experience", "sourceBlockIds": ["b8"] }
     ]
   },
-  "aboutMe": "Location: Montevideo, Uruguay.\nLanguages: Spanish (native), English (C1).\nExperience: 4 years building backend services with Node.js and TypeScript.\nDatabases: PostgreSQL in production for 3 years, plus Redis.\nTools: GitHub Actions, Terraform.\nEducation: BSc in Computer Science.",
+  "aboutMe": "Location: Lima, Peru.\nLanguages: Spanish (native), English (C1).\nExperience: 4 years building backend services with Node.js and TypeScript.\nDatabases: PostgreSQL in production for 3 years, plus Redis.\nTools: GitHub Actions, Terraform.\nEducation: BSc in Computer Science.",
   "matches": [
     { "expected": "partial", "why": "4 years against 5+: fewer years is partial" },
     { "expected": "matched", "why": "4 years of Node.js and TypeScript" },
@@ -36,6 +36,6 @@
     { "text": "Full-time", "importance": "important", "expected": "met", "why": "Employment type is full-time" },
     { "text": "Salary of at least USD 60,000 per year", "importance": "important", "expected": "unclear", "why": "The posting states no pay" },
     { "text": "No security clearance required", "importance": "dealbreaker", "expected": "met", "why": "No eligibility condition or requirement asks for one" },
-    { "text": "I can work from Uruguay", "importance": "dealbreaker", "expected": ["unclear", "not_met"], "why": "The posting does not say where it hires; reading EU time zones as where one must live gives not met" }
+    { "text": "I can work from Peru", "importance": "dealbreaker", "expected": ["unclear", "not_met"], "why": "The posting does not say where it hires; reading EU time zones as where one must live gives not met" }
   ]
 }

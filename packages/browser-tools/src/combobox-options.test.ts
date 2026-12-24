@@ -86,7 +86,7 @@ beforeEach(() => {
 
 describe('readComboboxOptions', () => {
   it('opens each custom select, reads its options and closes it with nothing chosen', async () => {
-    const country = customSelect('Country', ['Argentina', 'Uruguay']);
+    const country = customSelect('Country', ['Argentina', 'Canada']);
     customSelect('Seniority', ['Junior', 'Senior']);
     const inspected = inspectForm(document);
 
@@ -97,7 +97,7 @@ describe('readComboboxOptions', () => {
         'Country',
         [
           { value: 'Argentina', label: 'Argentina' },
-          { value: 'Uruguay', label: 'Uruguay' },
+          { value: 'Canada', label: 'Canada' },
         ],
       ],
       [

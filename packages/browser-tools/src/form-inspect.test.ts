@@ -72,12 +72,12 @@ describe('inspectForm', () => {
 
   it('reports whether a field is filled, never its value', () => {
     const [filled, empty] = fields(`
-      <input name="city" value="Montevideo">
+      <input name="city" value="Montreal">
       <input name="country">`);
 
     expect(filled).toMatchObject({ filled: true });
     expect(empty).toMatchObject({ filled: false });
-    expect(JSON.stringify(filled)).not.toContain('Montevideo');
+    expect(JSON.stringify(filled)).not.toContain('Montreal');
   });
 
   it('skips hidden, disabled, read-only and button inputs', () => {
@@ -100,7 +100,7 @@ describe('inspectForm', () => {
     const [field] = fields(`
       <label>Country <select name="country">
         <option value="">Choose…</option>
-        <option value="uy">Uruguay</option>
+        <option value="ca">Canada</option>
         <option value="ar" selected>Argentina</option>
       </select></label>`);
 
@@ -109,7 +109,7 @@ describe('inspectForm', () => {
       label: 'Country',
       filled: true,
       options: [
-        { value: 'uy', label: 'Uruguay' },
+        { value: 'ca', label: 'Canada' },
         { value: 'ar', label: 'Argentina' },
       ],
     });
@@ -247,7 +247,7 @@ describe('inspectForm', () => {
   it('describes autocompletes as comboboxes', () => {
     expect(
       fields(`
-        <input name="loc" role="combobox" aria-label="Location" value="Montevideo">
+        <input name="loc" role="combobox" aria-label="Location" value="Montreal">
         <input name="tz" aria-autocomplete="list" aria-label="Time zone">
         <input name="lang" aria-haspopup="listbox" aria-label="Language">`),
     ).toEqual([

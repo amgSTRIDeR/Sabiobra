@@ -48,8 +48,8 @@ describe('factChanges', () => {
     ).toEqual({ lost: ['1200', '2023'], added: ['1000'] });
     expect(
       factChanges(
-        ['I am currently living in Montevideo, Uruguay and can work as a contractor'],
-        ['Lives in Montevideo, Uruguay; works as a contractor'],
+        ['I am currently living in Lima, Peru and can work as a contractor'],
+        ['Lives in Lima, Peru; works as a contractor'],
       ),
     ).toEqual({ lost: [], added: [] });
   });

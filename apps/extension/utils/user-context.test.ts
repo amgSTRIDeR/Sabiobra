@@ -16,8 +16,8 @@ function memoryStorage(initial: Record<string, unknown> = {}): SettingsStorage &
 
 const context: UserContext = {
   version: 2,
-  aboutMe: 'Live in Uruguay',
-  criteria: [{ text: 'Remote work from Uruguay is allowed', importance: 'dealbreaker' }],
+  aboutMe: 'Live in Peru',
+  criteria: [{ text: 'Remote work from Peru is allowed', importance: 'dealbreaker' }],
 };
 
 describe('user context storage', () => {

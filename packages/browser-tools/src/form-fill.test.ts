@@ -38,7 +38,7 @@ describe('fillForm', () => {
     setForm(`
       <input name="email">
       <textarea name="about"></textarea>
-      <select name="country"><option value="">—</option><option value="UY">Uruguay</option></select>
+      <select name="country"><option value="">—</option><option value="CA">Canada</option></select>
       <fieldset><legend>Sponsorship</legend>
         <label><input type="radio" name="sponsor" value="Y"> Yes</label>
         <label><input type="radio" name="sponsor" value="N"> No</label>
@@ -49,7 +49,7 @@ describe('fillForm', () => {
     const result = await fill(
       write('f1', 'jordan@example.com'),
       write('f2', 'Hello'),
-      write('f3', 'UY'),
+      write('f3', 'CA'),
       write('f4', 'N'),
       write('f5', 'checked'),
     );
@@ -60,7 +60,7 @@ describe('fillForm', () => {
     });
     expect($<HTMLInputElement>('[name=email]').value).toBe('jordan@example.com');
     expect($<HTMLTextAreaElement>('[name=about]').value).toBe('Hello');
-    expect($<HTMLSelectElement>('[name=country]').value).toBe('UY');
+    expect($<HTMLSelectElement>('[name=country]').value).toBe('CA');
     expect($<HTMLInputElement>('[name=sponsor][value=N]').checked).toBe(true);
     expect($<HTMLInputElement>('[name=relocate]').checked).toBe(true);
     expect(events).toEqual([
@@ -90,8 +90,8 @@ describe('fillForm', () => {
       set: (value: string) => swallowed.push(value),
     });
 
-    expect(await fill(write('f1', 'Montevideo'))).toMatchObject({ status: 'done' });
-    expect(input.value).toBe('Montevideo');
+    expect(await fill(write('f1', 'Montreal'))).toMatchObject({ status: 'done' });
+    expect(input.value).toBe('Montreal');
     expect(swallowed).toEqual([]);
   });
 
@@ -112,7 +112,7 @@ describe('fillForm', () => {
       input.value = input.value.replace(/\D/g, '');
     });
 
-    expect(await fill(write('f1', '+598 99'))).toEqual({
+    expect(await fill(write('f1', '+1 514'))).toEqual({
       status: 'done',
       outcomes: [{ fieldId: 'f1', outcome: 'not_verified' }],
     });
@@ -233,10 +233,10 @@ describe('fillForm', () => {
   it('replaces a value that was there at inspection only when the user chose to', async () => {
     setForm('<input name="city" value="Buenos Aires">');
 
-    expect(await fill(write('f1', 'Montevideo'))).toEqual({ status: 'invalid' });
+    expect(await fill(write('f1', 'Montreal'))).toEqual({ status: 'invalid' });
     expect($<HTMLInputElement>('[name=city]').value).toBe('Buenos Aires');
-    expect(await fill(write('f1', 'Montevideo', true))).toMatchObject({ status: 'done' });
-    expect($<HTMLInputElement>('[name=city]').value).toBe('Montevideo');
+    expect(await fill(write('f1', 'Montreal', true))).toMatchObject({ status: 'done' });
+    expect($<HTMLInputElement>('[name=city]').value).toBe('Montreal');
   });
 
   it.each([
@@ -325,11 +325,11 @@ describe('fillForm with custom selects', () => {
   };
 
   it('opens a custom select and picks the option with the text, ignoring case', async () => {
-    const select = customSelect('Country', ['Argentina', 'Uruguay', 'Uruguay (other)']);
+    const select = customSelect('Country', ['Argentina', 'Canada', 'Canada (other)']);
     register();
 
-    expect(await fill(write('f1', 'uruguay'))).toEqual({ status: 'done', outcomes: [{ fieldId: 'f1', outcome: 'filled' }] });
-    expect(select.textContent).toBe('Uruguay');
+    expect(await fill(write('f1', 'canada'))).toEqual({ status: 'done', outcomes: [{ fieldId: 'f1', outcome: 'filled' }] });
+    expect(select.textContent).toBe('Canada');
     expect(document.querySelector('[role=listbox]')).toBeNull();
   });
 
@@ -342,22 +342,22 @@ describe('fillForm with custom selects', () => {
   });
 
   it('types into an autocomplete and picks the matching option', async () => {
-    const input = autocomplete('City', ['Montevideo', 'Monterrey', 'Madrid']);
+    const input = autocomplete('City', ['Montreal', 'Monterrey', 'Madrid']);
     register();
 
-    expect(await fill(write('f1', 'Montevideo'))).toMatchObject({ status: 'done', outcomes: [{ outcome: 'filled' }] });
-    expect(input.value).toBe('Montevideo');
-    expect(input.dataset.chosen).toBe('Montevideo');
+    expect(await fill(write('f1', 'Montreal'))).toMatchObject({ status: 'done', outcomes: [{ outcome: 'filled' }] });
+    expect(input.value).toBe('Montreal');
+    expect(input.dataset.chosen).toBe('Montreal');
   });
 
   it('leaves the field as it was when no option fits, and closes the list', async () => {
     const select = customSelect('Country', ['Argentina', 'Brazil']);
-    const input = autocomplete('City', ['Madrid', 'Monterrey', 'Montevideo']);
+    const input = autocomplete('City', ['Madrid', 'Monterrey', 'Montreal']);
     register();
     const closed: string[] = [];
     document.addEventListener('keydown', (event) => closed.push(event.key));
 
-    expect(await fill(write('f1', 'Uruguay'), write('f2', 'Mont'))).toEqual({
+    expect(await fill(write('f1', 'Canada'), write('f2', 'Mont'))).toEqual({
       status: 'done',
       outcomes: [
         { fieldId: 'f1', outcome: 'not_verified' },
@@ -384,7 +384,7 @@ describe('fillForm with custom selects', () => {
   it('does not click an option of a list that was open before', async () => {
     const other = document.createElement('ul');
     other.setAttribute('role', 'listbox');
-    other.innerHTML = '<li role="option">Uruguay</li>';
+    other.innerHTML = '<li role="option">Canada</li>';
     let clicked = false;
     other.querySelector('li')?.addEventListener('click', () => {
       clicked = true;
@@ -395,7 +395,7 @@ describe('fillForm with custom selects', () => {
     document.body.append(host);
     register();
 
-    expect(await fill(write('f1', 'Uruguay'))).toMatchObject({ outcomes: [{ outcome: 'not_verified' }] });
+    expect(await fill(write('f1', 'Canada'))).toMatchObject({ outcomes: [{ outcome: 'not_verified' }] });
     expect(clicked).toBe(false);
   });
 });

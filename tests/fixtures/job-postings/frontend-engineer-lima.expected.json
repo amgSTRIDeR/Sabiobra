@@ -9,7 +9,7 @@
     { "text": "Experience with NgRx", "importance": "preferred", "evidence": "Experience with NgRx" }
   ],
   "eligibility": [
-    { "kind": "hiring_location", "evidence": "This position is open to candidates currently living in Montevideo or Buenos Aires." }
+    { "kind": "hiring_location", "evidence": "This position is open to candidates currently living in Lima or Buenos Aires." }
   ],
   "notRequirements": [
     "Build and maintain the agent-facing booking app.",

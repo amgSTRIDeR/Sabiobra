@@ -164,7 +164,7 @@ const COUNTRY = `
     <div role="presentation">
       <div role="option" data-value="" aria-selected="true"><span>Choose</span></div>
       <div role="option" data-value="India" aria-selected="false"><span>India</span></div>
-      <div role="option" data-value="Uruguay" aria-selected="false"><span>Uruguay</span></div>
+      <div role="option" data-value="Canada" aria-selected="false"><span>Canada</span></div>
     </div>
     <div class="popup" role="presentation" style="display:none"></div>
   </div>`;
@@ -203,7 +203,7 @@ describe('dropdowns drawn as a listbox', () => {
         maxLength: null,
         options: [
           { value: 'India', label: 'India' },
-          { value: 'Uruguay', label: 'Uruguay' },
+          { value: 'Canada', label: 'Canada' },
         ],
         filled: false,
         unsupported: null,
@@ -222,11 +222,11 @@ describe('dropdowns drawn as a listbox', () => {
   it('opens the dropdown, chooses the option in its popup and reads the choice back', async () => {
     setForm(COUNTRY);
     wireDropdown();
-    await expect(fill(write('f1', 'Uruguay'))).resolves.toEqual({
+    await expect(fill(write('f1', 'Canada'))).resolves.toEqual({
       status: 'done',
       outcomes: [{ fieldId: 'f1', outcome: 'filled' }],
     });
-    expect(document.querySelector('[data-value="Uruguay"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-value="Canada"]')?.getAttribute('aria-selected')).toBe('true');
     expect(document.querySelector('[role="listbox"]')?.getAttribute('aria-expanded')).toBe('false');
   });
 

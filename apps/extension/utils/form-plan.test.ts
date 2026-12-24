@@ -5,15 +5,15 @@ import { keyOfField, planFill } from './form-plan';
 const card: FormCard = {
   fullName: 'Jordan Alex Rivera',
   email: 'jordan@example.com',
-  phone: '+598 99 123 456',
+  phone: '+1 514 555 0142',
   links: [
     { label: 'LinkedIn', url: 'https://www.linkedin.com/in/example' },
     { label: 'Code', url: 'https://github.com/example' },
     { label: 'Portfolio', url: 'https://example.dev' },
   ],
-  city: 'Montevideo',
-  country: 'Uruguay',
-  workAuthorization: 'Uruguayan citizen',
+  city: 'Montreal',
+  country: 'Canada',
+  workAuthorization: 'Canadian citizen',
   needsSponsorship: 'no',
   willingToRelocate: 'yes',
   noticePeriod: '1 month',
@@ -219,7 +219,7 @@ describe('planFill', () => {
       'https://www.linkedin.com/in/example',
       'https://github.com/example',
       'https://example.dev',
-      'Montevideo, Uruguay',
+      'Montreal, Canada',
     ]);
   });
 
@@ -277,7 +277,7 @@ describe('planFill', () => {
   });
 
   it('proposes a value for a filled field without selecting it', () => {
-    expect(planOf({ label: 'City', filled: true })).toMatchObject({ value: 'Montevideo', status: 'ready', selected: false });
+    expect(planOf({ label: 'City', filled: true })).toMatchObject({ value: 'Montreal', status: 'ready', selected: false });
   });
 
   it('picks the matching option of a select or radio group by its label or value', () => {
@@ -301,10 +301,10 @@ describe('planFill', () => {
         label: 'Country',
         options: [
           { value: 'AR', label: 'Argentina' },
-          { value: 'UY', label: 'uruguay' },
+          { value: 'CA', label: 'canada' },
         ],
       }),
-    ).toMatchObject({ value: 'UY', selected: true });
+    ).toMatchObject({ value: 'CA', selected: true });
   });
 
   it('answers a Yes or No question with the first word of a card text', () => {
@@ -313,7 +313,7 @@ describe('planFill', () => {
       { value: 'No', label: 'No' },
     ];
     const label = 'Are you legally authorized to work in the country where you are applying?';
-    const authorized = { ...card, workAuthorization: 'Yes in Uruguay' };
+    const authorized = { ...card, workAuthorization: 'Yes in Canada' };
     const plan = (overrides: Partial<FormField>, withCard = authorized) =>
       planFill({ origin: 'https://jobs.example.com', fields: [field(overrides)], truncated: false }, withCard)[0];
 
@@ -324,11 +324,11 @@ describe('planFill', () => {
       value: 'No',
     });
     // Without a leading Yes or No the text says nothing a Yes or No option could hold.
-    expect(plan({ kind: 'select', label, options: yesNo }, { ...card, workAuthorization: 'Uruguayan citizen' })).toMatchObject({
+    expect(plan({ kind: 'select', label, options: yesNo }, { ...card, workAuthorization: 'Canadian citizen' })).toMatchObject({
       value: null,
     });
     // A field that takes text keeps the whole answer.
-    expect(plan({ kind: 'text', label })).toMatchObject({ value: 'Yes in Uruguay' });
+    expect(plan({ kind: 'text', label })).toMatchObject({ value: 'Yes in Canada' });
   });
 
   it('picks from the options of a custom select once they were read', () => {
@@ -346,9 +346,9 @@ describe('planFill', () => {
   });
 
   it('proposes the text of the option to choose for a custom select', () => {
-    expect(planOf({ kind: 'combobox', label: 'Country' })).toMatchObject({ value: 'Uruguay', status: 'ready' });
+    expect(planOf({ kind: 'combobox', label: 'Country' })).toMatchObject({ value: 'Canada', status: 'ready' });
     expect(planOf({ kind: 'combobox', label: 'Do you require sponsorship?' })).toMatchObject({ value: 'No' });
-    expect(planOf({ kind: 'combobox', label: 'Location' })).toMatchObject({ value: 'Montevideo, Uruguay' });
+    expect(planOf({ kind: 'combobox', label: 'Location' })).toMatchObject({ value: 'Montreal, Canada' });
   });
 
   it('marks a choice needs_input when no option matches the card', () => {

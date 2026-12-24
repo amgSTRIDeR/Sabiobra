@@ -1,7 +1,7 @@
 {
   "kind": "tidy",
   "description": "Synthetic background with a repeated fact, a wordy one and a mixed one; a fact with numbers that must stay as written",
-  "aboutMe": "8 years of QA, 4 of them leading teams of 3–6\nEight years in QA, four of them leading teams\nI am currently living in Montevideo, Uruguay and I am able to work for companies abroad as an independent contractor\nPlaywright and Cypress for UI tests, Postman and k6 for APIs and load, English C1\nLed the migration of 1,200 tests to Playwright in 2023\nISTQB Foundation, 2019",
+  "aboutMe": "8 years of QA, 4 of them leading teams of 3–6\nEight years in QA, four of them leading teams\nI am currently living in Lima, Peru and I am able to work for companies abroad as an independent contractor\nPlaywright and Cypress for UI tests, Postman and k6 for APIs and load, English C1\nLed the migration of 1,200 tests to Playwright in 2023\nISTQB Foundation, 2019",
   "expect": {
     "merged": [["f1", "f2"]],
     "untouched": ["f6"],

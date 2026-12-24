@@ -4,11 +4,11 @@ import { EMPTY_FORM_CARD, formCardSchema } from './form-card';
 const valid = {
   fullName: 'Jordan Rivera',
   email: 'jordan@example.com',
-  phone: '+598 99 123 456',
+  phone: '+1 514 555 0142',
   links: [{ label: 'GitHub', url: 'https://github.com/example' }],
-  city: 'Montevideo',
-  country: 'Uruguay',
-  workAuthorization: 'Uruguayan citizen; may work in Uruguay',
+  city: 'Montreal',
+  country: 'Canada',
+  workAuthorization: 'Canadian citizen; may work in Canada',
   needsSponsorship: 'no',
   willingToRelocate: null,
   noticePeriod: '1 month',
@@ -29,8 +29,8 @@ describe('formCardSchema', () => {
   });
 
   it('trims text values', () => {
-    expect(formCardSchema.parse({ ...valid, city: '  Montevideo ', email: ' jordan@example.com ' })).toMatchObject({
-      city: 'Montevideo',
+    expect(formCardSchema.parse({ ...valid, city: '  Montreal ', email: ' jordan@example.com ' })).toMatchObject({
+      city: 'Montreal',
       email: 'jordan@example.com',
     });
   });

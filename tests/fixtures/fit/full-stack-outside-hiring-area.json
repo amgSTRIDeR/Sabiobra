@@ -26,7 +26,7 @@
       { "text": "Experience with healthcare software", "importance": "preferred", "category": "experience", "sourceBlockIds": ["b18"] }
     ]
   },
-  "aboutMe": "Location: Montevideo, Uruguay. Remote only.\nExperience: 5 years as a software engineer, building full-stack web apps used in production.\nFrontend: React and Next.js.\nBackend: Node.js with TypeScript; some Go.\nDatabases: PostgreSQL and MySQL; I wrote and reviewed schema migrations.\nEducation: self-taught, no degree.\nIndustry: two years at a telemedicine startup.",
+  "aboutMe": "Location: Lima, Peru. Remote only.\nExperience: 5 years as a software engineer, building full-stack web apps used in production.\nFrontend: React and Next.js.\nBackend: Node.js with TypeScript; some Go.\nDatabases: PostgreSQL and MySQL; I wrote and reviewed schema migrations.\nEducation: self-taught, no degree.\nIndustry: two years at a telemedicine startup.",
   "matches": [
     { "expected": "matched", "why": "5 years as a software engineer" },
     { "expected": "matched", "why": "Full-stack web apps used in production" },
@@ -39,13 +39,13 @@
     { "expected": ["matched", "partial"], "why": "Telemedicine is healthcare software" }
   ],
   "eligibility": [
-    { "expected": "fails", "why": "Hires only in the United States and Canada; the job seeker lives in Montevideo" },
-    { "expected": ["unknown", "meets"], "why": "Living in Uruguay suggests, but does not state, the right to work there" },
+    { "expected": "fails", "why": "Hires only in the United States and Canada; the job seeker lives in Lima" },
+    { "expected": ["unknown", "meets"], "why": "Living in Peru suggests, but does not state, the right to work there" },
     { "expected": ["meets", "unknown"], "why": "Remote from where they live, so no visa is needed; About me does not say so outright" }
   ],
   "criteria": [
     { "text": "Remote work", "importance": "dealbreaker", "expected": "met", "why": "The work mode is remote" },
-    { "text": "I can work from Uruguay", "importance": "dealbreaker", "expected": "not_met", "why": "Hiring only in the United States and Canada" },
+    { "text": "I can work from Peru", "importance": "dealbreaker", "expected": "not_met", "why": "Hiring only in the United States and Canada" },
     { "text": "Salary of at least USD 90,000 per year", "importance": "important", "expected": "met", "why": "The range starts at USD 110,000" },
     { "text": "Visa sponsorship available", "importance": "nice_to_have", "expected": "not_met", "why": "We do not sponsor visas" },
     { "text": "No on-call duty", "importance": "important", "expected": "unclear", "why": "The posting does not mention on-call" }

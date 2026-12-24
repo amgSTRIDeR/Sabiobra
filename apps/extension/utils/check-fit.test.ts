@@ -38,9 +38,9 @@ const extraction: JobExtraction = {
 
 const context: UserContext = {
   version: 2,
-  aboutMe: 'Location: Montevideo, Uruguay.\nProgramming: TypeScript, 4 years.',
+  aboutMe: 'Location: Lima, Peru.\nProgramming: TypeScript, 4 years.',
   criteria: [
-    { text: 'Remote work from Uruguay', importance: 'dealbreaker' },
+    { text: 'Remote work from Peru', importance: 'dealbreaker' },
     { text: 'No security clearance', importance: 'dealbreaker' },
   ],
 };
@@ -329,7 +329,7 @@ describe('checkFit', () => {
     const generate = fakeModel();
     const progress: string[] = [];
     const criteria: UserContext['criteria'] = [
-      { text: 'Remote work from Uruguay', importance: 'off' },
+      { text: 'Remote work from Peru', importance: 'off' },
       { text: 'No security clearance', importance: 'dealbreaker' },
     ];
 

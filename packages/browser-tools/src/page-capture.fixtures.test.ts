@@ -9,8 +9,8 @@ import designerExpected from '../../../tests/fixtures/job-postings/product-desig
 import designerHtml from '../../../tests/fixtures/job-postings/product-designer.html?raw';
 import fullStackExpected from '../../../tests/fixtures/job-postings/full-stack-engineer.expected.json?raw';
 import fullStackHtml from '../../../tests/fixtures/job-postings/full-stack-engineer.html?raw';
-import montevideoExpected from '../../../tests/fixtures/job-postings/frontend-engineer-montevideo.expected.json?raw';
-import montevideoHtml from '../../../tests/fixtures/job-postings/frontend-engineer-montevideo.html?raw';
+import limaExpected from '../../../tests/fixtures/job-postings/frontend-engineer-lima.expected.json?raw';
+import limaHtml from '../../../tests/fixtures/job-postings/frontend-engineer-lima.html?raw';
 import linkedinExpected from '../../../tests/fixtures/job-postings/linkedin-style.expected.json?raw';
 import linkedinHtml from '../../../tests/fixtures/job-postings/linkedin-style.html?raw';
 import noiseExpected from '../../../tests/fixtures/job-postings/job-board-noise.expected.json?raw';
@@ -65,7 +65,7 @@ const FIXTURES = [
   { name: 'full-stack-engineer', html: fullStackHtml, expected: fullStackExpected },
   { name: 'linkedin-style', html: linkedinHtml, expected: linkedinExpected },
   { name: 'job-board-noise', html: noiseHtml, expected: noiseExpected },
-  { name: 'frontend-engineer-montevideo', html: montevideoHtml, expected: montevideoExpected },
+  { name: 'frontend-engineer-lima', html: limaHtml, expected: limaExpected },
   { name: 'support-engineer-brazil-label', html: supportLabelHtml, expected: supportLabelExpected },
   { name: 'qa-engineer-brazil-only', html: qaOnlyHtml, expected: qaOnlyExpected },
 ];

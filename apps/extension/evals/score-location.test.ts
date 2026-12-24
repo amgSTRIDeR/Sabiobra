@@ -9,7 +9,7 @@ const scenarios = import.meta.glob<string>('../../../tests/fixtures/location/*.j
 
 const fixture = parseLocationFixture({
   description: 'A country label',
-  aboutMe: 'Location: Montevideo, Uruguay.',
+  aboutMe: 'Location: Lima, Peru.',
   extraction: {
     title: null,
     company: null,
@@ -22,7 +22,7 @@ const fixture = parseLocationFixture({
     requirements: [],
   },
   eligibility: [{ expected: 'unknown', why: 'A label' }],
-  criteria: [{ text: 'I can work from Uruguay', importance: 'dealbreaker', expected: ['unclear', 'met'], why: 'A label' }],
+  criteria: [{ text: 'I can work from Peru', importance: 'dealbreaker', expected: ['unclear', 'met'], why: 'A label' }],
 });
 
 describe('location fixtures', () => {

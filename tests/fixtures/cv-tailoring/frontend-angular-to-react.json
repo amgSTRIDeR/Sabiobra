@@ -6,7 +6,7 @@
       "name": "Alex Moreno",
       "lines": [
         [{ "text": "Senior Frontend Engineer (Angular)" }],
-        [{ "text": "Montevideo, Uruguay · " }, { "text": "github.com/alex-moreno-example", "link": "https://github.com/alex-moreno-example" }]
+        [{ "text": "Lima, Peru · " }, { "text": "github.com/alex-moreno-example", "link": "https://github.com/alex-moreno-example" }]
       ]
     },
     "sections": [
@@ -50,7 +50,7 @@
       }
     ]
   },
-  "aboutMe": "Location: Montevideo, Uruguay.\nBuilt React apps with hooks and React Query on side projects for two years.",
+  "aboutMe": "Location: Lima, Peru.\nBuilt React apps with hooks and React Query on side projects for two years.",
   "job": {
     "title": "Frontend Engineer (React)",
     "company": "Brightloop",

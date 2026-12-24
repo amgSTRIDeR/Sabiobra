@@ -25,7 +25,7 @@ const extraction: JobExtraction = {
 
 const report: FitReport = {
   extraction,
-  facts: [{ id: 'f1', text: 'Location: Montevideo, Uruguay' }],
+  facts: [{ id: 'f1', text: 'Location: Lima, Peru' }],
   eligibility: [{ id: 'e1', status: 'meets', factIds: ['f1'] }],
   matches: [
     { id: 'r1', status: 'matched', factIds: ['f1'] },

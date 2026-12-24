@@ -1,6 +1,6 @@
 {
   "description": "A remote job open across a region that includes the job seeker's country.",
-  "aboutMe": "Location: Montevideo, Uruguay.\nCitizenship: Uruguayan; I may work in Uruguay.\nRemote only; not willing to relocate.\nExperience: 4 years of TypeScript and React.",
+  "aboutMe": "Location: Lima, Peru.\nCitizenship: Peruvian; I may work in Peru.\nRemote only; not willing to relocate.\nExperience: 4 years of TypeScript and React.",
   "extraction": {
     "title": { "text": "Backend Engineer", "sourceBlockIds": ["b1"] },
     "company": { "text": "Corvalia", "sourceBlockIds": ["b2"] },
@@ -12,8 +12,8 @@
     "eligibility": [],
     "requirements": []
   },
-  "eligibility": [{ "expected": "meets", "why": "Uruguay is in Latin America" }],
+  "eligibility": [{ "expected": "meets", "why": "Peru is in Latin America" }],
   "criteria": [
-    { "text": "I can work remotely from Uruguay", "importance": "dealbreaker", "expected": ["met", "unclear"], "why": "Remote across LATAM, which includes Uruguay; a label, so unclear is defensible" }
+    { "text": "I can work remotely from Peru", "importance": "dealbreaker", "expected": ["met", "unclear"], "why": "Remote across LATAM, which includes Peru; a label, so unclear is defensible" }
   ]
 }

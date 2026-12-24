@@ -1,6 +1,6 @@
 {
   "description": "Synthetic job seeker, English application form; a full name split in two, a yes/no field in Russian, a referrer and a skill question no field answers",
-  "aboutMe": "QA engineer, 8 years, 4 of them leading teams\nLed migration of 1,200 tests to Playwright at Example Corp\nLives in Montevideo, Uruguay",
+  "aboutMe": "QA engineer, 8 years, 4 of them leading teams\nLed migration of 1,200 tests to Playwright at Example Corp\nLives in Montreal, Canada",
   "savedFields": [
     {
       "label": "ФИО",
@@ -8,7 +8,7 @@
     },
     {
       "label": "Моб.",
-      "value": "+598 99 123 456"
+      "value": "+1 514 555 0142"
     },
     {
       "label": "Переезд",
@@ -107,7 +107,7 @@
       {
         "questionId": "f23",
         "field": "Моб.",
-        "answer": "+598 99 123 456"
+        "answer": "+1 514 555 0142"
       },
       {
         "questionId": "f24",

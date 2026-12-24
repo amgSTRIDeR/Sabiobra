@@ -26,7 +26,7 @@ const extraction: JobExtraction = {
   requirements: [{ text: 'TypeScript', importance: 'required', category: 'skill', sourceBlockIds: ['b3'] }],
 };
 
-const facts = aboutMeFacts('Location: Montevideo, Uruguay.\nWork authorization: Uruguay only.\nTypeScript, 4 years.');
+const facts = aboutMeFacts('Location: Lima, Peru.\nWork authorization: Peru only.\nTypeScript, 4 years.');
 
 const answer = {
   checks: [
@@ -77,9 +77,9 @@ describe('buildEligibilityRequest', () => {
   });
 
   it('adds the skill instruction', () => {
-    const request = buildEligibilityRequest(extraction, facts, 'qwen3:8b', { skillInstruction: 'LATAM includes Uruguay.' });
+    const request = buildEligibilityRequest(extraction, facts, 'qwen3:8b', { skillInstruction: 'LATAM includes Peru.' });
 
-    expect(joinContinued(request.messages)[1]?.content).toContain('LATAM includes Uruguay.');
+    expect(joinContinued(request.messages)[1]?.content).toContain('LATAM includes Peru.');
   });
 
   // A failing snapshot means the default prompt changed: bump ELIGIBILITY_PROMPT_VERSION (PROJECT.md §14.4).
