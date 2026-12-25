@@ -1,4 +1,4 @@
-import { criterionSchema } from './user-context';
+import { criteriaSchema } from './user-context';
 import { z } from './zod';
 
 /** What the app can do (ADR 0004, decision 6), in the order a skill runs them. */
@@ -103,7 +103,7 @@ export const skillSchema = z
      * What a fit check of this skill checks the page against (ADR 0011: moved from the profile, so
      * each skill has its own). Skills saved before have none; the stored criteria are moved in once.
      */
-    criteria: z.array(criterionSchema).max(20).default([]),
+    criteria: criteriaSchema.default([]),
     /**
      * The name of the skill's tailored CVs, with {base}, {company} and {title}; built by code, never by
      * the model. Skills without one name them after the base file and the company.

@@ -63,6 +63,14 @@ describe('skillSchema', () => {
     expect(skillSchema.parse({ ...skill, criteria }).criteria).toEqual(criteria);
   });
 
+  it('drops a stored criterion with a rule when read', () => {
+    const criteria = [
+      { text: 'No mandatory relocation', importance: 'dealbreaker', rule: { noConditions: ['relocation'] } },
+      { text: 'Fully remote', importance: 'important' },
+    ];
+    expect(skillSchema.parse({ ...skill, criteria }).criteria).toEqual([{ text: 'Fully remote', importance: 'important' }]);
+  });
+
   it('rejects more than 20 criteria', () => {
     const criteria = Array.from({ length: 21 }, (_, i) => ({ text: `Criterion ${i}`, importance: 'important' }));
     expect(skillSchema.safeParse({ ...skill, criteria }).success).toBe(false);

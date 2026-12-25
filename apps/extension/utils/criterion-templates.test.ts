@@ -18,14 +18,9 @@ describe('CRITERION_TEMPLATES', () => {
     );
   });
 
-  it('check citizenship and residency, clearance and export control, and relocation by code, as dealbreakers', () => {
-    const ruled = CRITERION_TEMPLATES.filter((criterion) => criterion.rule !== undefined);
-
-    expect(ruled.map((criterion) => criterion.rule?.noConditions)).toEqual([
-      ['citizenship', 'residency'],
-      ['security_clearance', 'export_control'],
-      ['relocation'],
-    ]);
-    expect(ruled.every((criterion) => criterion.importance === 'dealbreaker')).toBe(true);
+  // Conditions check these from Background since 2026-12-25 (canvas page "Fit: two sides").
+  it('leave citizenship, residency, clearance, export control and relocation to the conditions', () => {
+    const legal = /citizen|residen|green card|clearance|export|relocat/i;
+    expect(CRITERION_TEMPLATES.filter((criterion) => legal.test(criterion.text))).toEqual([]);
   });
 });

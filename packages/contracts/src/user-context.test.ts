@@ -16,24 +16,19 @@ describe('userContextSchema', () => {
     expect(userContextSchema.parse(EMPTY_USER_CONTEXT)).toEqual(EMPTY_USER_CONTEXT);
   });
 
-  it('accepts a criterion checked by a rule, and criteria saved without one', () => {
-    const rule = { noConditions: ['citizenship', 'residency'] };
+  // Ready criteria with a rule (citizenship, residency, clearance, export control, relocation) went on
+  // 2026-12-25: Conditions check those from Background, so stored ones are dropped when read.
+  it('drops a criterion with a rule when read, on or off, and keeps the others as they are', () => {
     const context = {
       ...valid,
-      criteria: [{ text: 'No citizenship requirement', importance: 'dealbreaker', rule }, ...valid.criteria],
+      criteria: [
+        { text: 'No citizenship requirement', importance: 'dealbreaker', rule: { noConditions: ['citizenship', 'residency'] } },
+        ...valid.criteria,
+        { text: 'No mandatory relocation', importance: 'off', rule: { noConditions: ['relocation'] } },
+      ],
     };
 
-    expect(userContextSchema.parse(context).criteria[0]).toEqual({
-      text: 'No citizenship requirement',
-      importance: 'dealbreaker',
-      rule,
-    });
-  });
-
-  it('accepts a criterion turned off, kept with its text and rule', () => {
-    const criterion = { text: 'No citizenship requirement', importance: 'off', rule: { noConditions: ['citizenship'] } };
-
-    expect(userContextSchema.parse({ ...valid, criteria: [criterion] }).criteria[0]).toEqual(criterion);
+    expect(userContextSchema.parse(context).criteria).toEqual(valid.criteria);
   });
 
   it('accepts a criterion with the topic the user chose, and refuses a topic it does not know', () => {

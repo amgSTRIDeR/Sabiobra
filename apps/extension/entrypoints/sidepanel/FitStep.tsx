@@ -75,8 +75,17 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
           )}
         </div>
       )}
-      {(checks.eligibility !== null || checks.skills !== null) && (
-        <Side title="Can you get it" hint="Their conditions and requirements, against your Background" score={sides.get}>
+      {(checks.eligibility !== null || checks.skills !== null || (view !== null && checks.conditionsNeedBackground)) && (
+        <Side
+          title="Can you get it"
+          hint="Their conditions and requirements, against your Background"
+          score={sides.get}
+          note={
+            checks.conditionsNeedBackground
+              ? 'Conditions are not checked without a Background: add your citizenship, work authorization and whether you would relocate in Profile.'
+              : undefined
+          }
+        >
           {checks.eligibility !== null && (
             <Check label="Conditions" section={checks.eligibility} open={checks.open === 'eligibility'} line={lines.eligibility}>
               <Items items={checks.eligibility.items} quoted />
@@ -126,7 +135,7 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
  * One side of the fit (canvas page "Fit: two sides"): a question, what it compares, its score as a
  * neutral bar, never in the verdict's colour, then its lines.
  */
-function Side(props: { title: string; hint: string; score: SideScore; note?: string; children: ReactNode }) {
+function Side(props: { title: string; hint: string; score: SideScore; note?: string | undefined; children?: ReactNode }) {
   const { title, hint, score, note, children } = props;
   return (
     <section className="side" aria-label={title}>

@@ -1,4 +1,4 @@
-import type { GenerateRequest, GenerateResult, RuleCondition, UserContext } from '@sabiobra/contracts';
+import type { GenerateRequest, GenerateResult, UserContext } from '@sabiobra/contracts';
 import { z } from '@sabiobra/contracts/zod';
 import { assemblePrompt, generateStructured, parseJson, type Generate, type PromptDefinition } from '@sabiobra/skill-sdk';
 import type { JobExtraction } from './extraction';
@@ -194,43 +194,6 @@ export function parseCriterion(result: GenerateResult, extraction: JobExtraction
   };
 }
 
-// Words that state a condition of each kind, to find one extraction filed elsewhere.
-const CONDITION_WORDS: Record<RuleCondition, RegExp[]> = {
-  citizenship: [/citizen/i, /passport/i],
-  residency: [/green card/i, /permanent residen/i],
-  security_clearance: [/clearance/i],
-  export_control: [/\bITAR\b/i, /\bEAR\b/, /export control/i, /\bU\.?S\.? persons?\b/i],
-  relocation: [/relocat/i],
-};
-
-/**
- * Decides a criterion with a rule without asking a model (PROJECT.md §10.1): not met when the job
- * states a condition of a ruled-out kind, met when nothing in the job mentions one. Null when a
- * requirement or a condition of another kind mentions one: extraction may have filed it there, so
- * the model decides.
- */
-function ruleResult(extraction: JobExtraction, criterion: Criteria[number], id: string): CriterionResult | null {
-  const rule = criterion.rule;
-  if (rule === undefined) return null;
-  const kinds = new Set<string>(rule.noConditions);
-  const stated = extraction.eligibility.flatMap((item, index) =>
-    kinds.has(item.kind) ? [{ id: `e${index + 1}`, text: item.text }] : [],
-  );
-  if (stated.length > 0) {
-    return {
-      id,
-      status: 'not_met',
-      sources: stated.map((item) => item.id),
-      quote: stated[0]?.text ?? '',
-      reason: 'The job states this condition.',
-    };
-  }
-  const words = rule.noConditions.flatMap((condition) => CONDITION_WORDS[condition]);
-  const elsewhere = [...extraction.eligibility.map((item) => item.text), ...extraction.requirements.map((item) => item.text)];
-  if (elsewhere.some((text) => words.some((word) => word.test(text)))) return null;
-  return { id, status: 'met', sources: ['eligibility'], quote: '', reason: 'The job states no such condition.' };
-}
-
 export interface CriteriaOptions extends FitOptions {
   /** Check every criterion even after a dealbreaker is not met, as an eval needs. */
   checkAll?: boolean;
@@ -271,7 +234,7 @@ export async function checkCriteria(
       request: buildCriterionRequest(extraction, criterion, facts, model, options),
       parse: (result: GenerateResult) => parseCriterion(result, extraction, id),
     };
-    const result = ruleResult(extraction, criterion, id) ?? (await generateStructured(generate, call, signal));
+    const result = await generateStructured(generate, call, signal);
     results[index] = result;
     if (!options.checkAll && criterion.importance === 'dealbreaker' && result.status === 'not_met') break;
   }

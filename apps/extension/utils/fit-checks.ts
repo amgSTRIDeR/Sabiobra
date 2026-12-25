@@ -89,6 +89,11 @@ export interface FitChecks {
   eligibility: CheckSection | null;
   criteria: CheckSection | null;
   skills: SkillsCheck | null;
+  /**
+   * No Background, so the job's conditions (citizenship, work authorization, relocation…) were not
+   * checked against anything: the panel asks for them.
+   */
+  conditionsNeedBackground: boolean;
   /** The criteria as a line per topic; null without criteria. */
   topics: TopicLine[] | null;
   /** What made the job not a fit, and what was not checked after it; null otherwise. */
@@ -357,5 +362,13 @@ export function fitChecks(report: FitReport): FitChecks {
     report.verdict?.verdict === 'not_a_fit' && reasonItem !== undefined
       ? { reason: reasonItem, after: notCheckedAfter(criteria, skills) }
       : null;
-  return { eligibility, criteria, skills, topics: topicLines(report, open === 'criteria', reason), stop, open };
+  return {
+    eligibility,
+    criteria,
+    skills,
+    conditionsNeedBackground: report.facts.length === 0,
+    topics: topicLines(report, open === 'criteria', reason),
+    stop,
+    open,
+  };
 }

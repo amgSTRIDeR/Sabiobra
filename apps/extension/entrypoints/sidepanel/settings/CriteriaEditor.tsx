@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CriterionImportance, CriterionRule, CriterionTopic, UserContext } from '@sabiobra/contracts';
+import type { CriterionImportance, CriterionTopic, UserContext } from '@sabiobra/contracts';
 import { IMPORTANCE_MARK, nextImportance } from '@/utils/criterion-importance';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
 import { CRITERION_TOPICS, topicOf } from '@/utils/criterion-topics';
@@ -17,8 +17,6 @@ interface CriterionRow {
   title?: string;
   text: string;
   importance: CriterionImportance;
-  /** Set by a template; its text is fixed so that it keeps saying what the rule checks. */
-  rule?: CriterionRule;
   /** The topic the user chose, or a ready criterion's; saved with it. */
   topic?: CriterionTopic;
   /**
@@ -39,7 +37,6 @@ const toCriteria = (rows: CriterionRow[]): Criteria =>
       ...(row.title?.trim() && { title: row.title.trim() }),
       text: row.text.trim(),
       importance: row.importance,
-      ...(row.rule && { rule: row.rule }),
       ...(row.topic && { topic: row.topic }),
     }));
 
@@ -113,8 +110,6 @@ export function CriteriaEditor(props: {
                       maxLength={MAX_CRITERION}
                       placeholder="Remote work from Poland is allowed"
                       aria-label="Criterion"
-                      readOnly={row.rule !== undefined}
-                      title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : undefined}
                     />
                     <select
                       className="criterion-topic"
@@ -200,7 +195,7 @@ export function CriteriaEditor(props: {
                       className="suggestion"
                       onClick={() => change([...rows, { key: nextKey++, ...criterion, place: topicOf(criterion) }])}
                       disabled={rows.length >= MAX_CRITERIA}
-                      title={`Adds "${criterion.text}" as ${IMPORTANCE_MARK[criterion.importance].label}${criterion.rule ? ', checked by code without a model' : ''}`}
+                      title={`Adds "${criterion.text}" as ${IMPORTANCE_MARK[criterion.importance].label}`}
                     >
                       {criterion.title}
                       <Bars count={IMPORTANCE_MARK[criterion.importance].bars} />

@@ -228,6 +228,12 @@ describe('fitChecks', () => {
     });
   });
 
+  // Without Background the conditions are not checked; the panel says what to add (2026-12-25).
+  it('asks for Background when the conditions could not be checked without it', () => {
+    expect(checks.conditionsNeedBackground).toBe(false);
+    expect(fitChecks({ ...report, facts: [], eligibility: [] }).conditionsNeedBackground).toBe(true);
+  });
+
   it('opens the check that decides the verdict', () => {
     expect(checks.open).toBe('criteria');
     expect(fitChecks({ ...report, verdict: { verdict: 'not_a_fit', reasons: ['e1', 'c1'] } }).open).toBe('eligibility');

@@ -26,6 +26,18 @@ export const criterionSchema = z.strictObject({
 });
 
 /**
+ * Criteria as stored. A rule (citizenship, residency, clearance, export control, relocation) came only
+ * with ready criteria until 2026-12-25; Conditions check those from Background now, so such criteria
+ * are dropped when read, from every profile, backup and profile file alike.
+ */
+export const criteriaSchema = z
+  .array(criterionSchema)
+  .max(20)
+  .transform((criteria) =>
+    criteria.filter((criterion) => criterion.rule === undefined).map(({ rule: _rule, ...criterion }) => criterion),
+  );
+
+/**
  * About me and criteria (PROJECT.md §9.1): what analysis sends to the model. Version 1 also held a
  * default run instruction, which skill instructions replace (ADR 0004).
  */
@@ -33,7 +45,7 @@ export const userContextSchema = z.strictObject({
   version: z.literal(2),
   /** One fact per line. */
   aboutMe: z.string().max(4_000),
-  criteria: z.array(criterionSchema).max(20),
+  criteria: criteriaSchema,
 });
 
 export type CriterionImportance = z.infer<typeof criterionImportanceSchema>;

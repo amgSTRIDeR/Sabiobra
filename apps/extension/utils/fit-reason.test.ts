@@ -18,6 +18,7 @@ function checks(parts: { eligibility?: CheckItem[]; dealbreaker?: CheckItem[]; i
     eligibility: parts.eligibility === undefined ? null : section(parts.eligibility),
     criteria: criteria.length === 0 ? null : section(criteria),
     skills: null,
+    conditionsNeedBackground: false,
     topics: null,
     stop: null,
     open: null,
