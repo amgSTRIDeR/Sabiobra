@@ -52,6 +52,21 @@ describe('jobRefs', () => {
       requirements: [{ id: 'r1', text: 'Fluent English', importance: 'required', category: 'language' }],
     });
   });
+
+  it('names the language the posting is written in, found by code, among the facts', () => {
+    const english: JobExtraction = {
+      ...extraction,
+      requirements: [
+        {
+          text: '5+ years of experience with Python and the tools we use',
+          importance: 'required',
+          category: 'experience',
+          sourceBlockIds: ['b3'],
+        },
+      ],
+    };
+    expect(jobRefs(english).facts.postingLanguage).toBe('English');
+  });
 });
 
 describe('sourceBlockIdsOf', () => {

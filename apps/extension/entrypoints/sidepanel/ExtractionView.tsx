@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import type { EligibilityKind, JobExtraction } from '@sabiobra/job-analyzer';
+import { postingLanguage, type EligibilityKind, type JobExtraction } from '@sabiobra/job-analyzer';
 
 const ELIGIBILITY_LABELS: Record<EligibilityKind, string> = {
   hiring_location: 'Hiring location',
@@ -23,6 +23,7 @@ export function ExtractionView(props: { extraction: JobExtraction }) {
     ['Schedule', schedule],
     ['Salary', salary],
   ] as const;
+  const language = postingLanguage(props.extraction);
   return (
     <div>
       <h2>{title ? title.text : 'Job title not stated'}</h2>
@@ -52,6 +53,9 @@ export function ExtractionView(props: { extraction: JobExtraction }) {
             </dd>
           </Fragment>
         ))}
+        {/* Found by code from the posting's words; the fit check reads it when no language is named. */}
+        <dt>Language</dt>
+        <dd>{language === null ? 'Not clear' : `${language}, of the posting`}</dd>
       </dl>
       <h3>Eligibility</h3>
       {eligibility.length === 0 ? (

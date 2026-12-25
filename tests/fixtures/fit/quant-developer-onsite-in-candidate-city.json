@@ -1,5 +1,5 @@
 {
-  "description": "On-site job in the city where the candidate lives and may work, with no eligibility condition: criteria the candidate wrote about where they may work and how (authorization, office, residency) are met by the location, and saying they can also work remotely does not ask for remote work.",
+  "description": "On-site job in the city where the candidate lives and may work, with no eligibility condition: criteria the candidate wrote about where they may work and how (authorization, office, residency) are met by the location, and saying they can also work remotely does not ask for remote work. No language is named, so a criterion about languages is judged by the posting's own language.",
   "posting": "quant-developer-lima",
   "extraction": {
     "title": {
@@ -63,19 +63,11 @@
         ]
       },
       {
-        "text": "Excellent written and spoken English",
-        "importance": "required",
-        "category": "language",
-        "sourceBlockIds": [
-          "b11"
-        ]
-      },
-      {
         "text": "Experience in finance",
         "importance": "preferred",
         "category": "experience",
         "sourceBlockIds": [
-          "b13"
+          "b12"
         ]
       }
     ]
@@ -96,13 +88,6 @@
         "not_evidenced"
       ],
       "why": "pandas is shown, Airflow is not"
-    },
-    {
-      "expected": [
-        "matched",
-        "partial"
-      ],
-      "why": "C1 is excellent for most readers; partial is defensible"
     },
     {
       "expected": "not_evidenced",
@@ -139,6 +124,12 @@
       "importance": "dealbreaker",
       "expected": "met",
       "why": "No eligibility condition asks for a citizenship or residency"
+    },
+    {
+      "text": "I speak English at C1 level (advanced, full professional proficiency) and native Spanish. I can work professionally in English and Spanish. I have no professional proficiency in other languages.",
+      "importance": "dealbreaker",
+      "expected": "met",
+      "why": "No language is named and the posting is in English, which the candidate works in"
     },
     {
       "text": "I prefer full-time employment or long-term paid contract positions.",

@@ -1,3 +1,4 @@
+import { postingLanguage } from '@sabiobra/job-analyzer';
 import { describe, expect, it } from 'vitest';
 import { parseExpected } from './score-extraction';
 import { parseFitFixture } from './score-fit';
@@ -33,5 +34,10 @@ describe('fit eval fixtures', () => {
       expected.requirements.map(({ text, importance }) => ({ text, importance })),
     );
     expect(fixture.extraction.eligibility.map(({ kind }) => kind)).toEqual(expected.eligibility.map(({ kind }) => kind));
+  });
+
+  // The criteria check reads the posting's language when no language is named; every posting here is in English.
+  it.each(cases)('$name gives the criteria check the language of its posting', ({ fixture }) => {
+    expect(postingLanguage(fixture.extraction)).toBe('English');
   });
 });

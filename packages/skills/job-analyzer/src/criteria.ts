@@ -4,8 +4,9 @@ import { assemblePrompt, generateStructured, parseJson, type Generate, type Prom
 import type { JobExtraction } from './extraction';
 import type { CriterionResult } from './fit';
 import { requirementRefs, type CandidateFact, type FitOptions } from './match';
+import { postingLanguage } from './posting-language';
 
-export const CRITERIA_PROMPT_VERSION = '0.4.6';
+export const CRITERIA_PROMPT_VERSION = '0.4.7';
 
 type Criteria = UserContext['criteria'];
 
@@ -14,12 +15,15 @@ type FactName = (typeof FACT_NAMES)[number];
 
 /** The extracted job as the model sees it: stated facts by name, eligibility `e1`…, requirements `r1`…. */
 export function jobRefs(extraction: JobExtraction) {
-  const facts: Partial<Record<FactName, string>> = {};
+  const facts: Partial<Record<FactName | 'postingLanguage', string>> = {};
   for (const name of FACT_NAMES) {
     const fact = extraction[name];
     if (fact === null) continue;
     facts[name] = 'modes' in fact ? fact.modes.join(', ') : fact.text;
   }
+  // Found by code, not stated by the job; it has no page block behind it.
+  const language = postingLanguage(extraction);
+  if (language !== null) facts.postingLanguage = language;
   return {
     facts,
     eligibility: extraction.eligibility.map(({ kind, text }, index) => ({ id: `e${index + 1}`, kind, text })),
@@ -81,6 +85,7 @@ const INSTRUCTIONS = `- status "met": the job clearly satisfies the criterion. C
 - What the job seeker says they can do or accept, such as "I can work remotely for foreign companies" or "open to on-site work in Peru", asks nothing of the job: only the parts that limit it, with words such as "only", "must" or "not willing", can be "not_met". A job based in a place where the job seeker lives or may work meets a criterion about where they may work or are authorized to work: cite "location" and quote it.
 - A job whose eligibility conditions limit hiring to certain places does not allow work from elsewhere, remote or not. That is about where one may work from: a criterion about the work arrangement alone, such as working remotely or having no office days, is judged by workMode: cite "workMode" and quote its value exactly as given, such as remote or hybrid, onsite.
 - The stated location alone, such as "Brazil (Remote)" or "United States (Remote)", says where the job is listed, not where remote work is allowed from: a criterion about working from another place is "unclear" unless an eligibility condition or the location itself limits it with words such as "only". The company's headquarters is never such a limit.
+- postingLanguage is the language the posting is written in, found from its text, not stated by the job. When no requirement or condition names a language, a criterion about the languages the job seeker can work in is "met" when the facts show they work professionally in that language, and "not_met" when they show they cannot: cite "postingLanguage" and quote its value. A language the job names decides instead.
 - quote: at most 20 words.
 - reason: at most 12 words on what decides the status, such as "Contract type not stated". Write it in English unless the user's instruction asks for another language.`;
 
