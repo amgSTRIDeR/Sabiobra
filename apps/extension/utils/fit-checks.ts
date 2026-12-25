@@ -73,6 +73,14 @@ export interface SkillsCheck {
   summary: string;
   /** The requirements: not met, met, unclear. */
   items: CheckItem[];
+  /** The requirements as Required and Nice to have, each in that order; empty when skipped. */
+  groups: RequirementGroup[];
+}
+
+export interface RequirementGroup {
+  label: string;
+  hint: string;
+  items: CheckItem[];
 }
 
 /** The Fit step as one line per check: each null when the run did not have it. */
@@ -129,7 +137,7 @@ const softOf = (mark: Mark): SoftMark | undefined => (mark === 'gap' || mark ===
 const MARK_ORDER: [Mark, string][] = [
   ['not_met', 'not met'],
   ['gap', 'gap'],
-  ['no_bonus', 'nice to have'],
+  ['no_bonus', 'nice to have missed'],
   ['met', 'met'],
   ['unclear', 'unclear'],
   ['not_checked', 'not checked'],
@@ -225,14 +233,28 @@ function criteriaSection(report: FitReport): CheckSection | null {
 
 const REQUIREMENT_TAG: Record<RequirementImportance, string | undefined> = {
   required: 'Required',
-  preferred: 'Preferred',
+  preferred: 'Nice to have',
   unclear: undefined,
 };
+/** The requirements' groups; one the job does not rank goes with the nice to have. */
+const REQUIREMENT_GROUPS: { label: string; hint: string; tags: (string | undefined)[] }[] = [
+  { label: 'Required', hint: 'the job asks for it', tags: ['Required'] },
+  { label: 'Nice to have', hint: 'a plus for them', tags: ['Nice to have', undefined] },
+];
 const IMPORTANCE_ORDER: Record<RequirementImportance, number> = { required: 0, preferred: 1, unclear: 2 };
 
 function skillsCheck(report: FitReport): SkillsCheck | null {
   if (report.matchSkipped) {
-    return { score: null, coverage: 0, missing: [], skipped: true, mark: 'not_checked', summary: 'not matched', items: [] };
+    return {
+      score: null,
+      coverage: 0,
+      missing: [],
+      skipped: true,
+      mark: 'not_checked',
+      summary: 'not matched',
+      items: [],
+      groups: [],
+    };
   }
   const { matches } = report;
   if (matches === null) return null;
@@ -281,6 +303,11 @@ function skillsCheck(report: FitReport): SkillsCheck | null {
     mark,
     summary: summary(items),
     items: byStatus(items),
+    groups: REQUIREMENT_GROUPS.map(({ label, hint, tags }) => ({
+      label,
+      hint,
+      items: byStatus(items.filter((item) => tags.includes(item.tag))),
+    })).filter((group) => group.items.length > 0),
   };
 }
 

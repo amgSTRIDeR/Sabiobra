@@ -39,7 +39,7 @@ const GROUP_HINT: Record<CriteriaGroup['level'], string> = {
 };
 
 /**
- * The Fit step: the verdict, then one line per check (eligibility, criteria, skills) with its
+ * The Fit step: the verdict, then two sides of lines (conditions and requirements, then criteria) with their
  * counts. The check that decides the verdict is open; the job's details close the step.
  */
 export function FitStep(props: { report: FitReport; notWritten?: string[]; last: boolean }) {
@@ -86,7 +86,7 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
       {(checks.eligibility !== null || checks.skills !== null) && (
         <Side title="Can you get it" hint="Their conditions and requirements, against your Background" score={sides.get}>
           {checks.eligibility !== null && (
-            <Check label="Eligibility" section={checks.eligibility} open={checks.open === 'eligibility'} line={lines.eligibility}>
+            <Check label="Conditions" section={checks.eligibility} open={checks.open === 'eligibility'} line={lines.eligibility}>
               <Items items={checks.eligibility.items} quoted />
             </Check>
           )}
@@ -188,7 +188,7 @@ function SkillsLine(props: {
       <summary className="check-head">
         {/* Soft marks only: the skills never decide the verdict. Not matched keeps an empty mark. */}
         {skills.skipped ? <span className="status status-neutral" aria-hidden="true" /> : <StatusIcon status={skills.mark} />}
-        <span className="check-label">Skills</span>
+        <span className="check-label">Requirements</span>
         <span className="check-sum">{skills.summary}</span>
         <Chevron />
       </summary>
@@ -300,11 +300,18 @@ function Chevron() {
 /** The requirements as items, not met first, and what the score means. */
 function SkillsBody({ skills }: { skills: SkillsCheck }) {
   if (skills.skipped) {
-    return <p className="check-note">Not matched: an eligibility condition or a dealbreaker is not met.</p>;
+    return <p className="check-note">Not matched: a condition or a dealbreaker is not met.</p>;
   }
   return (
     <>
-      <Items items={skills.items} />
+      {skills.groups.map((group) => (
+        <div key={group.label} className="check-group">
+          <p className="check-group-head">
+            <span className="check-group-name">{group.label}</span> {group.hint}
+          </p>
+          <Items items={group.items} grouped />
+        </div>
+      ))}
       <p className="check-note">
         Assessed on {Math.round(skills.coverage * 100)}% of the requirements by weight. The score above is how much of the job
         your background shows, not a hiring probability.

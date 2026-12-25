@@ -74,7 +74,7 @@ describe('fitChecks', () => {
     // A nice-to-have not met does not change the verdict: it is no bonus, not a cross on the line.
     expect(checks.criteria).toMatchObject({
       status: 'unclear',
-      summary: '1 nice to have · 1 met · 1 unclear',
+      summary: '1 nice to have missed · 1 met · 1 unclear',
       items: [
         { id: 'c3', status: 'not_met', soft: 'no_bonus', title: 'Salary stated', quote: 'Remote, LATAM', tag: 'Nice to have' },
         { id: 'c2', status: 'met', title: 'No relocation', detail: 'No such condition.', tag: 'Dealbreaker' },
@@ -117,7 +117,7 @@ describe('fitChecks', () => {
     expect(gap.criteria).toMatchObject({
       status: 'met',
       soft: 'gap',
-      summary: '1 gap · 1 nice to have · 1 met',
+      summary: '1 gap · 1 nice to have missed · 1 met',
       items: [
         { id: 'c2', soft: 'gap' },
         { id: 'c3', soft: 'no_bonus' },
@@ -134,7 +134,8 @@ describe('fitChecks', () => {
       missing: ['Kafka'],
       skipped: false,
       mark: 'gap',
-      summary: '1 gap · 1 nice to have · 1 met',
+      summary: '1 gap · 1 nice to have missed · 1 met',
+      groups: expect.any(Array),
       items: [
         {
           id: 'r2',
@@ -152,7 +153,7 @@ describe('fitChecks', () => {
           title: 'Go',
           quote: '',
           detail: 'Not in your background',
-          tag: 'Preferred',
+          tag: 'Nice to have',
           soft: 'no_bonus',
           sourceBlockIds: ['b3'],
         },
@@ -167,6 +168,13 @@ describe('fitChecks', () => {
         },
       ],
     });
+  });
+
+  it('groups the requirements as Required and Nice to have, each in the order of statuses', () => {
+    expect(checks.skills?.groups?.map((group) => [group.label, group.items.map((item) => item.id)])).toEqual([
+      ['Required', ['r2', 'r1']],
+      ['Nice to have', ['r3']],
+    ]);
   });
 
   it('marks a partly shown requirement and one the Background cannot tell as unclear, each with its reason', () => {
@@ -193,12 +201,12 @@ describe('fitChecks', () => {
 
     expect(skills(['matched', 'matched', 'not_evidenced'])).toMatchObject({
       mark: 'no_bonus',
-      summary: '1 nice to have · 2 met',
+      summary: '1 nice to have missed · 2 met',
     });
     expect(skills(['matched', 'matched', 'matched'])).toMatchObject({ mark: 'met', summary: '3 met' });
     expect(skills(['not_evidenced', 'partial', 'not_evidenced'])).toMatchObject({
       mark: 'gap',
-      summary: '1 gap · 1 nice to have · 1 unclear',
+      summary: '1 gap · 1 nice to have missed · 1 unclear',
     });
   });
 
@@ -304,6 +312,7 @@ describe('fitChecks', () => {
       skipped: true,
       mark: 'not_checked',
       summary: 'not matched',
+      groups: [],
       items: [],
     });
   });
