@@ -256,10 +256,7 @@ describe('parseFormAnswers', () => {
 
   // Found 2026-12-25 on real forms: the model typed into the field what the notes do not say.
   it.each([
-    [
-      "My notes don't record exact version numbers. I have 2.5 years of Angular work.",
-      'I have 2.5 years of Angular work.',
-    ],
+    ["My notes don't record exact version numbers. I have 2.5 years of Angular work.", 'I have 2.5 years of Angular work.'],
     [
       "I won't relocate abroad, so roles that require moving are out. My notes list no other excluded industries or technologies. I would discuss on-call duties and schedules case by case.",
       "I won't relocate abroad, so roles that require moving are out. I would discuss on-call duties and schedules case by case.",
