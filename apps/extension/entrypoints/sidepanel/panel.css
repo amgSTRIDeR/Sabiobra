@@ -353,17 +353,28 @@
  * The two sides of the fit (canvas page "Fit: two sides"): a question, what it compares and its
  * score, then its lines.
  */
+/*
+ * Each side as a card of its own (asked 2026-12-25): a neutral hairline frame and a head on a
+ * quiet band, so the two read as separate blocks; the verdict above keeps the only tint.
+ */
 .side {
+  box-sizing: border-box;
   width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
 }
 .side + .side {
-  margin-top: 8px;
+  margin-top: 10px;
 }
 .side-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-bottom: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface2) 55%, var(--surface));
 }
 .side-text {
   flex: 1;
@@ -377,7 +388,8 @@
   font-weight: 600;
 }
 .side-note {
-  margin: 8px 0 0;
+  margin: 0;
+  padding: 8px 12px 10px;
 }
 .side-hint,
 .side-none {
@@ -500,6 +512,13 @@
 }
 .check {
   border-bottom: 1px solid var(--line);
+}
+.side .checks {
+  border-top: none;
+  padding: 0 12px;
+}
+.side .check:last-child {
+  border-bottom: none;
 }
 .check-head {
   display: flex;
