@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ModelChoice, ProviderSettings } from '@sabiobra/contracts';
-import { z } from '@sabiobra/contracts/zod';
 import { ANTHROPIC_ORIGIN } from '@sabiobra/llm';
+import { useAutosave } from '@/hooks/use-autosave';
 import { CLAUDE_MODEL_SUGGESTIONS, modelAdvice } from '@/utils/model-advice';
 import { loadModel, saveModel } from '@/utils/model-setting';
 import { loadProviderSettings, originPattern, saveProviderSettings } from '@/utils/provider-setting';
+import { SaveStatus } from './SaveStatus';
 
 const ANTHROPIC_HOST = new URL(ANTHROPIC_ORIGIN).host;
 const RECOMMENDED = CLAUDE_MODEL_SUGGESTIONS[0].model;
@@ -17,16 +18,26 @@ export function ModelSettings() {
   const [draft, setDraft] = useState('');
   const [providers, setProviders] = useState<ProviderSettings>({});
   const [message, setMessage] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let disposed = false;
     void Promise.all([loadModel(browser.storage.local), loadProviderSettings(browser.storage.local)]).then(
-      ([model, loadedProviders]) => {
+      async ([model, loadedProviders]) => {
+        // With a key but no model yet, the recommended one is saved, as adding a key does: with no
+        // Save button there would be no way to keep the preselected one.
+        let chosen = model;
+        if (chosen === null && loadedProviders.anthropic !== undefined) {
+          chosen = { provider: 'anthropic', model: RECOMMENDED };
+          await saveModel(browser.storage.local, chosen);
+          if (!disposed) setMessage(`Model: ${RECOMMENDED}, the recommended one; you can choose another below.`);
+        }
         if (disposed) return;
-        setSaved(model);
+        setSaved(chosen);
         // Until a model is saved, the recommended one is preselected.
-        setDraft(model?.model ?? RECOMMENDED);
+        setDraft(chosen?.model ?? RECOMMENDED);
         setProviders(loadedProviders);
+        setLoaded(true);
       },
     );
     return () => {
@@ -36,17 +47,18 @@ export function ModelSettings() {
 
   const configured = providers.anthropic !== undefined;
 
-  const saveChosenModel = async () => {
-    const choice: ModelChoice = { provider: 'anthropic', model: draft.trim() };
-    try {
+  // A model picked from the list saves at once; a typed name saves when its field is left (plan N3).
+  const autosave = useAutosave({
+    value: draft.trim(),
+    ready: loaded,
+    delay: null,
+    save: async (model) => {
+      const choice: ModelChoice = { provider: 'anthropic', model };
       await saveModel(browser.storage.local, choice);
       setSaved(choice);
-      setMessage('Model saved.');
-    } catch (error) {
-      if (!(error instanceof z.ZodError)) throw error;
-      setMessage('Enter a model name.');
-    }
-  };
+    },
+    check: (model) => (model === '' ? 'Enter a model name.' : null),
+  });
 
   const saveKey = async (apiKey: string) => {
     // Requested first, while the click still counts as a user gesture.
@@ -84,12 +96,16 @@ export function ModelSettings() {
     <section aria-labelledby="model-heading">
       <h2 id="model-heading">Model</h2>
       <KeyForm configured={configured} onSave={(apiKey) => void saveKey(apiKey)} onRemove={() => void removeKey()} />
-      <fieldset>
+      <fieldset ref={autosave.area}>
         <legend>Claude model</legend>
         <select
           className="wide-input"
           value={suggested ? draft : OTHER}
-          onChange={(event) => setDraft(event.target.value === OTHER ? '' : event.target.value)}
+          onChange={(event) => {
+            const picked = event.target.value === OTHER ? '' : event.target.value;
+            setDraft(picked);
+            if (picked !== '') void autosave.commit(picked);
+          }}
           aria-label="Claude model"
         >
           {CLAUDE_MODEL_SUGGESTIONS.map(({ model, label }) => (
@@ -108,15 +124,8 @@ export function ModelSettings() {
             placeholder="Model name, for example claude-sonnet-5-5"
             aria-label="Claude model name"
           />
-        )}{' '}
-        <button
-          type="button"
-          className="primary"
-          onClick={() => void saveChosenModel()}
-          disabled={draft.trim() === (saved?.model ?? '')}
-        >
-          Save model
-        </button>
+        )}
+        <SaveStatus state={autosave.state} onUndo={() => void autosave.undo().then(setDraft)} />
         {draftChoice !== null &&
           modelAdvice(draftChoice).map((advice) => (
             <p key={advice.text}>

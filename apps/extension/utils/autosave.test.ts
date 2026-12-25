@@ -5,7 +5,7 @@ describe('Autosave', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  const setup = (options: { check?: (value: string) => string | null; fail?: boolean } = {}) => {
+  const setup = (options: { check?: (value: string) => string | null; fail?: boolean; delay?: number | null } = {}) => {
     const stored: string[] = [];
     const states: AutosaveState[] = [];
     const save = vi.fn(async (value: string) => {
@@ -15,7 +15,7 @@ describe('Autosave', () => {
     const autosave = new Autosave<string>('first', {
       save,
       ...(options.check && { check: options.check }),
-      delay: 800,
+      delay: options.delay === undefined ? 800 : options.delay,
       onState: (state) => states.push(state),
     });
     const last = () => states.at(-1);
@@ -144,5 +144,17 @@ describe('Autosave', () => {
     await autosave.flush();
     expect(stored).toEqual(['first edited', 'other edited']);
     expect(await autosave.undo()).toBe('other');
+  });
+
+  it('waits for a flush without a delay, as for a name half typed', async () => {
+    const { autosave, stored, last } = setup({ delay: null });
+
+    autosave.change('claude-son');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(stored).toEqual([]);
+    expect(last()?.status).toBe('pending');
+
+    await autosave.flush();
+    expect(stored).toEqual(['claude-son']);
   });
 });

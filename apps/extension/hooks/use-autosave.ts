@@ -15,6 +15,8 @@ export function useAutosave<T>(props: {
   item?: string;
   save: (value: T) => Promise<void>;
   check?: (value: T) => string | null;
+  /** Null saves only when a field is left, or on `commit`. */
+  delay?: number | null;
 }) {
   const { value, ready, item = '' } = props;
   const [state, setState] = useState<AutosaveState>(IDLE);
@@ -26,6 +28,7 @@ export function useAutosave<T>(props: {
     save: (next) => latest.current.save(next),
     check: (next) => latest.current.check?.(next) ?? null,
     onState: setState,
+    ...(props.delay !== undefined && { delay: props.delay }),
   });
   const controller = autosave.current;
 
@@ -75,6 +78,11 @@ export function useAutosave<T>(props: {
     area,
     /** Saves a waiting change now, as when a field loses focus; resolves once it is stored. */
     flush: () => controller.flush(),
+    /** Saves a chosen value at once, as a pick in a list. */
+    commit: (next: T) => {
+      controller.change(next);
+      return controller.flush();
+    },
     /** Stores the starting value again and returns it, for the editor to show. */
     undo: () => controller.undo(),
   };

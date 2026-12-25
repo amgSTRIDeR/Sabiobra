@@ -69,6 +69,18 @@ export function ProfilesSettings() {
     }
   };
 
+  // An unchanged name closes the field without a message; a refused one keeps it open with the reason.
+  const rename = async (id: string, name: string) => {
+    if (index.profiles.find((profile) => profile.id === id)?.name === name) {
+      setRenaming(null);
+      return;
+    }
+    await attempt(async () => {
+      await renameProfile(browser.storage.local, id, name);
+      setRenaming(null);
+    }, 'Renamed.');
+  };
+
   return (
     <section aria-labelledby="profiles-heading">
       <h2 id="profiles-heading">Profiles</h2>
@@ -82,28 +94,27 @@ export function ProfilesSettings() {
           if (renaming?.id === profile.id) {
             return (
               <li key={profile.id} className="profile-row">
+                {/* Saved when the field is left or on Enter (plan N3); Escape keeps the old name. */}
                 <input
                   type="text"
                   value={renaming.name}
                   maxLength={40}
                   aria-label="Profile name"
+                  // biome-ignore lint/a11y/noAutofocus: the field opens on Rename, for typing at once.
+                  autoFocus
                   onChange={(event) => setRenaming({ id: profile.id, name: event.target.value })}
-                />
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() =>
-                    void attempt(async () => {
-                      await renameProfile(browser.storage.local, profile.id, renaming.name);
+                  onBlur={() => void rename(profile.id, renaming.name)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void rename(profile.id, renaming.name);
+                    }
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
                       setRenaming(null);
-                    }, 'Renamed.')
-                  }
-                >
-                  Save
-                </button>
-                <button type="button" className="quiet" onClick={() => setRenaming(null)}>
-                  Cancel
-                </button>
+                    }
+                  }}
+                />
               </li>
             );
           }

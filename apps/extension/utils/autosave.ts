@@ -13,8 +13,8 @@ export interface AutosaveOptions<T> {
   save: (value: T) => Promise<void>;
   /** Why a value may not be saved, or null when it may; a value that fails is never stored. */
   check?: (value: T) => string | null;
-  /** How long typing pauses before a save, in ms. */
-  delay?: number;
+  /** How long typing pauses before a save, in ms; null saves only on `flush`, as for a name half typed. */
+  delay?: number | null;
   onState: (state: AutosaveState) => void;
 }
 
@@ -59,7 +59,8 @@ export class Autosave<T> {
     }
     this.next = { value };
     this.emit('pending', null);
-    this.timer = setTimeout(() => void this.flush(), this.options.delay ?? DELAY);
+    const delay = this.options.delay === undefined ? DELAY : this.options.delay;
+    if (delay !== null) this.timer = setTimeout(() => void this.flush(), delay);
   }
 
   /** Saves a waiting value now; resolves once it and any save before it are done. */
