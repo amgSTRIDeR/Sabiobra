@@ -1,0 +1,18 @@
+{
+  "description": "On-site posting in one city with no eligibility condition: the location and the work mode are the only facts about where the job is.",
+  "title": "Quantitative Python Developer",
+  "requirements": [
+    { "text": "5+ years of hands-on experience as a developer", "importance": "required", "evidence": "5+ years of hands-on experience as a developer" },
+    { "text": "Knowledge of Python and Linux", "importance": "required", "evidence": "Knowledge of Python and Linux" },
+    { "text": "Experience with pandas and Airflow", "importance": "required", "evidence": "Experience with pandas and Airflow" },
+    { "text": "Excellent written and spoken English", "importance": "required", "evidence": "Excellent written and spoken English" },
+    { "text": "Experience in finance", "importance": "preferred", "evidence": "Experience in finance" }
+  ],
+  "eligibility": [],
+  "notRequirements": [
+    "Build data pipelines and frameworks for strategy and performance analytics.",
+    "Work closely with researchers to turn their ideas into production code.",
+    "Private health insurance"
+  ],
+  "mustNotCapture": []
+}

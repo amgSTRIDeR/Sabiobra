@@ -5,7 +5,7 @@ import type { JobExtraction } from './extraction';
 import type { CriterionResult } from './fit';
 import { requirementRefs, type CandidateFact, type FitOptions } from './match';
 
-export const CRITERIA_PROMPT_VERSION = '0.4.5';
+export const CRITERIA_PROMPT_VERSION = '0.4.6';
 
 type Criteria = UserContext['criteria'];
 
@@ -78,6 +78,7 @@ const INSTRUCTIONS = `- status "met": the job clearly satisfies the criterion. C
 - Different conditions are not the same: a background check is not a security clearance, an office location is not a citizenship requirement, and a condition to already live somewhere is not a requirement to move there.
 - A criterion that applies only in some cases, such as "on-site jobs must be in Spain", is "met" when its case does not arise.
 - Use the candidate facts to judge criteria about the job seeker, such as their location or languages.
+- What the job seeker says they can do or accept, such as "I can work remotely for foreign companies" or "open to on-site work in Peru", asks nothing of the job: only the parts that limit it, with words such as "only", "must" or "not willing", can be "not_met". A job based in a place where the job seeker lives or may work meets a criterion about where they may work or are authorized to work: cite "location" and quote it.
 - A job whose eligibility conditions limit hiring to certain places does not allow work from elsewhere, remote or not. That is about where one may work from: a criterion about the work arrangement alone, such as working remotely or having no office days, is judged by workMode: cite "workMode" and quote its value exactly as given, such as remote or hybrid, onsite.
 - The stated location alone, such as "Brazil (Remote)" or "United States (Remote)", says where the job is listed, not where remote work is allowed from: a criterion about working from another place is "unclear" unless an eligibility condition or the location itself limits it with words such as "only". The company's headquarters is never such a limit.
 - quote: at most 20 words.

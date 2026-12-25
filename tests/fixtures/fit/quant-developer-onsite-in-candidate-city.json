@@ -1,0 +1,150 @@
+{
+  "description": "On-site job in the city where the candidate lives and may work, with no eligibility condition: criteria the candidate wrote about where they may work and how (authorization, office, residency) are met by the location, and saying they can also work remotely does not ask for remote work.",
+  "posting": "quant-developer-lima",
+  "extraction": {
+    "title": {
+      "text": "Quantitative Python Developer",
+      "sourceBlockIds": [
+        "b1"
+      ]
+    },
+    "company": {
+      "text": "Arcline Capital",
+      "sourceBlockIds": [
+        "b2"
+      ]
+    },
+    "workMode": {
+      "modes": [
+        "onsite"
+      ],
+      "sourceBlockIds": [
+        "b2"
+      ]
+    },
+    "location": {
+      "text": "Lima, Peru",
+      "sourceBlockIds": [
+        "b2"
+      ]
+    },
+    "employmentType": {
+      "text": "Full-time",
+      "sourceBlockIds": [
+        "b2"
+      ]
+    },
+    "schedule": null,
+    "salary": null,
+    "eligibility": [],
+    "requirements": [
+      {
+        "text": "5+ years of hands-on experience as a developer",
+        "importance": "required",
+        "category": "experience",
+        "sourceBlockIds": [
+          "b8"
+        ]
+      },
+      {
+        "text": "Knowledge of Python and Linux",
+        "importance": "required",
+        "category": "skill",
+        "sourceBlockIds": [
+          "b9"
+        ]
+      },
+      {
+        "text": "Experience with pandas and Airflow",
+        "importance": "required",
+        "category": "skill",
+        "sourceBlockIds": [
+          "b10"
+        ]
+      },
+      {
+        "text": "Excellent written and spoken English",
+        "importance": "required",
+        "category": "language",
+        "sourceBlockIds": [
+          "b11"
+        ]
+      },
+      {
+        "text": "Experience in finance",
+        "importance": "preferred",
+        "category": "experience",
+        "sourceBlockIds": [
+          "b13"
+        ]
+      }
+    ]
+  },
+  "aboutMe": "Software engineer based in Lima, Peru (UTC-5).\nAuthorized to work in Peru only. Open to local employment, international B2B contracts and Employer of Record (EOR).\nOpen to remote, hybrid and on-site work in Peru. No relocation abroad.\nExperience: 4 years of software development with TypeScript and Python.\nPython: pandas and data scripts for 2 years.\nLinux: daily development environment.\nLanguages: English C1, Spanish native.",
+  "matches": [
+    {
+      "expected": "partial",
+      "why": "4 years against 5+: fewer years is partial"
+    },
+    {
+      "expected": "matched",
+      "why": "Python is in the experience line and Linux is the daily environment"
+    },
+    {
+      "expected": [
+        "partial",
+        "not_evidenced"
+      ],
+      "why": "pandas is shown, Airflow is not"
+    },
+    {
+      "expected": [
+        "matched",
+        "partial"
+      ],
+      "why": "C1 is excellent for most readers; partial is defensible"
+    },
+    {
+      "expected": "not_evidenced",
+      "why": "No finance experience is listed"
+    }
+  ],
+  "eligibility": [
+    {
+      "expected": "meets",
+      "why": "The job is in Lima, where the candidate lives and may work"
+    }
+  ],
+  "criteria": [
+    {
+      "text": "I am based in Peru and must be able to work from Peru. Peru is part of LATAM, Latin America, South America and the Americas. These regions and worldwide remote opportunities are geographically compatible.",
+      "importance": "dealbreaker",
+      "expected": "met",
+      "why": "The job is in Lima, Peru"
+    },
+    {
+      "text": "I am open to remote, hybrid and fully on-site positions within Peru. I am not willing to relocate outside Peru or regularly attend an office in another country. Occasional international business travel is acceptable.",
+      "importance": "dealbreaker",
+      "expected": "met",
+      "why": "On-site in Lima is on-site within Peru"
+    },
+    {
+      "text": "I am legally authorized to work in Peru only. I can work remotely for foreign companies through international contractor, B2B or EOR arrangements. I do not require visa sponsorship to work from Peru.",
+      "importance": "dealbreaker",
+      "expected": "met",
+      "why": "The job is in Peru; working remotely is something the candidate can do, not a demand, so on-site does not conflict"
+    },
+    {
+      "text": "I reside in Peru. I do not hold US, EU, UK or Canadian citizenship or permanent residency. I am available for positions that do not require any of these specific legal statuses.",
+      "importance": "dealbreaker",
+      "expected": "met",
+      "why": "No eligibility condition asks for a citizenship or residency"
+    },
+    {
+      "text": "I prefer full-time employment or long-term paid contract positions.",
+      "importance": "important",
+      "expected": "met",
+      "why": "Employment type is full-time"
+    }
+  ]
+}
