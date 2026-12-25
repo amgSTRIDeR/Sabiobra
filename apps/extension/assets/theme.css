@@ -73,20 +73,11 @@ small {
   color: var(--muted);
 }
 
-/*
- * The header, the same on every tab: what a skill will read, then the site's access, at the two
- * ends of one line when they fit with a wide gap between them, else one under the other.
- */
+/* The header, the same on every tab: the active profile (asked 2026-12-25). */
 .header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 48px;
   padding: 10px 20px 8px;
-}
-.header .site-line {
-  margin: 0;
 }
 
 /* The panel's tabs under the header: they stay at the top while a tab scrolls, sideways when narrow. */

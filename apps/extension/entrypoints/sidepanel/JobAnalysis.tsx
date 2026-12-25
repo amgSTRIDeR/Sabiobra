@@ -116,8 +116,10 @@ export function JobAnalysis(props: {
   library: DocumentLibrary | null;
   /** Shows a tab of the panel, or a skill's screen: the skill with its ID, a new one with null. */
   onOpen: (view: PanelView, skillId?: string | null) => void;
+  /** What a skill reads and the tab's access, for the status line at the bottom. */
+  status?: ReactNode;
 }) {
-  const { tabId, ready, userContext, skills, library, onOpen } = props;
+  const { tabId, ready, userContext, skills, library, onOpen, status } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   /** The skill whose row asks whether to delete it. */
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -699,16 +701,14 @@ export function JobAnalysis(props: {
         </section>
       )}
       {/* Hidden while the form is shown; running a skill closes the form. */}
-      <section className="result" aria-label="Result" hidden={formRun !== null && !reviewing}>
+      {/* Nothing before the first run: the skills alone fill the tab (asked 2026-12-25). */}
+      <section className="result" aria-label="Result" hidden={state.status === 'idle' || (formRun !== null && !reviewing)}>
         {reviewing && (
           <p className="note">
             <button type="button" className="link" onClick={() => setReviewing(false)}>
               ← Back to the form
             </button>
           </p>
-        )}
-        {state.status === 'idle' && (
-          <TimelineStep mark="idle" title={<span className="placeholder">Results will appear here</span>} last />
         )}
         {/* One element for both, so that the ring keeps filling from reading the page on. */}
         {(state.status === 'reading' || state.status === 'analyzing') && (
@@ -819,23 +819,27 @@ export function JobAnalysis(props: {
           </>
         )}
       </section>
-      {resultFirst && (
-        <SkillDock
-          skills={skills ?? []}
-          open={dockOpen}
-          onToggle={() => setDockOpen(!dockOpen)}
-          blocked={blocked}
-          disabled={cannotStart}
-          formDisabled={tabId === null || working || busyElsewhere}
-          onRun={runFromDock}
-          onForm={() => {
-            setDockOpen(false);
-            readForm();
-          }}
-        >
-          {skillsZone}
-        </SkillDock>
-      )}
+      {/* The bottom of Run: the dock under a result, then the status line. */}
+      <div className="run-footer">
+        {resultFirst && (
+          <SkillDock
+            skills={skills ?? []}
+            open={dockOpen}
+            onToggle={() => setDockOpen(!dockOpen)}
+            blocked={blocked}
+            disabled={cannotStart}
+            formDisabled={tabId === null || working || busyElsewhere}
+            onRun={runFromDock}
+            onForm={() => {
+              setDockOpen(false);
+              readForm();
+            }}
+          >
+            {skillsZone}
+          </SkillDock>
+        )}
+        {status && <div className="status-bar">{status}</div>}
+      </div>
     </>
   );
 }

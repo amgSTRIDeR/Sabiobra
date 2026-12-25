@@ -282,12 +282,6 @@
 .result {
   padding-top: 20px;
 }
-.placeholder {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--faint);
-}
 
 /* The result timeline: a dot per step on a thin line. */
 .step {
@@ -1948,29 +1942,87 @@ textarea.form-value {
   text-align: left;
   overflow-wrap: anywhere;
 }
-/* The active profile in the header (ADR 0011): a plain select, quiet as the scope line it sits on. */
+/*
+ * The active profile in the header (ADR 0011), set apart since 2026-12-25: an icon on a tile, a
+ * faint label and the name in a large select, so the profile in use is never in doubt.
+ */
+.profile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+}
+.profile-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--surface2);
+  color: var(--cue);
+}
+.profile-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
 .profile-select {
-  font: inherit;
-  font-weight: 600;
-  color: var(--text);
-  background: transparent;
-  padding: 1px 4px;
+  min-width: 0;
+  max-width: 70%;
+  padding: 4px 8px;
   border: 1px solid var(--line);
-  border-radius: 7px;
-  max-width: 60%;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+.profile-select:hover:not(:disabled) {
+  border-color: var(--cue);
 }
 /*
  * Layout A of the Run tab (asked 2026-12-25): under a result, the skills sit in a dock stuck to the
  * bottom, a row of tiles; "All skills" opens the full list above the row, scrolling on its own.
  */
-.dock {
+/* The bottom of Run, stuck to the panel's edge: the dock under a result, then the status line. */
+.run-footer {
   position: sticky;
   bottom: -24px;
   z-index: 3;
   margin: 18px -20px -24px;
-  border-top: 1px solid var(--line);
   background: var(--surface);
+}
+.run-footer:not(:empty) {
+  border-top: 1px solid var(--line);
   box-shadow: 0 -6px 14px color-mix(in srgb, var(--bg) 70%, transparent);
+}
+/* What a skill reads and, for this visit only, the access, quiet and small (asked 2026-12-25). */
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 6px 20px 10px;
+}
+.dock + .status-bar {
+  border-top: 1px solid var(--line);
+}
+.status-bar .site-line {
+  min-height: 0;
+  margin: 0;
+}
+.status-bar .site-button {
+  height: 26px;
+}
+.status-bar .scope-line {
+  font-size: 12.5px;
 }
 .dock-full {
   max-height: 60vh;

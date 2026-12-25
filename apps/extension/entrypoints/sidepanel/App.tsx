@@ -75,12 +75,6 @@ export function App() {
         {profiles !== undefined && profiles !== 'unreadable' && (
           <ProfileLine index={profiles} canSwitch={running === null} onManage={() => open('profile')} />
         )}
-        {accessShown === 'skills' && access.status === 'granted' && (
-          <>
-            <ScopeLine selected={selected} />
-            <SiteLine key={access.site ?? 'none'} access={access} />
-          </>
-        )}
       </Header>
       {profiles === 'unreadable' && <p role="alert">Your profiles could not be read. They were left unchanged.</p>}
       <AppTabs view={view} onOpen={open} />
@@ -100,6 +94,14 @@ export function App() {
             skills={skills === 'unreadable' ? null : skills}
             library={library === 'unreadable' ? null : library}
             onOpen={open}
+            status={
+              access.status === 'granted' && (
+                <>
+                  <ScopeLine selected={selected} />
+                  <SiteLine key={access.site ?? 'none'} access={access} />
+                </>
+              )
+            }
           />
         )}
       </main>
@@ -226,7 +228,11 @@ function AccessAsk() {
   );
 }
 
-/** In the header: whether the site is always allowed, with the way to change it. */
+/**
+ * In the status line: access for this visit only, with "Always allow" when it can be. A site allowed
+ * for good, alone or with all sites, says nothing (asked 2026-12-25): Settings → Allowed sites list
+ * and remove them.
+ */
 function SiteLine(props: { access: Extract<PageAccess, { status: 'granted' }> }) {
   const { access } = props;
   const [refused, setRefused] = useState(false);
@@ -241,33 +247,7 @@ function SiteLine(props: { access: Extract<PageAccess, { status: 'granted' }> })
 
   const site = access.site;
   const host = new URL(site.slice(0, -1)).host;
-  if (access.everywhere) {
-    return (
-      <p className="site-line">
-        <span className="site-dot site-dot-on" aria-hidden="true" />
-        <span>
-          <span className="site-host">{host}</span> · all sites allowed
-        </span>
-      </p>
-    );
-  }
-  if (access.allowed) {
-    // The panel follows the removal through permissions.onRemoved; this visit keeps its one-time access.
-    const remove = () => void browser.permissions.remove({ origins: [site] });
-    return (
-      <p className="site-line">
-        <span className="site-dot site-dot-on" aria-hidden="true" />
-        <span>
-          <span className="site-host">{host}</span> · always allowed
-        </span>
-        <Tooltip text="Later visits will need a click on the icon again.">
-          <button type="button" className="site-button site-remove" onClick={remove}>
-            Remove
-          </button>
-        </Tooltip>
-      </p>
-    );
-  }
+  if (access.allowed) return null;
   const allow = () => {
     // Called straight from the click: Chrome asks only during a user gesture.
     void browser.permissions.request({ origins: [site] }).then((granted) => setRefused(!granted));
