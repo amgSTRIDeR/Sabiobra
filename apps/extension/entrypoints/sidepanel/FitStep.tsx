@@ -59,21 +59,24 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
       {view === null ? (
         <p className="note">No verdict: add a background in Profile, or criteria to the skill.</p>
       ) : (
-        <span className={`verdict-text verdict-${view.mark}`} role="status">
-          {view.text}
-        </span>
-      )}
-      {reason !== null && <ReasonLine reason={reason} onOpen={openLine} />}
-      {checks.stop !== null && (checks.stop.after !== null || notWritten.length > 0) && (
-        <div className="stop">
-          {checks.stop.after !== null && <p className="check-note">{checks.stop.after}</p>}
-          {notWritten.length > 0 && (
-            <p className="check-note">
-              No {notWritten.join(', ')} written: this skill stops when the job is not a fit. Turn off “Stop when the job is not a
-              fit” in the skill to write {notWritten.length === 1 ? 'it' : 'them'} anyway.
-            </p>
+        // The conclusion as a block of its own, set apart from the sides that explain it.
+        <section className={`verdict-box verdict-box-${view.mark}`} aria-label="Verdict">
+          <span className={`verdict-text verdict-${view.mark}`} role="status">
+            {view.text}
+          </span>
+          {reason !== null && <ReasonLine reason={reason} onOpen={openLine} />}
+          {checks.stop !== null && (checks.stop.after !== null || notWritten.length > 0) && (
+            <div className="stop">
+              {checks.stop.after !== null && <p className="check-note">{checks.stop.after}</p>}
+              {notWritten.length > 0 && (
+                <p className="check-note">
+                  No {notWritten.join(', ')} written: this skill stops when the job is not a fit. Turn off “Stop when the job is
+                  not a fit” in the skill to write {notWritten.length === 1 ? 'it' : 'them'} anyway.
+                </p>
+              )}
+            </div>
           )}
-        </div>
+        </section>
       )}
       {(checks.eligibility !== null || checks.skills !== null || (view !== null && checks.conditionsNeedBackground)) && (
         <Side
