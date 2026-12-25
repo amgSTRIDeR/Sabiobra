@@ -319,6 +319,35 @@ html:root[data-view="settings"][data-theme="day"] {
   font-size: 12.5px;
   white-space: nowrap;
 }
+/* Criteria by topic: the topic's name, quiet, then its criteria; a topic without them says so. */
+.settings .criteria-topic {
+  margin-top: 12px;
+}
+.settings .topic-head {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.settings .topic-head small {
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--faint);
+}
+/* A criterion's topic, picked from its words: a small quiet select under its text. */
+.settings .crit-text > select.criterion-topic {
+  align-self: flex-start;
+  min-height: 0;
+  margin: 0 0 6px 10px;
+  padding: 1px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--faint);
+  font-size: 12px;
+}
 .settings .legend-hint {
   margin: 0 0 10px;
   color: var(--faint);

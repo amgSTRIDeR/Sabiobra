@@ -13,14 +13,12 @@ const item = (id: string, status: CheckStatus): CheckItem => ({
 const section = (items: CheckItem[]): CheckSection => ({ status: 'met', summary: '', items });
 
 function checks(parts: { eligibility?: CheckItem[]; dealbreaker?: CheckItem[]; important?: CheckItem[] }): FitChecks {
-  const groups = [
-    { level: 'dealbreaker' as const, label: 'Dealbreaker', items: parts.dealbreaker ?? [] },
-    { level: 'important' as const, label: 'Important', items: parts.important ?? [] },
-  ].filter((group) => group.items.length > 0);
+  const criteria = [...(parts.dealbreaker ?? []), ...(parts.important ?? [])];
   return {
     eligibility: parts.eligibility === undefined ? null : section(parts.eligibility),
-    criteria: groups.length === 0 ? null : { ...section(groups.flatMap((group) => group.items)), groups },
+    criteria: criteria.length === 0 ? null : section(criteria),
     skills: null,
+    topics: null,
     stop: null,
     open: null,
   };

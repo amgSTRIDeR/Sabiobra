@@ -36,6 +36,12 @@ describe('userContextSchema', () => {
     expect(userContextSchema.parse({ ...valid, criteria: [criterion] }).criteria[0]).toEqual(criterion);
   });
 
+  it('accepts a criterion with the topic the user chose, and refuses a topic it does not know', () => {
+    const criterion = { text: 'The posting states the salary', importance: 'nice_to_have', topic: 'money' };
+    expect(userContextSchema.parse({ ...valid, criteria: [criterion] }).criteria[0]).toEqual(criterion);
+    expect(() => userContextSchema.parse({ ...valid, criteria: [{ ...criterion, topic: 'travel' }] })).toThrow();
+  });
+
   it('accepts a criterion with a short title, trimmed, and one without', () => {
     const criteria = [
       { title: '  Fully remote ', text: 'Fully remote work, with no office days', importance: 'important' },

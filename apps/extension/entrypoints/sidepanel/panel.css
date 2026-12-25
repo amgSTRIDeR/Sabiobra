@@ -376,6 +376,9 @@
   font-size: 14.5px;
   font-weight: 600;
 }
+.side-note {
+  margin: 8px 0 0;
+}
 .side-hint,
 .side-none {
   font-size: 12.5px;
@@ -484,6 +487,18 @@
   gap: 4px 8px;
   font-size: 13.5px;
   color: var(--muted);
+}
+/* A topic without criteria: no mark, no chevron, in the faint colour. */
+.check-quiet .check-head {
+  cursor: default;
+}
+.check-quiet .check-label,
+.check-quiet .check-sum {
+  font-weight: 400;
+  color: var(--faint);
+}
+.status-none {
+  width: 16px;
 }
 .check-chevron {
   flex: none;

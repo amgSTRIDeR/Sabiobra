@@ -92,11 +92,30 @@ describe('fitChecks', () => {
     expect(checks.criteria).not.toHaveProperty('soft');
   });
 
-  it('groups criteria by level, dealbreakers first, each in the order of statuses', () => {
-    expect(checks.criteria?.groups?.map((group) => [group.level, group.label, group.items.map((item) => item.id)])).toEqual([
-      ['dealbreaker', 'Dealbreaker', ['c2', 'c1']],
-      ['nice_to_have', 'Nice to have', ['c3']],
+  it('gives each topic a line, its criteria with their levels, a topic without criteria a quiet one', () => {
+    expect(
+      checks.topics?.map(({ topic, label, section, open }) => [
+        topic,
+        label,
+        section?.summary ?? null,
+        section?.items.map((item) => item.id) ?? [],
+        open,
+      ]),
+    ).toEqual([
+      ['format', 'Format', null, [], false],
+      ['contract', 'Contract', '1 unclear', ['c1'], true],
+      ['money', 'Money', '1 nice to have missed', ['c3'], false],
+      ['schedule', 'Schedule', null, [], false],
+      ['role', 'Role and company', null, [], false],
+      ['other', 'Other', '1 met', ['c2'], false],
     ]);
+    expect(checks.topics?.[1]?.section?.items[0]?.tag).toBe('Dealbreaker');
+  });
+
+  it('leaves Other out when no criterion is in it, and has no topics without criteria', () => {
+    const own = fitChecks({ ...report, criteria: [report.criteria[0]!], criteriaResults: [report.criteriaResults[0]!] });
+    expect(own.topics?.map(({ topic }) => topic)).toEqual(['format', 'contract', 'money', 'schedule', 'role']);
+    expect(fitChecks({ ...report, criteria: [], criteriaResults: [] }).topics).toBeNull();
   });
 
   it('calls an important criterion not met a gap, and marks the line with it when no dealbreaker needs a look', () => {
@@ -124,7 +143,6 @@ describe('fitChecks', () => {
         { id: 'c1', status: 'met' },
       ],
     });
-    expect(gap.criteria?.groups?.map((group) => group.level)).toEqual(['dealbreaker', 'important', 'nice_to_have']);
   });
 
   it('lists the requirements as items, gaps first and required before preferred, with the Background behind each', () => {

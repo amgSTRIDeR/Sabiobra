@@ -14,11 +14,12 @@ export {
   criterionImportanceSchema,
   criterionRuleSchema,
   criterionSchema,
+  criterionTopicSchema,
   EMPTY_USER_CONTEXT,
   ruleConditionSchema,
   userContextSchema,
 } from './user-context';
-export type { CriterionImportance, CriterionRule, RuleCondition, UserContext } from './user-context';
+export type { CriterionImportance, CriterionRule, CriterionTopic, RuleCondition, UserContext } from './user-context';
 export {
   effortSchema,
   modelChoiceKey,

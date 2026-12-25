@@ -6,9 +6,10 @@ import {
   type RequirementImportance,
   type RequirementMatch,
 } from '@sabiobra/job-analyzer';
-import type { CriterionImportance } from '@sabiobra/contracts';
+import type { CriterionImportance, CriterionTopic } from '@sabiobra/contracts';
 import type { FitReport } from './check-fit';
 import { IMPORTANCE_MARK } from './criterion-importance';
+import { CRITERION_TOPICS, topicOf } from './criterion-topics';
 
 export type CheckStatus = 'met' | 'unclear' | 'not_met' | 'not_checked';
 
@@ -36,11 +37,13 @@ export interface CheckItem {
 
 export type SoftMark = 'gap' | 'no_bonus';
 
-/** The criteria of one level, under its name in the Fit step. */
-export interface CriteriaGroup {
-  level: Exclude<CriterionImportance, 'off'>;
+/** The criteria of one topic as a line of the Fit step; a topic without criteria has no section. */
+export interface TopicLine {
+  topic: CriterionTopic;
   label: string;
-  items: CheckItem[];
+  section: CheckSection | null;
+  /** It holds what decides the verdict, so it is shown open. */
+  open: boolean;
 }
 
 /** One line of the Fit step: what it adds to the verdict, its counts, and its items. */
@@ -51,8 +54,6 @@ export interface CheckSection {
   soft?: SoftMark;
   summary: string;
   items: CheckItem[];
-  /** The criteria by level, dealbreakers first; only on the criteria line. */
-  groups?: CriteriaGroup[];
 }
 
 export interface SkillsCheck {
@@ -88,6 +89,8 @@ export interface FitChecks {
   eligibility: CheckSection | null;
   criteria: CheckSection | null;
   skills: SkillsCheck | null;
+  /** The criteria as a line per topic; null without criteria. */
+  topics: TopicLine[] | null;
   /** What made the job not a fit, and what was not checked after it; null otherwise. */
   stop: FitStop | null;
   /** The check that decides the verdict, shown open; the skills when the job fits. */
@@ -193,11 +196,8 @@ function eligibilitySection(report: FitReport): CheckSection | null {
   return { status: worst(items.map((item) => item.status)), summary: summary(items), items: byStatus(items) };
 }
 
-const LEVELS = ['dealbreaker', 'important', 'nice_to_have'] as const;
-
-function criteriaSection(report: FitReport): CheckSection | null {
-  if (report.criteria.length === 0) return null;
-  const items = report.criteriaResults.map((result, index): CheckItem => {
+function criteriaItems(report: FitReport): CheckItem[] {
+  return report.criteriaResults.map((result, index): CheckItem => {
     const criterion = report.criteria[index];
     const soft = softOf(criterionMark(result.status, criterion?.importance));
     return {
@@ -212,23 +212,41 @@ function criteriaSection(report: FitReport): CheckSection | null {
       sourceBlockIds: sourceBlockIdsOf(report.extraction, result.sources),
     };
   });
-  // Only what can rule the job out marks the line; soft marks show when nothing worse is there.
+}
+
+/** A line of criteria: only what can rule the job out marks it; soft marks show when nothing worse is there. */
+function criteriaLine(items: CheckItem[]): CheckSection {
   const hard = items.filter((item) => item.soft === undefined);
   const status = worst(hard.map((item) => item.status));
   const softest = items.some((item) => item.soft === 'gap') ? 'gap' : items.some((item) => item.soft) ? 'no_bonus' : null;
-  const levelOf = (index: number) => report.criteria[index]?.importance;
-  const groups = LEVELS.map((level) => ({
-    level,
-    label: IMPORTANCE_MARK[level].label,
-    items: byStatus(items.filter((_, index) => levelOf(index) === level)),
-  })).filter((group) => group.items.length > 0);
   return {
     status,
     ...(status === 'met' && softest !== null && { soft: softest }),
     summary: summary(items),
     items: byStatus(items),
-    groups,
   };
+}
+
+function criteriaSection(report: FitReport): CheckSection | null {
+  return report.criteria.length === 0 ? null : criteriaLine(criteriaItems(report));
+}
+
+/**
+ * A line per topic, in the panel's order (canvas page "Fit: two sides"): a topic without criteria
+ * stays as a quiet line, Other only when a criterion is in it.
+ */
+function topicLines(report: FitReport, open: boolean, reason: string | undefined): TopicLine[] | null {
+  if (report.criteria.length === 0) return null;
+  const items = criteriaItems(report);
+  const topicAt = (index: number) => {
+    const criterion = report.criteria[index];
+    return criterion === undefined ? 'other' : topicOf(criterion);
+  };
+  return CRITERION_TOPICS.flatMap(({ id, label }): TopicLine[] => {
+    const own = items.filter((_, index) => topicAt(index) === id);
+    if (own.length === 0) return id === 'other' ? [] : [{ topic: id, label, section: null, open: false }];
+    return [{ topic: id, label, section: criteriaLine(own), open: open && own.some((item) => item.id === reason) }];
+  });
 }
 
 const REQUIREMENT_TAG: Record<RequirementImportance, string | undefined> = {
@@ -339,5 +357,5 @@ export function fitChecks(report: FitReport): FitChecks {
     report.verdict?.verdict === 'not_a_fit' && reasonItem !== undefined
       ? { reason: reasonItem, after: notCheckedAfter(criteria, skills) }
       : null;
-  return { eligibility, criteria, skills, stop, open };
+  return { eligibility, criteria, skills, topics: topicLines(report, open === 'criteria', reason), stop, open };
 }

@@ -6,7 +6,6 @@ import {
   type CheckItem,
   type CheckSection,
   type CheckStatus,
-  type CriteriaGroup,
   fitChecks,
   type SkillsCheck,
   type SoftMark,
@@ -29,13 +28,6 @@ const STATUS_TEXT: Record<CheckStatus | SoftMark, string> = {
   not_checked: 'not checked',
   gap: 'gap',
   no_bonus: 'nice to have',
-};
-
-/** What each level means for the verdict and the score, under its name. */
-const GROUP_HINT: Record<CriteriaGroup['level'], string> = {
-  dealbreaker: 'decides the verdict',
-  important: 'lowers the score',
-  nice_to_have: 'a small plus',
 };
 
 /**
@@ -97,23 +89,28 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
           )}
         </Side>
       )}
-      {checks.criteria !== null && (
-        <Side title="Does it suit you" hint="Your criteria, against the posting" score={sides.suit}>
-          {checks.criteria !== null && (
-            <Check label="Criteria" section={checks.criteria} open={checks.open === 'criteria'} line={lines.criteria}>
-              {(checks.criteria.groups ?? []).map((group) => (
-                <div key={group.level} className="check-group">
-                  <p className="check-group-head">
-                    <span className="check-group-name">{group.label}</span> {GROUP_HINT[group.level]}
-                  </p>
-                  <Items items={group.items} grouped />
+      {checks.topics !== null && (
+        <Side
+          title="Does it suit you"
+          hint="Your criteria, against the posting, by topic"
+          score={sides.suit}
+          note="Only dealbreakers decide the verdict; important and nice to have lower the score. Reasons are written by the model; check them against the sources."
+        >
+          {checks.topics.map(({ topic, label, section, open }) =>
+            section === null ? (
+              // A topic without criteria stays as a quiet line, so the user sees what is not asked.
+              <div key={topic} className="check check-quiet">
+                <div className="check-head">
+                  <span className="status status-none" aria-hidden="true" />
+                  <span className="check-label">{label}</span>
+                  <span className="check-sum">no criteria</span>
                 </div>
-              ))}
-              <p className="check-note">
-                Only dealbreakers decide the verdict; important and nice to have lower the score. Reasons are written by the
-                model; check them against the sources.
-              </p>
-            </Check>
+              </div>
+            ) : (
+              <Check key={topic} label={label} section={section} open={open} line={open ? lines.criteria : undefined}>
+                <Items items={section.items} />
+              </Check>
+            ),
           )}
         </Side>
       )}
@@ -129,8 +126,8 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
  * One side of the fit (canvas page "Fit: two sides"): a question, what it compares, its score as a
  * neutral bar, never in the verdict's colour, then its lines.
  */
-function Side(props: { title: string; hint: string; score: SideScore; children: ReactNode }) {
-  const { title, hint, score, children } = props;
+function Side(props: { title: string; hint: string; score: SideScore; note?: string; children: ReactNode }) {
+  const { title, hint, score, note, children } = props;
   return (
     <section className="side" aria-label={title}>
       <div className="side-head">
@@ -150,6 +147,7 @@ function Side(props: { title: string; hint: string; score: SideScore; children: 
         )}
       </div>
       <div className="checks">{children}</div>
+      {note !== undefined && <p className="check-note side-note">{note}</p>}
     </section>
   );
 }
@@ -159,7 +157,7 @@ function Check(props: {
   label: string;
   section: CheckSection;
   open: boolean;
-  line: RefObject<HTMLDetailsElement | null>;
+  line?: RefObject<HTMLDetailsElement | null> | undefined;
   children: ReactNode;
 }) {
   const { label, section, open, line, children } = props;

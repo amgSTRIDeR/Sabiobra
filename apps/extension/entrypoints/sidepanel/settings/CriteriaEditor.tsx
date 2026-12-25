@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { CriterionImportance, CriterionRule, UserContext } from '@sabiobra/contracts';
+import type { CriterionImportance, CriterionRule, CriterionTopic, UserContext } from '@sabiobra/contracts';
 import { IMPORTANCE_MARK, nextImportance } from '@/utils/criterion-importance';
 import { CRITERION_TEMPLATES } from '@/utils/criterion-templates';
+import { CRITERION_TOPICS, topicOf } from '@/utils/criterion-topics';
 import { copyCriteria } from '@/utils/skill-criteria';
 
 type Criteria = UserContext['criteria'];
@@ -18,10 +19,18 @@ interface CriterionRow {
   importance: CriterionImportance;
   /** Set by a template; its text is fixed so that it keeps saying what the rule checks. */
   rule?: CriterionRule;
+  /** The topic the user chose, or a ready criterion's; saved with it. */
+  topic?: CriterionTopic;
+  /**
+   * The topic it is shown under: picked from the words when the row is read or left, so a row does
+   * not jump to another topic while the user types.
+   */
+  place: CriterionTopic;
 }
 
 let nextKey = 0;
-const toRows = (criteria: Criteria): CriterionRow[] => criteria.map((criterion) => ({ key: nextKey++, ...criterion }));
+const toRows = (criteria: Criteria): CriterionRow[] =>
+  criteria.map((criterion) => ({ key: nextKey++, ...criterion, place: topicOf(criterion) }));
 /** The criteria to save: an empty row is one being written, not a criterion. */
 const toCriteria = (rows: CriterionRow[]): Criteria =>
   rows
@@ -31,6 +40,7 @@ const toCriteria = (rows: CriterionRow[]): Criteria =>
       text: row.text.trim(),
       importance: row.importance,
       ...(row.rule && { rule: row.rule }),
+      ...(row.topic && { topic: row.topic }),
     }));
 
 /**
@@ -66,60 +76,91 @@ export function CriteriaEditor(props: {
     <>
       <p className="legend-hint">Checked when this skill checks fit. Click a level to change it.</p>
       {rows.length === 0 && <p>No criteria yet. Add your own, or a ready one below.</p>}
-      {rows.map((row) => (
-        <div key={row.key} className={row.importance === 'off' ? 'critbox off-row' : 'critbox'}>
-          <div className="crit-text">
-            <input
-              type="text"
-              className="criterion-title"
-              value={row.title ?? ''}
-              onChange={(event) => updateRow(row.key, { title: event.target.value })}
-              maxLength={MAX_TITLE}
-              placeholder="Title, optional"
-              aria-label="Criterion title"
-              title="A short name for results; the check reads only the criterion below it."
-            />
-            {/* One line of text that wraps, so a long criterion shows in full; Enter adds no line break. */}
-            <textarea
-              className="criterion-input"
-              rows={1}
-              value={row.text}
-              onChange={(event) => updateRow(row.key, { text: event.target.value.replace(/\s*\n\s*/g, ' ') })}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.preventDefault();
-              }}
-              maxLength={MAX_CRITERION}
-              placeholder="Remote work from Poland is allowed"
-              aria-label="Criterion"
-              readOnly={row.rule !== undefined}
-              title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : undefined}
-            />
-          </div>
-          <button
-            type="button"
-            className={`mark level mark-${IMPORTANCE_MARK[row.importance].bars}`}
-            onClick={() => updateRow(row.key, { importance: nextImportance(row.importance) })}
-            aria-label={`Importance: ${IMPORTANCE_MARK[row.importance].label}. Change`}
-            title={`${IMPORTANCE_MARK[row.importance].label}: ${IMPORTANCE_MARK[row.importance].meaning}. Click to change`}
-          >
-            <Bars count={IMPORTANCE_MARK[row.importance].bars} />
-            {IMPORTANCE_MARK[row.importance].label}
-          </button>
-          <button
-            type="button"
-            className="quiet icon"
-            aria-label="Remove criterion"
-            title="Remove"
-            onClick={() => change(rows.filter((r) => r.key !== row.key))}
-          >
-            ×
-          </button>
-        </div>
-      ))}
+      {rows.length > 0 &&
+        CRITERION_TOPICS.map(({ id, label }) => {
+          const own = rows.filter((row) => row.place === id);
+          // A topic without criteria stays as a quiet line; Other shows only when it holds one.
+          if (own.length === 0 && id === 'other') return null;
+          return (
+            <div key={id} className="criteria-topic">
+              <p className="topic-head">
+                {label}
+                {own.length === 0 && <small> · none</small>}
+              </p>
+              {own.map((row) => (
+                <div key={row.key} className={row.importance === 'off' ? 'critbox off-row' : 'critbox'}>
+                  <div className="crit-text">
+                    <input
+                      type="text"
+                      className="criterion-title"
+                      value={row.title ?? ''}
+                      onChange={(event) => updateRow(row.key, { title: event.target.value })}
+                      maxLength={MAX_TITLE}
+                      placeholder="Title, optional"
+                      aria-label="Criterion title"
+                      title="A short name for results; the check reads only the criterion below it."
+                    />
+                    {/* One line of text that wraps, so a long criterion shows in full; Enter adds no line break. */}
+                    <textarea
+                      className="criterion-input"
+                      rows={1}
+                      value={row.text}
+                      onChange={(event) => updateRow(row.key, { text: event.target.value.replace(/\s*\n\s*/g, ' ') })}
+                      onBlur={() => updateRow(row.key, { place: topicOf(row) })}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') event.preventDefault();
+                      }}
+                      maxLength={MAX_CRITERION}
+                      placeholder="Remote work from Poland is allowed"
+                      aria-label="Criterion"
+                      readOnly={row.rule !== undefined}
+                      title={row.rule ? 'Checked by code, without a model; its text cannot be changed.' : undefined}
+                    />
+                    <select
+                      className="criterion-topic"
+                      value={row.place}
+                      onChange={(event) => {
+                        const topic = event.target.value as CriterionTopic;
+                        updateRow(row.key, { topic, place: topic });
+                      }}
+                      aria-label="Topic"
+                      title="Picked from the words; change it to show the criterion under another topic."
+                    >
+                      {CRITERION_TOPICS.map(({ id, label }) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    className={`mark level mark-${IMPORTANCE_MARK[row.importance].bars}`}
+                    onClick={() => updateRow(row.key, { importance: nextImportance(row.importance) })}
+                    aria-label={`Importance: ${IMPORTANCE_MARK[row.importance].label}. Change`}
+                    title={`${IMPORTANCE_MARK[row.importance].label}: ${IMPORTANCE_MARK[row.importance].meaning}. Click to change`}
+                  >
+                    <Bars count={IMPORTANCE_MARK[row.importance].bars} />
+                    {IMPORTANCE_MARK[row.importance].label}
+                  </button>
+                  <button
+                    type="button"
+                    className="quiet icon"
+                    aria-label="Remove criterion"
+                    title="Remove"
+                    onClick={() => change(rows.filter((r) => r.key !== row.key))}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          );
+        })}
       <div className="actions">
         <button
           type="button"
-          onClick={() => change([...rows, { key: nextKey++, text: '', importance: 'important' }])}
+          onClick={() => change([...rows, { key: nextKey++, text: '', importance: 'important', place: 'other' }])}
           disabled={rows.length >= MAX_CRITERIA}
         >
           Add criterion
@@ -146,21 +187,29 @@ export function CriteriaEditor(props: {
       {templates.length > 0 && (
         <div className="suggestions">
           <p className="legend-hint">Ready criteria, not in your list yet. Click one to add it.</p>
-          <div className="actions">
-            {templates.map((criterion) => (
-              <button
-                key={criterion.text}
-                type="button"
-                className="suggestion"
-                onClick={() => change([...rows, { key: nextKey++, ...criterion }])}
-                disabled={rows.length >= MAX_CRITERIA}
-                title={`Adds "${criterion.text}" as ${IMPORTANCE_MARK[criterion.importance].label}${criterion.rule ? ', checked by code without a model' : ''}`}
-              >
-                {criterion.title}
-                <Bars count={IMPORTANCE_MARK[criterion.importance].bars} />
-              </button>
-            ))}
-          </div>
+          {CRITERION_TOPICS.map(({ id, label }) => {
+            const own = templates.filter((criterion) => topicOf(criterion) === id);
+            return own.length === 0 ? null : (
+              <div key={id} className="criteria-topic">
+                <p className="topic-head">{label}</p>
+                <div className="actions">
+                  {own.map((criterion) => (
+                    <button
+                      key={criterion.text}
+                      type="button"
+                      className="suggestion"
+                      onClick={() => change([...rows, { key: nextKey++, ...criterion, place: topicOf(criterion) }])}
+                      disabled={rows.length >= MAX_CRITERIA}
+                      title={`Adds "${criterion.text}" as ${IMPORTANCE_MARK[criterion.importance].label}${criterion.rule ? ', checked by code without a model' : ''}`}
+                    >
+                      {criterion.title}
+                      <Bars count={IMPORTANCE_MARK[criterion.importance].bars} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </>
