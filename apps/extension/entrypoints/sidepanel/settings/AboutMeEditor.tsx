@@ -79,8 +79,8 @@ export function AboutMeEditor(props: {
       <SaveStatus state={autosave.state} onUndo={() => void autosave.undo().then((value) => setAboutMe(value.aboutMe))} />
       {setup && (
         <p>
-          <button type="button" className="primary" onClick={() => void autosave.flush().then(setup.onSaved)}>
-            {setup.saveLabel}
+          <button type="button" className="primary" onClick={() => void autosave.flush().then(setup.onContinue)}>
+            {setup.continueLabel}
           </button>{' '}
           {setup.actions}
         </p>

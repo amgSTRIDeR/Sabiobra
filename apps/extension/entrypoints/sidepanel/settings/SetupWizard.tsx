@@ -112,18 +112,11 @@ export function SetupWizard(props: {
       Back
     </button>
   );
-  // The editors' own Save moves on; Skip moves on without saving.
+  // The editors save as the user types (plan N3): Continue only moves on, empty or not.
   const setup = {
-    saveLabel: 'Save and continue',
-    onSaved: forward,
-    actions: (
-      <>
-        <button type="button" onClick={forward}>
-          Skip
-        </button>{' '}
-        {back}
-      </>
-    ),
+    continueLabel: next === null ? 'Finish' : 'Continue',
+    onContinue: forward,
+    actions: back,
   };
 
   return (
