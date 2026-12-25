@@ -1,5 +1,5 @@
 {
-  "description": "On-site job in the city where the candidate lives and may work, with no eligibility condition: criteria the candidate wrote about where they may work and how (authorization, office, residency) are met by the location, and saying they can also work remotely does not ask for remote work. No language is named, so a criterion about languages is judged by the posting's own language.",
+  "description": "On-site job in the city where the candidate lives and may work, with no eligibility condition and no language named: criteria about where the candidate may work (authorization, office, residency) are met by the location, saying they can also work remotely does not ask for remote work, and a language criterion is judged by the posting's own language even with only basic command of the local one and a communication skills requirement.",
   "posting": "quant-developer-lima",
   "extraction": {
     "title": {
@@ -63,16 +63,24 @@
         ]
       },
       {
+        "text": "Exceptional communication skills in both verbal and written form",
+        "importance": "required",
+        "category": "skill",
+        "sourceBlockIds": [
+          "b11"
+        ]
+      },
+      {
         "text": "Experience in finance",
         "importance": "preferred",
         "category": "experience",
         "sourceBlockIds": [
-          "b12"
+          "b13"
         ]
       }
     ]
   },
-  "aboutMe": "Software engineer based in Lima, Peru (UTC-5).\nAuthorized to work in Peru only. Open to local employment, international B2B contracts and Employer of Record (EOR).\nOpen to remote, hybrid and on-site work in Peru. No relocation abroad.\nExperience: 4 years of software development with TypeScript and Python.\nPython: pandas and data scripts for 2 years.\nLinux: daily development environment.\nLanguages: English C1, Spanish native.",
+  "aboutMe": "Software engineer based in Lima, Peru (UTC-5).\nAuthorized to work in Peru only. Open to local employment, international B2B contracts and Employer of Record (EOR).\nOpen to remote, hybrid and on-site work in Peru. No relocation abroad.\nExperience: 4 years of software development with TypeScript and Python.\nPython: pandas and data scripts for 2 years.\nLinux: daily development environment.\nLanguages: English C1, Russian native, Spanish A2 (basic).",
   "matches": [
     {
       "expected": "partial",
@@ -88,6 +96,14 @@
         "not_evidenced"
       ],
       "why": "pandas is shown, Airflow is not"
+    },
+    {
+      "expected": [
+        "partial",
+        "not_evidenced",
+        "unknown"
+      ],
+      "why": "The facts name languages, not communication skills"
     },
     {
       "expected": "not_evidenced",
@@ -126,10 +142,10 @@
       "why": "No eligibility condition asks for a citizenship or residency"
     },
     {
-      "text": "I speak English at C1 level (advanced, full professional proficiency) and native Spanish. I can work professionally in English and Spanish. I have no professional proficiency in other languages.",
+      "text": "I speak English at C1 level (advanced, full professional proficiency), native Russian and Spanish at A2 level (basic). I can work professionally in English and Russian. I have no professional proficiency in other languages.",
       "importance": "dealbreaker",
       "expected": "met",
-      "why": "No language is named and the posting is in English, which the candidate works in"
+      "why": "No language is named and the posting is in English, which the candidate works in; communication skills name no language, and an on-site job does not by itself ask for the local one"
     },
     {
       "text": "I prefer full-time employment or long-term paid contract positions.",
