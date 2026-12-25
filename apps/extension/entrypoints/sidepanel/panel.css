@@ -292,7 +292,7 @@
 /* The result timeline: a dot per step on a thin line. */
 .step {
   display: flex;
-  gap: 14px;
+  gap: 10px;
 }
 .rail {
   display: flex;
@@ -519,7 +519,7 @@
 }
 .side .checks {
   border-top: none;
-  padding: 0 12px;
+  padding: 0 10px;
 }
 .side .check:last-child {
   border-bottom: none;
@@ -574,7 +574,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 2px 0 14px 26px;
+  /* Items start under the line's own mark, so no room is lost on the left (2026-12-25). */
+  padding: 2px 0 14px;
   font-size: 13.5px;
 }
 .check-body > * {
@@ -591,6 +592,15 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
+}
+/* Long criteria and quotes wrap inside the card, even a long word or a link. */
+.check-item > div,
+.reason-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.check-item .tooltip-anchor {
+  display: inline;
 }
 .check-detail {
   display: block;
@@ -1999,7 +2009,7 @@ textarea.form-value {
 /* The bottom of Run, stuck to the panel's edge: the dock under a result, then the status line. */
 .run-footer {
   position: sticky;
-  bottom: -24px;
+  bottom: 0;
   z-index: 3;
   /* On the bottom edge however little is above it; the gap above comes from what precedes it. */
   margin: auto -20px -24px;
