@@ -69,8 +69,8 @@ export interface SkillsCheck {
    * required skill is missing, no bonus when only preferred ones are, else unclear, else met.
    */
   mark: CheckStatus | SoftMark;
-  /** What the mark is about, after the score: "1 missing", "2 preferred missing", "2 unclear". */
-  note: string | null;
+  /** Its counts in the panel's order, as the other lines show them; "not matched" when skipped. */
+  summary: string;
   /** The requirements: not met, met, unclear. */
   items: CheckItem[];
 }
@@ -102,7 +102,7 @@ const CRITERION_STATUS: Record<CriterionStatus, CheckStatus> = {
 
 /** How a check shows: its status, or the soft kind of a not met that cannot rule the job out. */
 export type Mark = CheckStatus | SoftMark;
-export const markOf = (item: CheckItem): Mark => item.soft ?? item.status;
+const markOf = (item: CheckItem): Mark => item.soft ?? item.status;
 
 const SOFT: Partial<Record<CriterionImportance, SoftMark>> = { important: 'gap', nice_to_have: 'no_bonus' };
 
@@ -126,7 +126,7 @@ const softOf = (mark: Mark): SoftMark | undefined => (mark === 'gap' || mark ===
  * The panel's order of statuses everywhere (decided 2026-12-19): not met, met, unclear, skipped;
  * the soft kinds of not met right after it.
  */
-export const MARK_ORDER: [Mark, string][] = [
+const MARK_ORDER: [Mark, string][] = [
   ['not_met', 'not met'],
   ['gap', 'gap'],
   ['no_bonus', 'nice to have'],
@@ -232,7 +232,7 @@ const IMPORTANCE_ORDER: Record<RequirementImportance, number> = { required: 0, p
 
 function skillsCheck(report: FitReport): SkillsCheck | null {
   if (report.matchSkipped) {
-    return { score: null, coverage: 0, missing: [], skipped: true, mark: 'not_checked', note: null, items: [] };
+    return { score: null, coverage: 0, missing: [], skipped: true, mark: 'not_checked', summary: 'not matched', items: [] };
   }
   const { matches } = report;
   if (matches === null) return null;
@@ -272,21 +272,14 @@ function skillsCheck(report: FitReport): SkillsCheck | null {
   const count = (test: (item: CheckItem) => boolean) => items.filter(test).length;
   const preferred = count((item) => item.soft === 'no_bonus');
   const unclear = count((item) => item.status === 'unclear');
-  const [mark, note]: [CheckStatus | SoftMark, string | null] =
-    missing.length > 0
-      ? ['gap', `${missing.length} missing`]
-      : preferred > 0
-        ? ['no_bonus', `${preferred} preferred missing`]
-        : unclear > 0
-          ? ['unclear', `${unclear} unclear`]
-          : ['met', null];
+  const mark: CheckStatus | SoftMark = missing.length > 0 ? 'gap' : preferred > 0 ? 'no_bonus' : unclear > 0 ? 'unclear' : 'met';
   return {
     score: report.score?.score ?? null,
     coverage: report.score?.coverage ?? 0,
     missing,
     skipped: false,
     mark,
-    note,
+    summary: summary(items),
     items: byStatus(items),
   };
 }

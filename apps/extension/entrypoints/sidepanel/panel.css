@@ -350,104 +350,36 @@
 
 /* Fit: the verdict, then one line per check that opens to its items. */
 /*
- * The verdict beside a ring of every check: a segment per status in proportion to its count, in
- * the panel's order (not met, met, unclear, skipped), and the overall score in the verdict's colour.
+ * The two sides of the fit (canvas page "Fit: two sides"): a question, what it compares and its
+ * score, then its lines.
  */
-.fit-head {
+.side {
+  width: 100%;
+}
+.side + .side {
+  margin-top: 8px;
+}
+.side-head {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
+  padding-bottom: 8px;
 }
-.fit-head-text {
+.side-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-width: 0;
 }
-.fit-ring {
-  position: relative;
-  width: 88px;
-  height: 88px;
-  flex: none;
-}
-.fit-ring svg {
-  display: block;
-}
-.ring-track,
-.ring-segment {
-  fill: none;
-  stroke-width: 9;
-}
-.ring-track {
-  stroke: var(--surface2);
-}
-.ring-segment.ring-not-met,
-.ring-key.ring-not-met {
-  stroke: var(--not-fit-mark);
-  background: var(--not-fit-mark);
-}
-/* A gap and a no bonus as their marks: an ochre and a grey segment, outlined keys. */
-.ring-segment.ring-gap {
-  stroke: var(--check);
-}
-.ring-key.ring-gap {
-  border: 2px solid var(--check);
-}
-.ring-segment.ring-no-bonus {
-  stroke: var(--faint);
-}
-.ring-key.ring-no-bonus {
-  border: 2px solid var(--faint);
-}
-.ring-segment.ring-met,
-.ring-key.ring-met {
-  stroke: var(--fits);
-  background: var(--fits);
-}
-.ring-segment.ring-unclear,
-.ring-key.ring-unclear {
-  stroke: var(--muted);
-  background: var(--muted);
-}
-.ring-segment.ring-not-checked,
-.ring-key.ring-not-checked {
-  stroke: var(--line);
-  background: var(--line);
-}
-.ring-score {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font:
-    700 26px / 1 "Space Grotesk",
-    Inter,
-    system-ui,
-    sans-serif;
-}
-.ring-legend {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 2px 14px;
+.side-title {
   margin: 0;
-  padding: 0;
-  list-style: none;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.side-hint,
+.side-none {
   font-size: 12.5px;
-  color: var(--muted);
-}
-.ring-legend li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-.ring-key {
-  box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 2px;
+  color: var(--faint);
 }
 .verdict-text {
   font:

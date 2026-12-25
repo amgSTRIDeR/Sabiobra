@@ -8,13 +8,11 @@ import {
   type CheckStatus,
   type CriteriaGroup,
   fitChecks,
-  MARK_ORDER,
-  type Mark as CheckMark,
   type SkillsCheck,
   type SoftMark,
 } from '@/utils/fit-checks';
 import { type FitHighlight, fitHighlights } from '@/utils/fit-highlights';
-import { type FitOverall, fitOverall } from '@/utils/fit-overall';
+import { fitSides, type SideScore } from '@/utils/fit-sides';
 import { ExtractionView, Sources } from './ExtractionView';
 import { TimelineStep, type Mark } from './Timeline';
 
@@ -48,7 +46,7 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
   const { report, notWritten = [], last } = props;
   const { extraction, verdict } = report;
   const checks = fitChecks(report);
-  const overall = fitOverall(report);
+  const sides = fitSides(report);
   const view = verdict === null ? null : VERDICTS[verdict.verdict];
   const highlights = view === null ? [] : fitHighlights(checks);
   const lines = {
@@ -69,15 +67,9 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
       {view === null ? (
         <p className="note">No verdict: add a background in Profile, or criteria to the skill.</p>
       ) : (
-        <div className="fit-head">
-          <FitRing overall={overall} mark={view.mark} />
-          <div className="fit-head-text">
-            <span className={`verdict-text verdict-${view.mark}`} role="status">
-              {view.text}
-            </span>
-            <RingLegend counts={overall.counts} />
-          </div>
-        </div>
+        <span className={`verdict-text verdict-${view.mark}`} role="status">
+          {view.text}
+        </span>
       )}
       {highlights.length > 0 && <KeyPoints highlights={highlights} onOpen={openLine} />}
       {checks.stop !== null && (checks.stop.after !== null || notWritten.length > 0) && (
@@ -91,13 +83,22 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
           )}
         </div>
       )}
-      {(checks.eligibility !== null || checks.criteria !== null || checks.skills !== null) && (
-        <div className="checks">
+      {(checks.eligibility !== null || checks.skills !== null) && (
+        <Side title="Can you get it" hint="Their conditions and requirements, against your Background" score={sides.get}>
           {checks.eligibility !== null && (
             <Check label="Eligibility" section={checks.eligibility} open={checks.open === 'eligibility'} line={lines.eligibility}>
               <Items items={checks.eligibility.items} quoted />
             </Check>
           )}
+          {checks.skills !== null && (
+            <SkillsLine skills={checks.skills} open={checks.open === 'skills'} line={lines.skills}>
+              <SkillsBody skills={checks.skills} />
+            </SkillsLine>
+          )}
+        </Side>
+      )}
+      {checks.criteria !== null && (
+        <Side title="Does it suit you" hint="Your criteria, against the posting" score={sides.suit}>
           {checks.criteria !== null && (
             <Check label="Criteria" section={checks.criteria} open={checks.open === 'criteria'} line={lines.criteria}>
               {(checks.criteria.groups ?? []).map((group) => (
@@ -114,18 +115,42 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
               </p>
             </Check>
           )}
-          {checks.skills !== null && (
-            <SkillsLine skills={checks.skills} open={checks.open === 'skills'} line={lines.skills}>
-              <SkillsBody skills={checks.skills} />
-            </SkillsLine>
-          )}
-        </div>
+        </Side>
       )}
       <details className="details">
         <summary>Job details</summary>
         <ExtractionView extraction={extraction} />
       </details>
     </TimelineStep>
+  );
+}
+
+/**
+ * One side of the fit (canvas page "Fit: two sides"): a question, what it compares, its score as a
+ * neutral bar, never in the verdict's colour, then its lines.
+ */
+function Side(props: { title: string; hint: string; score: SideScore; children: ReactNode }) {
+  const { title, hint, score, children } = props;
+  return (
+    <section className="side" aria-label={title}>
+      <div className="side-head">
+        <div className="side-text">
+          <h4 className="side-title">{title}</h4>
+          <span className="side-hint">{hint}</span>
+        </div>
+        {score.score === null ? (
+          <span className="side-none">not scored</span>
+        ) : (
+          <>
+            <span className="meter" role="img" aria-label={`${title}: ${score.score} of 100`}>
+              <span style={{ width: `${Math.max(score.score, 3)}%` }} />
+            </span>
+            <span className="meter-score">{score.score}</span>
+          </>
+        )}
+      </div>
+      <div className="checks">{children}</div>
+    </section>
   );
 }
 
@@ -164,21 +189,7 @@ function SkillsLine(props: {
         {/* Soft marks only: the skills never decide the verdict. Not matched keeps an empty mark. */}
         {skills.skipped ? <span className="status status-neutral" aria-hidden="true" /> : <StatusIcon status={skills.mark} />}
         <span className="check-label">Skills</span>
-        <span className="check-sum">
-          {skills.skipped ? (
-            'not matched'
-          ) : skills.score === null ? (
-            'not enough data'
-          ) : (
-            <>
-              <span className="meter" role="img" aria-label={`Skills ${skills.score} of 100`}>
-                <span style={{ width: `${Math.max(skills.score, 3)}%` }} />
-              </span>
-              <span className="meter-score">{skills.score}</span>
-              {skills.note !== null && <span>· {skills.note}</span>}
-            </>
-          )}
-        </span>
+        <span className="check-sum">{skills.summary}</span>
         <Chevron />
       </summary>
       <div className="check-body">{children}</div>
@@ -272,73 +283,6 @@ function StatusIcon({ status }: { status: CheckStatus | SoftMark }) {
   );
 }
 
-/** The ring's marks in the panel's order, as the lines show them; the colour class of each segment follows. */
-const RING: { status: CheckMark; label: string }[] = MARK_ORDER.map(([status, label]) => ({
-  status,
-  label: status === 'not_checked' ? 'skipped' : label,
-}));
-
-/** The legend's entries: a gap and a no bonus only when the run has them, the rest always. */
-const legendOf = (counts: FitOverall['counts']) =>
-  RING.filter(({ status }) => (status !== 'gap' && status !== 'no_bonus') || counts[status] > 0);
-
-/**
- * Every check of the run as a ring, a segment per status in proportion to its count, and the
- * overall score in its middle in the verdict's colour (canvas page "Workspace").
- */
-function FitRing(props: { overall: FitOverall; mark: Mark }) {
-  const { overall, mark } = props;
-  const total = RING.reduce((sum, { status }) => sum + overall.counts[status], 0);
-  const shown = RING.filter(({ status }) => overall.counts[status] > 0);
-  // A thin gap between segments, none when one status fills the ring.
-  const gap = shown.length > 1 ? 1.2 : 0;
-  let start = 0;
-  const segments = shown.map(({ status }) => {
-    const length = (overall.counts[status] / total) * 100;
-    const segment = { status, offset: start, length: Math.max(length - gap, 0.5) };
-    start += length;
-    return segment;
-  });
-  const label = `${overall.score === null ? 'No score' : `Score ${overall.score} of 100`}: ${legendOf(overall.counts)
-    .map(({ status, label: name }) => `${overall.counts[status]} ${name}`)
-    .join(', ')}`;
-  return (
-    <div className="fit-ring" role="img" aria-label={label}>
-      <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
-        <circle className="ring-track" cx="44" cy="44" r="37" />
-        <g transform="rotate(-90 44 44)">
-          {segments.map(({ status, offset, length }) => (
-            <circle
-              key={status}
-              className={`ring-segment ring-${status.replace('_', '-')}`}
-              cx="44"
-              cy="44"
-              r="37"
-              pathLength={100}
-              strokeDasharray={`${length} 100`}
-              strokeDashoffset={-offset}
-            />
-          ))}
-        </g>
-      </svg>
-      <span className={`ring-score verdict-${mark}`}>{overall.score ?? '–'}</span>
-    </div>
-  );
-}
-
-function RingLegend(props: { counts: FitOverall['counts'] }) {
-  return (
-    <ul className="ring-legend">
-      {legendOf(props.counts).map(({ status, label }) => (
-        <li key={status}>
-          <span className={`ring-key ring-${status.replace('_', '-')}`} aria-hidden="true" />
-          {props.counts[status]} {label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Chevron() {
   return (
     <svg
@@ -367,9 +311,8 @@ function SkillsBody({ skills }: { skills: SkillsCheck }) {
     <>
       <Items items={skills.items} />
       <p className="check-note">
-        {skills.score === null ? 'Not enough data for a score' : `Score ${skills.score} / 100`}, assessed on{' '}
-        {Math.round(skills.coverage * 100)}% of the requirements by weight: how much of the job your background shows, not a
-        hiring probability.
+        Assessed on {Math.round(skills.coverage * 100)}% of the requirements by weight. The score above is how much of the job
+        your background shows, not a hiring probability.
       </p>
     </>
   );

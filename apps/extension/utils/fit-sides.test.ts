@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CriterionImportance } from '@sabiobra/contracts';
 import type { CriterionStatus, JobExtraction, RequirementMatch } from '@sabiobra/job-analyzer';
 import type { FitReport } from './check-fit';
-import { fitChecks, markOf } from './fit-checks';
-import { fitOverall } from './fit-overall';
+import { fitSides } from './fit-sides';
 
 const requirement = (text: string, importance: 'required' | 'preferred') => ({
   text,
@@ -49,46 +48,31 @@ const report: FitReport = {
   usage: [],
 };
 
-describe('fitOverall', () => {
-  it('weighs every check by its level, unclear as half, and counts the marks for the ring', () => {
-    // Weights: condition 3; dealbreaker 3, nice 1; required 2, preferred 1.
-    // Met 3 + 3 + 2, unclear 3 × 0.5, of 3 + 3 + 3 + 1 + 2 + 2 + 1 = 15: 9.5 / 15 = 63.
-    // The nice-to-have and the preferred skill not met are no bonus, the required skill a gap.
-    expect(fitOverall(report)).toEqual({
-      score: 63,
-      counts: { not_met: 0, gap: 1, no_bonus: 2, met: 3, unclear: 1, not_checked: 0 },
-    });
+describe('fitSides', () => {
+  // Weights: condition 3; dealbreaker 3, nice to have 1; required 2, preferred 1; unclear counts half.
+  it('scores whether you can get the job from the conditions and requirements', () => {
+    // Met: the condition 3 and TypeScript 2, of 3 + 2 + 2 + 1 = 8: 62.5.
+    expect(fitSides(report).get).toEqual({ score: 63 });
   });
 
-  it('counts as not met only what can rule the job out, each soft kind apart, at no change of the score', () => {
-    const each: FitReport = {
+  it('scores whether the job suits you from your criteria alone', () => {
+    // Met 3, unclear 3 × 0.5, the nice to have missed 0, of 3 + 3 + 1 = 7: 64.3.
+    expect(fitSides(report).suit).toEqual({ score: 64 });
+  });
+
+  it('gives a gap and a nice to have missed nothing, as a not met', () => {
+    const missed: FitReport = {
       ...report,
-      eligibility: [{ id: 'e1', status: 'fails', factIds: ['f1'] }],
       criteria: [
-        { text: 'No relocation', importance: 'dealbreaker' },
         { text: 'Contractor or B2B engagement is possible', importance: 'important' },
         { text: 'The posting states the salary', importance: 'nice_to_have' },
       ],
-      criteriaResults: ['c1', 'c2', 'c3'].map((id) => ({ id, status: 'not_met' as const, sources: [], quote: '', reason: '' })),
+      criteriaResults: ['c1', 'c2'].map((id) => ({ id, status: 'not_met' as const, sources: [], quote: '', reason: '' })),
     };
-    // Met only the first skill: 2 of 3 + 3 + 2 + 1 + 2 + 2 + 1 = 14.
-    expect(fitOverall(each)).toEqual({
-      score: 14,
-      counts: { not_met: 2, gap: 2, no_bonus: 2, met: 1, unclear: 0, not_checked: 0 },
-    });
+    expect(fitSides(missed).suit).toEqual({ score: 0 });
   });
 
-  // One source for the marks: the ring never counts a check otherwise than its line shows it.
-  it('counts each mark as the Eligibility, Criteria and Skills lines show it', () => {
-    const checks = fitChecks(report);
-    const items = [...(checks.eligibility?.items ?? []), ...(checks.criteria?.items ?? []), ...(checks.skills?.items ?? [])];
-    const counts = fitOverall(report).counts;
-    for (const mark of Object.keys(counts) as (keyof typeof counts)[]) {
-      expect(counts[mark]).toBe(items.filter((item) => markOf(item) === mark).length);
-    }
-  });
-
-  it('leaves out what was not checked from the score and counts it as skipped, the skills too', () => {
+  it('leaves out what was not checked, and has no score for a side with nothing checked', () => {
     const stopped: FitReport = {
       ...report,
       eligibility: [{ id: 'e1', status: 'fails', factIds: ['f1'] }],
@@ -97,21 +81,15 @@ describe('fitOverall', () => {
       matchSkipped: true,
       verdict: { verdict: 'not_a_fit', reasons: ['e1'] },
     };
-    expect(fitOverall(stopped)).toEqual({
-      score: 0,
-      counts: { not_met: 1, gap: 0, no_bonus: 0, met: 0, unclear: 0, not_checked: 6 },
-    });
+    expect(fitSides(stopped)).toEqual({ get: { score: 0 }, suit: { score: null } });
   });
 
-  it('has no score when nothing was checked', () => {
+  it('has no scores when nothing was checked', () => {
     const empty: FitReport = { ...report, facts: [], eligibility: [], matches: null, criteria: [], criteriaResults: [] };
-    expect(fitOverall(empty)).toEqual({
-      score: null,
-      counts: { not_met: 0, gap: 0, no_bonus: 0, met: 0, unclear: 0, not_checked: 0 },
-    });
+    expect(fitSides(empty)).toEqual({ get: { score: null }, suit: { score: null } });
   });
 
-  it('keeps the score between 0 and 100, at 100 only when all is met and at 0 only when nothing is', () => {
+  it('keeps each score between 0 and 100, at 100 only when its check is met and at 0 only when it is not', () => {
     const statuses: CriterionStatus[] = ['met', 'not_met', 'unclear', 'not_checked'];
     const levels: CriterionImportance[] = ['dealbreaker', 'important', 'nice_to_have'];
     const matchStatuses: RequirementMatch['status'][] = ['matched', 'partial', 'unknown', 'not_evidenced'];
@@ -126,15 +104,9 @@ describe('fitOverall', () => {
             matches: [{ id: 'r1', status: match, factIds: [] }],
             extraction: { ...extraction, requirements: [requirement('TypeScript', 'required')] },
           };
-          const { score, counts } = fitOverall(each);
-          const missed = counts.not_met + counts.gap + counts.no_bonus;
-          const total = missed + counts.met + counts.unclear + counts.not_checked;
-          expect(total).toBe(2);
-          expect(score).not.toBeNull();
-          expect(score).toBeGreaterThanOrEqual(0);
-          expect(score).toBeLessThanOrEqual(100);
-          if (score === 100) expect(counts.met + counts.not_checked).toBe(2);
-          if (score === 0) expect(missed + counts.not_checked).toBe(2);
+          const { get, suit } = fitSides(each);
+          expect(get.score).toBe(match === 'matched' ? 100 : match === 'not_evidenced' ? 0 : 50);
+          expect(suit.score).toBe(status === 'met' ? 100 : status === 'unclear' ? 50 : status === 'not_met' ? 0 : null);
         }
       }
     }

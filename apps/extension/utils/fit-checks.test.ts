@@ -134,7 +134,7 @@ describe('fitChecks', () => {
       missing: ['Kafka'],
       skipped: false,
       mark: 'gap',
-      note: '1 missing',
+      summary: '1 gap · 1 nice to have · 1 met',
       items: [
         {
           id: 'r2',
@@ -184,16 +184,22 @@ describe('fitChecks', () => {
       { id: 'r1', status: 'unclear', detail: 'Partly · Background: TypeScript, 6 years' },
       { id: 'r2', status: 'unclear', detail: 'Your background does not tell' },
     ]);
-    expect(partly.skills).toMatchObject({ mark: 'unclear', note: '2 unclear' });
+    expect(partly.skills).toMatchObject({ mark: 'unclear', summary: '1 met · 2 unclear' });
   });
 
   it('marks the skills softly, as they never decide the verdict: a gap, no bonus, unclear or met', () => {
     const skills = (statuses: ('matched' | 'not_evidenced' | 'partial')[]) =>
       fitChecks({ ...report, matches: statuses.map((status, index) => ({ id: `r${index + 1}`, status, factIds: [] })) }).skills;
 
-    expect(skills(['matched', 'matched', 'not_evidenced'])).toMatchObject({ mark: 'no_bonus', note: '1 preferred missing' });
-    expect(skills(['matched', 'matched', 'matched'])).toMatchObject({ mark: 'met', note: null });
-    expect(skills(['not_evidenced', 'partial', 'not_evidenced'])).toMatchObject({ mark: 'gap', note: '1 missing' });
+    expect(skills(['matched', 'matched', 'not_evidenced'])).toMatchObject({
+      mark: 'no_bonus',
+      summary: '1 nice to have · 2 met',
+    });
+    expect(skills(['matched', 'matched', 'matched'])).toMatchObject({ mark: 'met', summary: '3 met' });
+    expect(skills(['not_evidenced', 'partial', 'not_evidenced'])).toMatchObject({
+      mark: 'gap',
+      summary: '1 gap · 1 nice to have · 1 unclear',
+    });
   });
 
   it('opens the check that decides the verdict', () => {
@@ -297,7 +303,7 @@ describe('fitChecks', () => {
       missing: [],
       skipped: true,
       mark: 'not_checked',
-      note: null,
+      summary: 'not matched',
       items: [],
     });
   });

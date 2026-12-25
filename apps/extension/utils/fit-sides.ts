@@ -3,14 +3,18 @@ import type { RequirementImportance } from '@sabiobra/job-analyzer';
 import type { FitReport } from './check-fit';
 import { criterionMark, type Mark, requirementMark } from './fit-checks';
 
-/**
- * The Fit ring: how many checks have each mark, as the lines of the Fit step show them, and one
- * score for them all.
- */
-export interface FitOverall {
-  /** 0–100, or null when nothing was checked. */
+export interface SideScore {
+  /** 0–100, or null when nothing on this side was checked. */
   score: number | null;
-  counts: Record<Mark, number>;
+}
+
+/**
+ * The two sides of the Fit step, each with its own score (canvas page "Fit: two sides", variant A):
+ * whether you can get the job (their conditions and requirements) and whether it suits you (your criteria).
+ */
+export interface FitSides {
+  get: SideScore;
+  suit: SideScore;
 }
 
 /**
@@ -30,11 +34,13 @@ const VALUE: Record<Exclude<Mark, 'not_checked'>, number> = { met: 1, unclear: 0
 
 const ELIGIBILITY_STATUS = { meets: 'met', fails: 'not_met', unknown: 'unclear' } as const;
 
+type Weighed = { status: Mark; weight: number };
+
 /**
- * Every check of the run (conditions, criteria, requirements) with its mark and weight; the
- * requirements count as not checked when matching was skipped.
+ * Every check of the run with its mark and weight, by side; the requirements count as not checked
+ * when matching was skipped.
  */
-function weighedChecks(report: FitReport): { status: Mark; weight: number }[] {
+function weighedChecks(report: FitReport): { get: Weighed[]; suit: Weighed[] } {
   // Conditions are checked only with Background facts, as the Fit step shows them.
   const conditions =
     report.facts.length === 0
@@ -64,19 +70,21 @@ function weighedChecks(report: FitReport): { status: Mark; weight: number }[] {
               },
             ];
       });
-  return [...conditions, ...criteria, ...skills];
+  return { get: [...conditions, ...skills], suit: criteria };
 }
 
-export function fitOverall(report: FitReport): FitOverall {
-  const checks = weighedChecks(report);
-  const counts: Record<Mark, number> = { not_met: 0, gap: 0, no_bonus: 0, met: 0, unclear: 0, not_checked: 0 };
+function scoreOf(checks: Weighed[]): SideScore {
   let total = 0;
   let gained = 0;
   for (const { status, weight } of checks) {
-    counts[status] += 1;
     if (status === 'not_checked') continue;
     total += weight;
     gained += weight * VALUE[status];
   }
-  return { score: total === 0 ? null : Math.round((100 * gained) / total), counts };
+  return { score: total === 0 ? null : Math.round((100 * gained) / total) };
+}
+
+export function fitSides(report: FitReport): FitSides {
+  const { get, suit } = weighedChecks(report);
+  return { get: scoreOf(get), suit: scoreOf(suit) };
 }
