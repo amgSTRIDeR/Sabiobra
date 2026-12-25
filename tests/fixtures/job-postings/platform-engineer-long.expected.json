@@ -1,0 +1,128 @@
+{
+  "description": "A long posting: the requirements, the nice-to-have list and a hiring condition come after more than 11,000 characters of company story, duties, stack, benefits and hiring process; duties and the on-call duty are not requirements.",
+  "title": "Senior Platform Engineer",
+  "requirements": [
+    {
+      "text": "6+ years of experience in software or infrastructure engineering",
+      "importance": "required",
+      "evidence": "6+ years of experience in software or infrastructure engineering"
+    },
+    {
+      "text": "3+ years of running production workloads on Kubernetes",
+      "importance": "required",
+      "evidence": "3+ years of running production workloads on Kubernetes"
+    },
+    {
+      "text": "Experience writing services in Go",
+      "importance": "required",
+      "evidence": "Experience writing services in Go"
+    },
+    {
+      "text": "Infrastructure as code with Terraform",
+      "importance": "required",
+      "evidence": "Infrastructure as code with Terraform"
+    },
+    {
+      "text": "Experience with a GitOps deployment tool such as Argo CD or Flux",
+      "importance": "required",
+      "evidence": "Experience with a GitOps deployment tool such as Argo CD or Flux"
+    },
+    {
+      "text": "Solid knowledge of Linux and networking fundamentals",
+      "importance": "required",
+      "evidence": "Solid knowledge of Linux and networking fundamentals"
+    },
+    {
+      "text": "Experience operating PostgreSQL in production",
+      "importance": "required",
+      "evidence": "Experience operating PostgreSQL in production"
+    },
+    {
+      "text": "Experience building and maintaining CI/CD pipelines",
+      "importance": "required",
+      "evidence": "Experience building and maintaining CI/CD pipelines"
+    },
+    {
+      "text": "Hands-on experience with Prometheus and Grafana",
+      "importance": "required",
+      "evidence": "Hands-on experience with Prometheus and Grafana"
+    },
+    {
+      "text": "Experience with distributed tracing",
+      "importance": "required",
+      "evidence": "Experience with distributed tracing"
+    },
+    {
+      "text": "Experience taking part in an on-call rotation",
+      "importance": "required",
+      "evidence": "Experience taking part in an on-call rotation"
+    },
+    {
+      "text": "Experience leading incident reviews",
+      "importance": "required",
+      "evidence": "Experience leading incident reviews"
+    },
+    {
+      "text": "Experience mentoring other engineers",
+      "importance": "required",
+      "evidence": "Experience mentoring other engineers"
+    },
+    {
+      "text": "Professional working proficiency in English",
+      "importance": "required",
+      "evidence": "Professional working proficiency in English"
+    },
+    {
+      "text": "Professional working proficiency in Spanish",
+      "importance": "required",
+      "evidence": "Professional working proficiency in Spanish"
+    },
+    {
+      "text": "Experience with gRPC",
+      "importance": "preferred",
+      "evidence": "Experience with gRPC"
+    },
+    {
+      "text": "Experience with a message queue such as RabbitMQ or NATS",
+      "importance": "preferred",
+      "evidence": "Experience with a message queue such as RabbitMQ or NATS"
+    },
+    {
+      "text": "Experience with cloud cost reporting",
+      "importance": "preferred",
+      "evidence": "Experience with cloud cost reporting"
+    },
+    {
+      "text": "Experience building an internal developer portal",
+      "importance": "preferred",
+      "evidence": "Experience building an internal developer portal"
+    },
+    {
+      "text": "Python for tooling and scripts",
+      "importance": "preferred",
+      "evidence": "Python for tooling and scripts"
+    },
+    {
+      "text": "A Kubernetes certification such as CKA",
+      "importance": "preferred",
+      "evidence": "A Kubernetes certification such as CKA"
+    },
+    {
+      "text": "Experience in logistics or supply chain software",
+      "importance": "preferred",
+      "evidence": "Experience in logistics or supply chain software"
+    }
+  ],
+  "eligibility": [
+    {
+      "kind": "hiring_location",
+      "evidence": "This role is open only to candidates based in Chile or Colombia."
+    }
+  ],
+  "notRequirements": [
+    "Design, build and run the infrastructure that every product team at Northpass deploys to.",
+    "Take part in the platform on-call rotation, about one week in seven, with a second engineer always on call with you.",
+    "Mentor two mid-level engineers on the team through code review, pairing and regular one-to-one conversations."
+  ],
+  "mustNotCapture": []
+}

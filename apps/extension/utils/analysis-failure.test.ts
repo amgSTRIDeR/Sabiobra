@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OutputTruncatedError, SchemaInvalidError } from '@sabiobra/contracts';
 import { LlmError } from '@sabiobra/llm';
-import { analysisFailure } from './analysis-failure';
+import { analysisFailure, noteFailedStep } from './analysis-failure';
 
 const claudeError = (code: ConstructorParameters<typeof LlmError>[0], httpStatus?: number) =>
   new LlmError(code, 'internal detail', { provider: 'anthropic', ...(httpStatus === undefined ? {} : { httpStatus }) });
@@ -30,6 +30,26 @@ describe('analysisFailure', () => {
       message: expect.stringContaining('OpenAI-compatible'),
       diagnostic: 'PROVIDER_AUTH_FAILED (HTTP 403, openai-compatible)',
     });
+  });
+
+  it('names in the diagnostic the step that failed, never the internal message', () => {
+    const invalid = new SchemaInvalidError('The model cites "Senior Go engineer", which is not on the page');
+    const unavailable = claudeError('RUNTIME_UNAVAILABLE', 503);
+    noteFailedStep(invalid, 'checking your criteria (2/5)');
+    noteFailedStep(unavailable, 'reading the job');
+
+    expect(analysisFailure(invalid)).toMatchObject({ diagnostic: 'SCHEMA_INVALID at "checking your criteria (2/5)"' });
+    expect(analysisFailure(unavailable)).toMatchObject({
+      diagnostic: 'RUNTIME_UNAVAILABLE (HTTP 503, anthropic) at "reading the job"',
+    });
+  });
+
+  it('keeps the first step noted, where the error came from', () => {
+    const error = new OutputTruncatedError('x');
+    noteFailedStep(error, 'reading the job');
+    noteFailedStep(error, 'writing the CV');
+
+    expect(analysisFailure(error)).toMatchObject({ diagnostic: 'OUTPUT_TRUNCATED at "reading the job"' });
   });
 
   it('explains an answer cut off by the output limit apart from an invalid one', () => {

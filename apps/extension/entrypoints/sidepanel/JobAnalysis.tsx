@@ -27,7 +27,7 @@ import {
   type PanelResult,
   type TabResult,
 } from '@/utils/analysis-cache';
-import { analysisFailure } from '@/utils/analysis-failure';
+import { analysisFailure, noteFailedStep } from '@/utils/analysis-failure';
 import { loadFormCard } from '@/utils/form-card';
 import { checkedContext, checkFit, fitKey, fitStepCount } from '@/utils/check-fit';
 import { runProgress, type RunPlan, type RunProgress } from '@/utils/run-progress';
@@ -472,11 +472,22 @@ export function JobAnalysis(props: {
     await follow(
       analysisRunner.run(
         runKey(capture, models, skill, fileId, today, card),
-        async (signal, setProgress) => {
-          const analysis = await analyse(signal, setProgress);
-          const cv = await writeTheCv(analysis, signal, setProgress);
-          const letter = await writeTheLetter(analysis, signal, setProgress);
-          return { ...analysis, cv, letter, text: await writeTheText(analysis, signal, setProgress) };
+        async (signal, report) => {
+          // The step shown last is the one that failed: it goes to the console with the error code.
+          let step = 'starting';
+          const setProgress = (progress: RunProgress) => {
+            step = progress.text;
+            report(progress);
+          };
+          try {
+            const analysis = await analyse(signal, setProgress);
+            const cv = await writeTheCv(analysis, signal, setProgress);
+            const letter = await writeTheLetter(analysis, signal, setProgress);
+            return { ...analysis, cv, letter, text: await writeTheText(analysis, signal, setProgress) };
+          } catch (error) {
+            noteFailedStep(error, step);
+            throw error;
+          }
         },
         meta,
       ),
@@ -753,6 +764,12 @@ export function JobAnalysis(props: {
         {state.status === 'done' && (
           <>
             {/* No "Read the page" step: it only repeated the job the header already names. */}
+            {/* A cut page may have lost requirements at its end, so the result says so where it is read. */}
+            {state.capture.truncated && (
+              <p className="run-line">
+                The {state.scope === 'selection' ? 'selection' : 'page'} was longer than the limit; its end was not read.
+              </p>
+            )}
             {state.result.kind === 'fit' ? (
               <FitStep report={state.result.report} notWritten={notWritten(state.result)} last={onlyAnalysis(state.result)} />
             ) : (

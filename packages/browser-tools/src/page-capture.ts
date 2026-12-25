@@ -6,9 +6,10 @@ export interface CaptureLimits {
   maxTotalChars: number;
 }
 
-// Conservative S0 bound (~3k tokens) so a capture fits a small model's context;
-// budgets per model are tuned in S1 (PROJECT.md §7.2).
-export const DEFAULT_CAPTURE_LIMITS: CaptureLimits = { maxBlocks: 300, maxBlockChars: 2_000, maxTotalChars: 12_000 };
+// About 10k tokens: a long posting whose requirements follow pages of company story and benefits
+// still reaches the model whole (`platform-engineer-long`); 12,000 characters, set for small local
+// models, cut such postings before their requirements.
+export const DEFAULT_CAPTURE_LIMITS: CaptureLimits = { maxBlocks: 300, maxBlockChars: 2_000, maxTotalChars: 40_000 };
 
 // Not page content, or holds form values that must never reach the model (PROJECT.md §7.2).
 const SKIPPED_TAGS = new Set([

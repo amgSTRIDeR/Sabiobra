@@ -56,7 +56,7 @@ describe('buildExtractionRequest', () => {
   it('asks the chosen model for deterministic structured output with room for long postings', () => {
     const request = buildExtractionRequest(capture, 'qwen3:8b');
 
-    expect(request).toMatchObject({ model: 'qwen3:8b', temperature: 0, maxOutputTokens: 3072, contextLimit: 12288 });
+    expect(request).toMatchObject({ model: 'qwen3:8b', temperature: 0, maxOutputTokens: 6144, contextLimit: 16384 });
     expect(request.responseSchema).toMatchObject({
       type: 'object',
       required: expect.arrayContaining(['title', 'location', 'eligibility', 'requirements']),

@@ -1,24 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { z } from '@sabiobra/contracts/zod';
-import backendExpected from '../../../tests/fixtures/job-postings/backend-engineer.expected.json?raw';
-import backendHtml from '../../../tests/fixtures/job-postings/backend-engineer.html?raw';
-import analystExpected from '../../../tests/fixtures/job-postings/data-analyst.expected.json?raw';
-import analystHtml from '../../../tests/fixtures/job-postings/data-analyst.html?raw';
-import designerExpected from '../../../tests/fixtures/job-postings/product-designer.expected.json?raw';
-import designerHtml from '../../../tests/fixtures/job-postings/product-designer.html?raw';
-import fullStackExpected from '../../../tests/fixtures/job-postings/full-stack-engineer.expected.json?raw';
-import fullStackHtml from '../../../tests/fixtures/job-postings/full-stack-engineer.html?raw';
-import limaExpected from '../../../tests/fixtures/job-postings/frontend-engineer-lima.expected.json?raw';
-import limaHtml from '../../../tests/fixtures/job-postings/frontend-engineer-lima.html?raw';
-import linkedinExpected from '../../../tests/fixtures/job-postings/linkedin-style.expected.json?raw';
-import linkedinHtml from '../../../tests/fixtures/job-postings/linkedin-style.html?raw';
-import noiseExpected from '../../../tests/fixtures/job-postings/job-board-noise.expected.json?raw';
-import noiseHtml from '../../../tests/fixtures/job-postings/job-board-noise.html?raw';
-import qaOnlyExpected from '../../../tests/fixtures/job-postings/qa-engineer-brazil-only.expected.json?raw';
-import qaOnlyHtml from '../../../tests/fixtures/job-postings/qa-engineer-brazil-only.html?raw';
-import supportLabelExpected from '../../../tests/fixtures/job-postings/support-engineer-brazil-label.expected.json?raw';
-import supportLabelHtml from '../../../tests/fixtures/job-postings/support-engineer-brazil-label.html?raw';
 import { capturePage, DEFAULT_CAPTURE_LIMITS } from './page-capture';
 
 // Labels for synthetic postings; `evidence` is the exact text that states the item on the page.
@@ -58,17 +40,23 @@ const expectedSchema = z.strictObject({
   mustNotCapture: z.array(z.string().min(1)),
 });
 
-const FIXTURES = [
-  { name: 'backend-engineer', html: backendHtml, expected: backendExpected },
-  { name: 'data-analyst', html: analystHtml, expected: analystExpected },
-  { name: 'product-designer', html: designerHtml, expected: designerExpected },
-  { name: 'full-stack-engineer', html: fullStackHtml, expected: fullStackExpected },
-  { name: 'linkedin-style', html: linkedinHtml, expected: linkedinExpected },
-  { name: 'job-board-noise', html: noiseHtml, expected: noiseExpected },
-  { name: 'frontend-engineer-lima', html: limaHtml, expected: limaExpected },
-  { name: 'support-engineer-brazil-label', html: supportLabelHtml, expected: supportLabelExpected },
-  { name: 'qa-engineer-brazil-only', html: qaOnlyHtml, expected: qaOnlyExpected },
-];
+const DIR = '../../../tests/fixtures/job-postings/';
+const pages = import.meta.glob<string>('../../../tests/fixtures/job-postings/*.html', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const labels = import.meta.glob<string>('../../../tests/fixtures/job-postings/*.expected.json', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const FIXTURES = Object.entries(pages).map(([path, html]) => {
+  const name = path.slice(DIR.length, -'.html'.length);
+  const expected = labels[`${DIR}${name}.expected.json`];
+  if (expected === undefined) throw new Error(`No labels for the fixture ${name}`);
+  return { name, html, expected, language: /<html lang="(\w+)"/.exec(html)?.[1] };
+});
 
 /** Replaces the test window's document with the fixture, keeping the window for getComputedStyle. */
 function loadPage(html: string): void {
@@ -76,15 +64,15 @@ function loadPage(html: string): void {
   document.replaceChild(document.adoptNode(parsed.documentElement), document.documentElement);
 }
 
-describe.each(FIXTURES)('job posting fixture $name', ({ html, expected: expectedJson }) => {
+describe.each(FIXTURES)('job posting fixture $name', ({ html, expected: expectedJson, language }) => {
   const expected = expectedSchema.parse(JSON.parse(expectedJson));
   loadPage(html);
   const capture = capturePage(document, DEFAULT_CAPTURE_LIMITS);
   const blockTexts = capture.blocks.map((block) => block.text);
 
-  it('is captured whole, in English', () => {
+  it('is captured whole, in the language its page declares', () => {
     expect(capture.truncated).toBe(false);
-    expect(capture.language).toBe('en');
+    expect(capture.language).toBe(language);
   });
 
   it('keeps the job title in a block', () => {

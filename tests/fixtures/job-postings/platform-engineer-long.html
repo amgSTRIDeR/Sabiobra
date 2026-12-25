@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Senior Platform Engineer | Northpass Freight (fictional)</title>
+</head>
+<body>
+  <!-- Synthetic fixture: a long posting whose requirements and hiring condition come after more than
+       12,000 characters of company story, duties, benefits and process, as on many real job pages. -->
+  <header>
+    <nav><a href="/">Northpass Freight</a> · <a href="/careers">Careers</a> · <a href="/blog">Engineering blog</a></nav>
+  </header>
+  <main>
+    <h1>Senior Platform Engineer</h1>
+    <p>Northpass Freight · Remote · Full-time · Platform team</p>
+
+    <h2>About Northpass Freight</h2>
+    <p>Northpass Freight moves goods for small and medium shippers across South America. We started in 2017 with three trucks, a spreadsheet and a shared phone line, and today our software plans more than forty thousand shipments a week for carriers, warehouses and the businesses that depend on them. Our customers range from family-owned coffee exporters to regional supermarket chains, and every one of them expects their goods to arrive on the day we promised.</p>
+    <p>Freight is an old industry with thin margins and a lot of paper. Dispatchers still call drivers to ask where they are, warehouse staff still retype addresses from printed forms, and a single missed pickup can ripple into a week of delays for a shipper who sells perishable goods. We believe good software can remove most of that friction without asking anyone to change how they like to work, and we build our tools side by side with the people who use them every day.</p>
+    <p>Over the last two years we have grown from one product to four: the shipment planner, the carrier app, the warehouse dock scheduler and the shipper portal. Each of them is built by a small product team that owns its roadmap, its services and its on-call rotation. Behind them sits the platform team, which you would join, and which makes it possible for every product team to ship safely several times a day.</p>
+    <p>We are a company of about one hundred and eighty people, around sixty of them in engineering, product and design. We are funded by investors who care about logistics and are patient about growth, and we have been profitable on a monthly basis for most of the last year. That gives us room to invest in the foundations, which is exactly what this role is about.</p>
+
+    <h2>About the platform team</h2>
+    <p>The platform team is seven engineers and one engineering manager. We look after the infrastructure every product team builds on: the Kubernetes clusters, the deployment pipeline, the observability stack, the shared libraries for authentication and messaging, and the internal developer portal where engineers create new services in a few clicks. Our customers are the other engineers at Northpass, and we measure our success by how little they have to think about us.</p>
+    <p>In the last year the team moved every service from hand-written deployment scripts to a single pipeline, cut the median time from merge to production from forty minutes to nine, and replaced three separate logging tools with one. We also wrote down, for the first time, what it means for a service to be ready for production, and we now help product teams meet that bar instead of reviewing them against it after the fact.</p>
+    <p>There is a lot left to do. Our clusters are still configured partly by hand, our cost reporting is a monthly export that nobody enjoys reading, and our incident reviews produce more action items than we finish. We are looking for a senior engineer who wants to take ownership of some of these problems and see them through from the first design document to the last migrated service.</p>
+
+    <h2>What you will do</h2>
+    <ul>
+      <li>Design, build and run the infrastructure that every product team at Northpass deploys to.</li>
+      <li>Move the remaining hand-configured parts of our clusters into code, one service at a time.</li>
+      <li>Improve the deployment pipeline so that a failed release rolls back on its own.</li>
+      <li>Build cost reporting that tells each team what its services cost, every week, without a spreadsheet.</li>
+      <li>Take part in the platform on-call rotation, about one week in seven, with a second engineer always on call with you.</li>
+      <li>Lead incident reviews for platform incidents and make sure their follow-up work is actually finished.</li>
+      <li>Pair with product engineers when they adopt new platform tools, and turn what you learn into better documentation.</li>
+      <li>Write short design documents for larger changes and ask for comments from the teams they affect.</li>
+      <li>Mentor two mid-level engineers on the team through code review, pairing and regular one-to-one conversations.</li>
+      <li>Help us decide what the platform team should not build, and say so clearly when a request belongs elsewhere.</li>
+    </ul>
+
+    <h2>Our stack</h2>
+    <p>Most of our services are written in Go, with a handful of older ones in Python and a TypeScript front end for each product. We run on a managed Kubernetes service in two regions, keep our infrastructure in Terraform, deploy with Argo CD from a monorepo of manifests, and use PostgreSQL for almost everything that needs to be stored. Services talk to each other over gRPC and through a message queue for anything that can happen later. Metrics, logs and traces go to a single open-source observability stack that the platform team runs.</p>
+    <p>We are not attached to any of these tools. When something stops serving us well we write down why, propose a replacement and migrate deliberately. In the last year we retired a self-hosted continuous integration server and a home-grown feature flag service, and we expect to retire more.</p>
+
+    <h2>How we work</h2>
+    <p>We work remotely across several time zones in South America, with most of the team between UTC-3 and UTC-5. We keep meetings short and few: a weekly planning session, a fortnightly review where we show what we finished, and a monthly retrospective. Everything else happens in writing, in design documents, pull requests and a team channel that we try to keep calm and searchable.</p>
+    <p>We ship small changes often. Every change is reviewed by at least one other engineer, every service has automated tests that run before merge, and every deployment can be rolled back with one command. We prefer boring, well-understood solutions to clever ones, and we value a clear explanation of a trade-off more than the trade-off itself.</p>
+    <p>On-call is shared fairly and paid. We keep alerts few and actionable; an alert that wakes someone up without a reason is treated as a bug and fixed in the next working day. After a hard on-call week you take the following Monday off.</p>
+    <p>We expect everyone to take their holidays, to log off at the end of the day and to say when they are overloaded. Our managers check in about workload as often as about progress, and we plan our quarters with room for the unexpected work that a growing company always brings.</p>
+
+    <h2>What we offer</h2>
+    <ul>
+      <li>A salary between USD 72,000 and USD 90,000 a year, paid monthly, depending on experience.</li>
+      <li>Twenty-five working days of paid holiday a year, plus the public holidays of the country you live in.</li>
+      <li>A yearly learning budget of USD 1,500 for courses, books and conferences, with two days of paid leave to use it.</li>
+      <li>A home office allowance of USD 800 when you join and USD 300 every year after that.</li>
+      <li>Private health insurance for you and your family, or a monthly allowance where we cannot offer a plan.</li>
+      <li>Sixteen weeks of fully paid parental leave for every parent, whatever their gender or how their family grows.</li>
+      <li>A company retreat once a year, where the whole company spends a week together in one city.</li>
+      <li>A new laptop of your choice and any peripherals you need to work comfortably.</li>
+      <li>Paid on-call: a fixed weekly amount for being on call, plus time off in lieu for any night you are paged.</li>
+      <li>Flexible hours, as long as you overlap with your team for four hours a day.</li>
+    </ul>
+
+    <h2>Our hiring process</h2>
+    <p>We try to keep our process short, respectful and predictable. You will hear from us within five working days of applying, whatever our answer is, and we will tell you at every step what comes next and how long it will take.</p>
+    <p>The process has four steps. First, a thirty-minute conversation with our recruiter about the role, your experience and what you are looking for. Second, a ninety-minute technical conversation with two platform engineers, in which we walk through a system you have built or run and discuss how you would change it today. Third, a two-hour exercise in which you review a pull request to our deployment pipeline and design a small change to it, together with an engineer from the team; there is no take-home work. Fourth, a conversation with the engineering manager and a product engineer about how you work with others, give and receive feedback, and handle disagreement.</p>
+    <p>We make a decision within three working days of the last conversation. If we do not make you an offer, we will tell you why in a short written note, and you are welcome to ask questions about it.</p>
+    <p>If you need any adjustment to take part in the process, such as more time for the exercise, captions in video calls or a different format for any conversation, tell the recruiter at any point and we will arrange it. You do not need to explain why.</p>
+
+    <h2>A recent project</h2>
+    <p>Last spring the shipment planner team needed to run a heavy route optimisation every night for each of our largest customers. Until then every batch job at Northpass ran on a single virtual machine that someone had set up years ago, and nobody was quite sure what else was on it. The platform team worked with the planner team for six weeks to move the job onto the clusters, with its own queue, its own resource limits and a dashboard that shows how long each customer's run takes.</p>
+    <p>The first version failed in an interesting way: the optimisation used far more memory on Mondays, when weekend orders pile up, and the job was killed halfway through. Instead of simply raising the limit, we added a small step that splits the largest customers' work into regions and runs them in parallel. Monday runs now finish in a third of the time they used to, and the old virtual machine was switched off in July. The design document, the incident review of the first failure and the final dashboard are all things you would see on your first day.</p>
+
+    <h2>Your first months</h2>
+    <p>In your first two weeks you will set up your laptop, deploy a change to production with a buddy from the team, join a planning session and read the design documents of the last year. You will also spend a day with a product team, watching how they use what the platform team builds, and a few hours with our support staff, who hear first when something goes wrong for a customer.</p>
+    <p>By the end of your first month you will have shipped several small improvements to the deployment pipeline and shadowed a week of on-call without being paged yourself. By the end of your third month we expect you to own one of the larger problems described above, such as moving the remaining cluster configuration into code or building weekly cost reports, with a design document that the affected teams have commented on and a plan for the migration.</p>
+    <p>By the end of your sixth month you will be a full member of the on-call rotation, you will have led at least one incident review, and the two engineers you mentor will be able to tell you what they have learned from you. We will check in on these goals together every month, and we will change them if they turn out to be the wrong ones.</p>
+
+    <h2>Our engineering principles</h2>
+    <p>We write things down. A decision that only lives in a meeting or a chat thread will be forgotten or misremembered, so any decision that affects more than one team gets a short document that explains the problem, the options we considered and why we chose the one we did.</p>
+    <p>We make the safe thing the easy thing. If engineers have to remember a long list of rules to deploy safely, some of them will forget some of the rules some of the time. We prefer to build the rules into the tools, so that the default path is also the correct one.</p>
+    <p>We own what we build. The team that builds a service runs it, is paged for it and decides when it is good enough. The platform team does not take over other teams' services; we give them better tools and help them use them.</p>
+    <p>We leave things better than we found them. Every change is a chance to delete a little dead code, fix a confusing name or add a missing test, as long as it stays small enough to review.</p>
+
+    <h2>Requirements</h2>
+    <ul>
+      <li>6+ years of experience in software or infrastructure engineering</li>
+      <li>3+ years of running production workloads on Kubernetes</li>
+      <li>Experience writing services in Go</li>
+      <li>Infrastructure as code with Terraform</li>
+      <li>Experience with a GitOps deployment tool such as Argo CD or Flux</li>
+      <li>Solid knowledge of Linux and networking fundamentals</li>
+      <li>Experience operating PostgreSQL in production</li>
+      <li>Experience building and maintaining CI/CD pipelines</li>
+      <li>Hands-on experience with Prometheus and Grafana</li>
+      <li>Experience with distributed tracing</li>
+      <li>Experience taking part in an on-call rotation</li>
+      <li>Experience leading incident reviews</li>
+      <li>Experience mentoring other engineers</li>
+      <li>Professional working proficiency in English</li>
+      <li>Professional working proficiency in Spanish</li>
+    </ul>
+
+    <h2>Nice to have</h2>
+    <ul>
+      <li>Experience with gRPC</li>
+      <li>Experience with a message queue such as RabbitMQ or NATS</li>
+      <li>Experience with cloud cost reporting</li>
+      <li>Experience building an internal developer portal</li>
+      <li>Python for tooling and scripts</li>
+      <li>A Kubernetes certification such as CKA</li>
+      <li>Experience in logistics or supply chain software</li>
+    </ul>
+
+    <h2>Location</h2>
+    <p>This role is open only to candidates based in Chile or Colombia.</p>
+
+    <h2>Equal opportunity</h2>
+    <p>Northpass Freight is an equal opportunity employer. We welcome applications from people of every background, and we make hiring decisions on the basis of the work, not on anything else.</p>
+  </main>
+  <footer>© 2026 Northpass Freight (fictional) · Privacy · Cookies</footer>
+</body>
+</html>

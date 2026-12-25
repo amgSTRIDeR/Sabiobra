@@ -91,8 +91,9 @@ export const EXTRACT_PROMPT: PromptDefinition = {
   contractReminder: CONTRACT_REMINDER,
 };
 
-// Long postings with many requirements need about 3k output tokens; see docs/adr/0001-s0-baseline.md.
-const GENERATION = { temperature: 0, maxOutputTokens: 3072, contextLimit: 12288 } as const;
+// A posting with 20 to 30 requirements needs about 3k output tokens, so twice that leaves room; the
+// page itself may take up to 40,000 characters (DEFAULT_CAPTURE_LIMITS).
+const GENERATION = { temperature: 0, maxOutputTokens: 6144, contextLimit: 16384 } as const;
 
 /**
  * Fingerprint of everything that determines the extraction, for reusing a result in memory.

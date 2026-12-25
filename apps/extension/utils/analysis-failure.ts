@@ -28,18 +28,31 @@ function providerMessages(name: string): Partial<Record<ErrorCode, string>> {
   };
 }
 
+// The step each error came from, such as "reading the job": fixed texts with counts and the model's name.
+const failedSteps = new WeakMap<object, string>();
+
+/** Remembers the step that threw `error`; the first one noted stays, since an error passes through outer steps. */
+export function noteFailedStep(error: unknown, step: string): void {
+  if (typeof error === 'object' && error !== null && !failedSteps.has(error)) failedSteps.set(error, step);
+}
+
+function at(error: object, diagnostic: string): string {
+  const step = failedSteps.get(error);
+  return step === undefined ? diagnostic : `${diagnostic} at "${step}"`;
+}
+
 export function analysisFailure(error: unknown): AnalysisFailure {
   if (error instanceof LlmError) {
     if (error.code === 'CANCELLED') return { kind: 'cancelled' };
     const message = providerMessages(PROVIDER_NAMES[error.provider])[error.code];
     if (message !== undefined) {
       const details = [...(error.httpStatus === null ? [] : [`HTTP ${error.httpStatus}`]), error.provider];
-      return { kind: 'failed', message, diagnostic: `${error.code} (${details.join(', ')})` };
+      return { kind: 'failed', message, diagnostic: at(error, `${error.code} (${details.join(', ')})`) };
     }
   }
   if (error instanceof SchemaInvalidError || error instanceof OutputTruncatedError) {
     const message = ANSWER_MESSAGES[error.code];
-    if (message !== undefined) return { kind: 'failed', message, diagnostic: error.code };
+    if (message !== undefined) return { kind: 'failed', message, diagnostic: at(error, error.code) };
   }
   throw error;
 }
