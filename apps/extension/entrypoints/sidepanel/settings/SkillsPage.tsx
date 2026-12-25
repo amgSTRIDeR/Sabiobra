@@ -16,6 +16,7 @@ import {
   type Skills,
 } from '@sabiobra/contracts';
 import { SKILL_ICON_LABEL, SkillIcon } from '@/components/SkillIcon';
+import { useAutosave } from '@/hooks/use-autosave';
 import { useStored } from '@/hooks/use-stored';
 import { loadModel, MODELS_KEY } from '@/utils/model-setting';
 import { SKILL_TEMPLATES } from '@/utils/skill-templates';
@@ -33,6 +34,7 @@ import {
 import type { DocumentLibraryState } from './use-document-library';
 import type { SkillsState } from './use-skills';
 import { ConfirmButton } from './ConfirmButton';
+import { SaveStatus } from './SaveStatus';
 import { CriteriaEditor } from './CriteriaEditor';
 import { KIND_TEXT, type Kind, type NewFile, Upload } from './Upload';
 import { addFile } from '@/utils/library-edit';
@@ -105,32 +107,20 @@ export function SkillsPage(props: {
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** The open skill has changes not saved yet: leaving it asks first. */
-  const [dirty, setDirty] = useState(false);
-  /** Where the user asked to go while the open skill had unsaved changes: a skill, a new one, or Run. */
-  const [leaving, setLeaving] = useState<{ to: string | null; create: boolean } | null>(null);
   const top = useRef<HTMLElement>(null);
   const skills = state.status === 'loaded' ? state.skills : null;
   /** Opens a skill, the templates of a new one, or goes back to Run for null. */
+  // Nothing is ever left unsaved (plan N3): the open skill saves its last change as its screen closes.
   const go = (to: string | null, create = false) => {
-    setLeaving(null);
-    setDirty(false);
     setOpenId(to);
     setCreating(create);
     if (to === null && !create) onClose();
     top.current?.scrollIntoView({ block: 'start' });
   };
-  const ask = (to: string | null, create = false) => {
-    // A skill deleted meanwhile has nothing left to lose.
-    const stillOpen = skills?.skills.some((skill) => skill.id === openId) ?? false;
-    if (dirty && stillOpen && (to !== openId || create)) setLeaving({ to, create });
-    else go(to, create);
-  };
-
-  // Opened from Run: the skill's screen or the templates, after asking about unsaved changes of another.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new request opens it, not a change of the draft.
+  // Opened from Run: the skill's screen or the templates.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new request opens it.
   useEffect(() => {
-    if (props.focus !== null) ask(props.focus.id, props.focus.id === null);
+    if (props.focus !== null) go(props.focus.id, props.focus.id === null);
   }, [props.focus]);
 
   if (state.status === 'loading' || skills === null) {
@@ -158,22 +148,9 @@ export function SkillsPage(props: {
     }
   };
 
-  const leaveQuestion = leaving && (
-    <div className="leave-question" role="alertdialog" aria-label="Unsaved changes">
-      <span>This skill has unsaved changes.</span>
-      <button type="button" className="danger" onClick={() => go(leaving.to, leaving.create)}>
-        Discard them
-      </button>
-      <button type="button" className="quiet" onClick={() => setLeaving(null)}>
-        Keep editing
-      </button>
-    </div>
-  );
-
   if (open !== null) {
     return (
       <section ref={top} className="skill-screen" aria-label={`Skill "${open.name}"`}>
-        {leaveQuestion}
         <SkillScreen
           key={open.id}
           skill={open}
@@ -183,9 +160,8 @@ export function SkillsPage(props: {
           saveLibrary={saveLibrary}
           model={model}
           save={save}
-          onBack={() => ask(null)}
+          onBack={() => go(null)}
           onOpen={go}
-          onDirty={setDirty}
         />
       </section>
     );
@@ -193,16 +169,15 @@ export function SkillsPage(props: {
 
   return (
     <section ref={top} aria-label="New skill" className="skill-screen">
-      {leaveQuestion}
       <div className="screen-bar">
-        <button type="button" className="quiet back" onClick={() => ask(null)}>
+        <button type="button" className="quiet back" onClick={() => go(null)}>
           ‹ Run
         </button>
         <h2>New skill</h2>
         <span />
       </div>
       {error !== null && <p role="alert">{error}</p>}
-      {creating && <TemplateSheet onCancel={() => ask(null)} onCreate={(id) => void create(id)} />}
+      {creating && <TemplateSheet onCancel={() => go(null)} onCreate={(id) => void create(id)} />}
     </section>
   );
 }
@@ -277,7 +252,7 @@ function Section(props: { n: number; title: string; summary?: string | undefined
   );
 }
 
-/** One skill on its own screen: numbered sections, and Save and Undo at the bottom while something changed. */
+/** One skill on its own screen: numbered sections, saved as the user edits (plan N3), with Undo. */
 function SkillScreen(props: {
   skill: Skill;
   skills: Skills;
@@ -288,23 +263,50 @@ function SkillScreen(props: {
   model: ModelChoice | null;
   save: (skills: Skills) => Promise<void>;
   onBack: () => void;
-  /** Opens another skill, or the list for null, without asking: the screen has nothing unsaved then. */
+  /** Opens another skill, or the list for null. */
   onOpen: (id: string | null) => void;
-  onDirty: (dirty: boolean) => void;
 }) {
-  const { skill, skills, library, libraryLoaded, saveLibrary, model, save, onBack, onOpen, onDirty } = props;
+  const { skill, skills, library, libraryLoaded, saveLibrary, model, save, onBack, onOpen } = props;
   const [uploading, setUploading] = useState<Kind | null>(null);
   const [draft, setDraft] = useState(skill);
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
   const [menu, setMenu] = useState(false);
 
-  // Skills are read again on every save, even of another skill: only a change of this one replaces the draft.
+  /** The skill last sent to storage: reading it back must not overwrite what was typed since. */
+  const sent = useRef<string | null>(null);
+
+  // Skills are read again on every save, even of another skill: only a change of this one made
+  // elsewhere replaces the draft.
   const savedText = JSON.stringify(skill);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the text stands for the skill.
-  useEffect(() => setDraft(skill), [savedText]);
+  useEffect(() => {
+    if (savedText !== sent.current) setDraft(skill);
+  }, [savedText]);
 
-  const dirty = JSON.stringify(draft) !== savedText;
-  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+  /** The skills with this one's edits, or why they cannot be saved, such as a name in use. */
+  const updated = (next: Skill): Skills | string => {
+    const { id: _id, ...fields } = next;
+    try {
+      return updateSkill(skills, skill.id, fields);
+    } catch (caught) {
+      if (!(caught instanceof SkillEditError)) throw caught;
+      return caught.message;
+    }
+  };
+  const autosave = useAutosave({
+    value: draft,
+    ready: true,
+    save: async (next) => {
+      const result = updated(next);
+      if (typeof result === 'string') throw new Error(result);
+      sent.current = JSON.stringify(result.skills.find((kept) => kept.id === skill.id));
+      await save(result);
+    },
+    check: (next) => {
+      const result = updated(next);
+      return typeof result === 'string' ? result : null;
+    },
+  });
 
   const problems = skillProblems(draft, library);
   const cost = instructionCost(draft.instruction, draft.capabilities, model?.model ?? '');
@@ -319,19 +321,10 @@ function SkillScreen(props: {
     setMessage(null);
   };
 
-  const submit = async () => {
-    try {
-      const { id: _id, ...fields } = draft;
-      await save(updateSkill(skills, skill.id, fields));
-      setMessage({ text: 'Saved.', alert: false });
-    } catch (caught) {
-      if (!(caught instanceof SkillEditError)) throw caught;
-      setMessage({ text: caught.message, alert: true });
-    }
-  };
-
   const duplicate = async () => {
     setMenu(false);
+    // The copy carries the last edits.
+    await autosave.flush();
     try {
       const next = duplicateSkill(skills, skill.id);
       await save(next);
@@ -350,7 +343,7 @@ function SkillScreen(props: {
     change({ ...draft, letterTextId: id, fileIds: draft.fileIds.filter((fileId) => fileId !== id) });
 
   // A file added here joins the library at once and is picked for this skill when it has a place for its kind;
-  // a letter put where a CV goes, for example, goes to its own place. The skill saves with Save.
+  // a letter put where a CV goes, for example, goes to its own place.
   const addHere = async (file: NewFile, place: Kind) => {
     const next = addFile(library, file);
     await saveLibrary(next);
@@ -429,9 +422,11 @@ function SkillScreen(props: {
       )}
 
       <form
+        ref={autosave.area}
         onSubmit={(event) => {
+          // Enter in a field saves at once; nothing waits for a button.
           event.preventDefault();
-          void submit();
+          void autosave.flush();
         }}
       >
         <Section n={++n} title="Name and icon">
@@ -640,19 +635,11 @@ function SkillScreen(props: {
           </small>
         </Section>
 
-        {(dirty || message !== null) && (
+        {/* Stays in sight at the bottom of a long screen: whether the last edit is saved, and Undo. */}
+        {(message !== null || autosave.state.status !== 'idle' || autosave.state.canUndo) && (
           <div className="save-bar">
-            {message !== null ? (
-              <span role={message.alert ? 'alert' : 'status'}>{message.text}</span>
-            ) : (
-              <span>Unsaved changes</span>
-            )}
-            <button type="button" className="quiet" onClick={() => change(skill)} disabled={!dirty}>
-              Undo
-            </button>
-            <button type="submit" className="primary" disabled={!dirty}>
-              Save skill
-            </button>
+            {message !== null && <span role={message.alert ? 'alert' : 'status'}>{message.text}</span>}
+            <SaveStatus state={autosave.state} onUndo={() => void autosave.undo().then(setDraft)} />
           </div>
         )}
       </form>
