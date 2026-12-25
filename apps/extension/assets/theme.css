@@ -63,13 +63,15 @@ body {
     sans-serif;
 }
 /*
- * The panel fills the window, so the Run tab's footer can sit on its bottom edge even when the tab
- * holds little (asked 2026-12-25).
+ * The panel fills the window, so its footer sits on the bottom edge even when a tab holds little
+ * (asked 2026-12-25). Nothing may widen it: a horizontal scrollbar would cover the footer, and clip
+ * (unlike hidden) keeps the footer sticky.
  */
 #root {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  overflow-x: clip;
 }
 a {
   color: var(--muted);
@@ -80,13 +82,6 @@ button {
 }
 small {
   color: var(--muted);
-}
-
-/* The header, the same on every tab: the active profile (asked 2026-12-25). */
-.header {
-  display: flex;
-  align-items: center;
-  padding: 10px 20px 8px;
 }
 
 /* The panel's tabs under the header: they stay at the top while a tab scrolls, sideways when narrow. */

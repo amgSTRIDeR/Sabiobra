@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import type { PanelView } from '@/utils/panel-view';
 import {
@@ -116,10 +117,10 @@ export function JobAnalysis(props: {
   library: DocumentLibrary | null;
   /** Shows a tab of the panel, or a skill's screen: the skill with its ID, a new one with null. */
   onOpen: (view: PanelView, skillId?: string | null) => void;
-  /** What a skill reads and the tab's access, for the status line at the bottom. */
-  status?: ReactNode;
+  /** The footer's place for the skills' dock, while Run shows; null hides the dock. */
+  dockSlot?: HTMLElement | null;
 }) {
-  const { tabId, ready, userContext, skills, library, onOpen, status } = props;
+  const { tabId, ready, userContext, skills, library, onOpen, dockSlot = null } = props;
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   /** The skill whose row asks whether to delete it. */
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -819,9 +820,10 @@ export function JobAnalysis(props: {
           </>
         )}
       </section>
-      {/* The bottom of Run: the dock under a result, then the status line. */}
-      <div className="run-footer">
-        {resultFirst && (
+      {/* Under a result the skills go to the panel's footer, on its bottom edge. */}
+      {resultFirst &&
+        dockSlot !== null &&
+        createPortal(
           <SkillDock
             skills={skills ?? []}
             open={dockOpen}
@@ -836,10 +838,9 @@ export function JobAnalysis(props: {
             }}
           >
             {skillsZone}
-          </SkillDock>
+          </SkillDock>,
+          dockSlot,
         )}
-        {status && <div className="status-bar">{status}</div>}
-      </div>
     </>
   );
 }

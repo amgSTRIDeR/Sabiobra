@@ -11,7 +11,7 @@ import { APP_TABS, type PanelView, tabOf } from '@/utils/panel-view';
 import type { SetupStatus } from '@/utils/setup-status';
 import { useTheme } from '@/components/brand';
 import { Tooltip } from '@/components/Tooltip';
-import { Header, ProfileLine, ScopeLine } from './Header';
+import { ProfileLine, ScopeLine } from './Header';
 import { JobAnalysis } from './JobAnalysis';
 import './panel.css';
 import { Pages } from './settings/Pages';
@@ -69,13 +69,11 @@ export function App() {
     };
   }, []);
 
+  /** Where Run puts the skills' dock: the top of the footer, so both stay on the bottom edge. */
+  const [dockSlot, setDockSlot] = useState<HTMLDivElement | null>(null);
+
   return (
     <>
-      <Header>
-        {profiles !== undefined && profiles !== 'unreadable' && (
-          <ProfileLine index={profiles} canSwitch={running === null} onManage={() => open('profile')} />
-        )}
-      </Header>
       {profiles === 'unreadable' && <p role="alert">Your profiles could not be read. They were left unchanged.</p>}
       <AppTabs view={view} onOpen={open} />
       <main className="panel-body" id="page-run" role="tabpanel" aria-labelledby="app-tab-run" hidden={view !== 'run'}>
@@ -94,14 +92,7 @@ export function App() {
             skills={skills === 'unreadable' ? null : skills}
             library={library === 'unreadable' ? null : library}
             onOpen={open}
-            status={
-              access.status === 'granted' && (
-                <>
-                  <ScopeLine selected={selected} />
-                  <SiteLine key={access.site ?? 'none'} access={access} />
-                </>
-              )
-            }
+            dockSlot={view === 'run' ? dockSlot : null}
           />
         )}
       </main>
@@ -117,6 +108,25 @@ export function App() {
           />
         </main>
       )}
+      {/*
+       * The panel's footer, on its bottom edge on every tab (asked 2026-12-25): on Run the skills'
+       * dock under a result, then one line with the profile and, on Run, what a skill reads and the
+       * access for this visit.
+       */}
+      <footer className="panel-footer">
+        <div className="dock-slot" ref={setDockSlot} />
+        <div className="status-bar">
+          {profiles !== undefined && profiles !== 'unreadable' && (
+            <ProfileLine index={profiles} canSwitch={running === null} onManage={() => open('profile')} />
+          )}
+          {view === 'run' && accessShown === 'skills' && access.status === 'granted' && (
+            <span className="status-run">
+              <ScopeLine selected={selected} />
+              <SiteLine key={access.site ?? 'none'} access={access} />
+            </span>
+          )}
+        </div>
+      </footer>
     </>
   );
 }

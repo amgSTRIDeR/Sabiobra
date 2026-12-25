@@ -1,15 +1,6 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { switchPanelProfile } from '@/utils/profile-switch';
 import { ProfileEditError, type ProfilesIndex } from '@/utils/profiles';
-
-/**
- * The panel's header, the same on every tab: the active profile, set apart (asked 2026-12-25).
- * What a skill reads and the tab's access moved to the status line at the bottom of Run. Chrome
- * shows the name and the logo above the panel, so the header does not repeat them.
- */
-export function Header(props: { children: ReactNode }) {
-  return <header className="header">{props.children}</header>;
-}
 
 const HINTS = {
   page: 'select text to narrow it',
@@ -49,7 +40,6 @@ export function ProfileLine(props: {
       <span className="profile-tile" aria-hidden="true">
         <ProfileIcon />
       </span>
-      <span className="profile-label">Profile</span>
       <select
         className="profile-select"
         aria-label="Profile"
