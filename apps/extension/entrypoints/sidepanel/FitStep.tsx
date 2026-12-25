@@ -11,7 +11,7 @@ import {
   type SkillsCheck,
   type SoftMark,
 } from '@/utils/fit-checks';
-import { type FitHighlight, fitHighlights } from '@/utils/fit-highlights';
+import { type FitReason, fitReason } from '@/utils/fit-reason';
 import { fitSides, type SideScore } from '@/utils/fit-sides';
 import { ExtractionView, Sources } from './ExtractionView';
 import { TimelineStep, type Mark } from './Timeline';
@@ -48,14 +48,14 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
   const checks = fitChecks(report);
   const sides = fitSides(report);
   const view = verdict === null ? null : VERDICTS[verdict.verdict];
-  const highlights = view === null ? [] : fitHighlights(checks);
+  const reason = fitReason(checks, verdict);
   const lines = {
     eligibility: useRef<HTMLDetailsElement>(null),
     criteria: useRef<HTMLDetailsElement>(null),
     skills: useRef<HTMLDetailsElement>(null),
   };
   // A key point opens the check it comes from and brings it into view.
-  const openLine = (section: FitHighlight['section']) => {
+  const openLine = (section: keyof typeof lines) => {
     const line = lines[section].current;
     if (line === null) return;
     line.open = true;
@@ -71,7 +71,7 @@ export function FitStep(props: { report: FitReport; notWritten?: string[]; last:
           {view.text}
         </span>
       )}
-      {highlights.length > 0 && <KeyPoints highlights={highlights} onOpen={openLine} />}
+      {reason !== null && <ReasonLine reason={reason} onOpen={openLine} />}
       {checks.stop !== null && (checks.stop.after !== null || notWritten.length > 0) && (
         <div className="stop">
           {checks.stop.after !== null && <p className="check-note">{checks.stop.after}</p>}
@@ -198,28 +198,23 @@ function SkillsLine(props: {
 }
 
 /**
- * Two to four key points under the verdict, picked by code (canvas page "Workspace"): each names
- * where it comes from and opens that check.
+ * What decides the verdict, in one line under it (canvas page "Fit: two sides", R1): a click opens
+ * its line in its side; a job that fits gets a quiet line.
  */
-function KeyPoints(props: { highlights: FitHighlight[]; onOpen: (section: FitHighlight['section']) => void }) {
+function ReasonLine(props: { reason: FitReason; onOpen: (section: 'eligibility' | 'criteria') => void }) {
+  const { reason, onOpen } = props;
+  if ('quiet' in reason) return <p className="reason-quiet">{reason.quiet}</p>;
+  const { item, section, where, more } = reason;
   return (
-    <ul className="key-points" aria-label="Key points">
-      {props.highlights.map(({ item, section, where }) => (
-        <li key={`${section}-${item.id}`}>
-          <button type="button" className="key-point" onClick={() => props.onOpen(section)}>
-            <StatusIcon status={item.soft ?? item.status} />
-            <span className="key-point-text">
-              <strong>{section === 'eligibility' ? `“${item.title}”` : item.title}</strong>
-              {item.soft !== undefined && (
-                <small className={`check-soft soft-${item.soft.replace('_', '-')}`}> {STATUS_TEXT[item.soft]}</small>
-              )}{' '}
-              <span className="key-point-detail">{item.quote !== '' ? `“${item.quote}”` : item.detail}</span>
-            </span>
-            <span className="key-point-where">{where}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <button type="button" className="reason" onClick={() => onOpen(section)}>
+      <StatusIcon status={item.soft ?? item.status} />
+      <span className="reason-text">
+        <strong>{section === 'eligibility' ? `“${item.title}”` : item.title}</strong>{' '}
+        <span className="reason-detail">{item.quote !== '' ? `“${item.quote}”` : item.detail}</span>
+        {more > 0 && <span className="reason-detail"> · and {more} more</span>}
+      </span>
+      <span className="reason-where">{where}</span>
+    </button>
   );
 }
 

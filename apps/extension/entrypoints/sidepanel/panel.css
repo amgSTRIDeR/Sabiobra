@@ -408,24 +408,14 @@
 .stop > p {
   margin: 0;
 }
-/* Two to four key points under the verdict; each opens the check it comes from. */
-.key-points {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  margin: 0;
-  padding: 4px;
-  list-style: none;
-  border-radius: 12px;
-  background: var(--surface);
-}
-.key-point {
+/* What decides the verdict, in one line under it; a click opens its line. */
+.reason {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 8px 10px;
+  margin: 0;
+  padding: 6px 8px;
   border: none;
   border-radius: 9px;
   background: none;
@@ -435,24 +425,28 @@
   text-align: left;
   cursor: pointer;
 }
-.key-point:hover {
+.reason:hover {
   background: var(--surface2);
 }
-.key-point:focus-visible {
+.reason:focus-visible {
   outline: 2px solid var(--cue);
   outline-offset: -2px;
 }
-.key-point-text {
+.reason-text {
   flex: 1;
   min-width: 0;
 }
-.key-point-text strong {
+.reason-text strong {
   font-weight: 600;
 }
-.key-point-detail {
+.reason-detail,
+.reason-quiet {
   color: var(--muted);
 }
-.key-point-where {
+.reason-quiet {
+  font-size: 13.5px;
+}
+.reason-where {
   margin-top: 2px;
   font-size: 11.5px;
   color: var(--faint);
