@@ -62,6 +62,15 @@ body {
     system-ui,
     sans-serif;
 }
+/*
+ * The panel fills the window, so the Run tab's footer can sit on its bottom edge even when the tab
+ * holds little (asked 2026-12-25).
+ */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
 a {
   color: var(--muted);
 }
