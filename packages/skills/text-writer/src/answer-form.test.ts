@@ -254,16 +254,23 @@ describe('parseFormAnswers', () => {
     ]);
   });
 
-  // Found 2026-12-25 on a real form: the model typed into the field why it had no answer.
+  // Found 2026-12-25 on real forms: the model typed into the field what the notes do not say.
   it.each([
-    "My notes don't record exact version numbers. I have 2.5 years of Angular work.",
-    'My background does not mention the exact versions.',
-    'The facts do not say which versions I used.',
-    'This is not stated in my profile, but I worked with Angular.',
-  ])('leaves to the user an answer that talks about the notes instead of answering: %s', (text) => {
+    [
+      "My notes don't record exact version numbers. I have 2.5 years of Angular work.",
+      'I have 2.5 years of Angular work.',
+    ],
+    [
+      "I won't relocate abroad, so roles that require moving are out. My notes list no other excluded industries or technologies. I would discuss on-call duties and schedules case by case.",
+      "I won't relocate abroad, so roles that require moving are out. I would discuss on-call duties and schedules case by case.",
+    ],
+    ['My background does not mention the exact versions.', null],
+    ['The facts do not say which versions I used.', null],
+    ['This is not stated in my profile, but I worked with Angular.', null],
+  ])('drops the sentences about the notes and keeps the rest: %s', (text, kept) => {
     const parsed = parseFormAnswers(result({ answers: [answer('f3', text, true, ['f1'])] }), questions, facts);
 
-    expect(parsed[0]?.answer).toBeNull();
+    expect(parsed[0]?.answer).toBe(kept);
   });
 
   it('keeps an answer that only mentions a background of its own, such as one in finance', () => {

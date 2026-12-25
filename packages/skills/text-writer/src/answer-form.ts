@@ -141,12 +141,24 @@ export function buildFormRequest(input: FormAnswerInput, model: string): Generat
 const PERSON = /\b(who|whom|referr(er|ed|al)|refer(ence|ences)?|recommended by|name of)\b/i;
 
 /**
- * An answer about the job seeker's notes rather than to the question ("My notes don't record the
- * versions"), found 2026-12-25 typed into a real form: it would go to the employer as written. A
- * negation must follow the notes, so "My background in finance…" stays. English only.
+ * A sentence about the job seeker's notes rather than to the question ("My notes don't record the
+ * versions", "My notes list no other…"), found 2026-12-25 typed into real forms: it would go to the
+ * employer as written. "My notes", "the facts" or "my records" never belong in an answer; Background
+ * or a profile only with a negation after them, so "My background in finance…" stays. English only.
  */
-const ABOUT_NOTES =
-  /\b(my|the) (notes|background|facts|profile|records?|data)\b[^.]*\b(do(es)?n['’]?t|do(es)? not|not)\b|\bnot (recorded|stated|listed|mentioned|specified|given) in (my|the)\b/i;
+const ABOUT_NOTES = [
+  /\b(my|the) (notes|facts|records)\b/i,
+  /\b(my|the) (background|profile|data)\b[^.]*\b(do(es)?n['’]?t|do(es)? not|not|no)\b/i,
+  /\bnot (recorded|stated|listed|mentioned|specified|given) in (my|the)\b/i,
+];
+
+/** The answer without its sentences about the notes; null when nothing else is left. */
+function withoutNotes(answer: string): string | null {
+  const sentences = answer.split(/(?<=[.!?])\s+/);
+  const kept = sentences.filter((sentence) => !ABOUT_NOTES.some((words) => words.test(sentence)));
+  if (kept.length === sentences.length) return answer;
+  return kept.length === 0 ? null : kept.join(' ');
+}
 
 const DECLINE = /\b(decline|prefer not|rather not|not (to )?(say|answer|disclose|specify)|do not wish|don'?t wish)\b/i;
 
@@ -241,11 +253,10 @@ function checked(question: FormQuestion, raw: string | null, guess: boolean): st
     return valid ? chosen.join('\n') : null;
   }
   if (question.maxLength !== null && answer.length > question.maxLength) return null;
-  if (question.kind === 'text' && ABOUT_NOTES.test(answer)) return null;
   if (question.sensitive && guess && !DECLINE.test(answer)) return null;
   // A Yes or No may be guessed ("Were you referred?"), a person typed in may not.
   if (question.kind === 'text' && guess && PERSON.test(question.label)) return null;
-  return answer;
+  return question.kind === 'text' ? withoutNotes(answer) : answer;
 }
 
 /** Answers the form's questions in one request, with one repair (ADR 0010); nothing is written to the page here. */
