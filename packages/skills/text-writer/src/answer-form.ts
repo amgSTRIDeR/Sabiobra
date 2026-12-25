@@ -4,7 +4,7 @@ import { assemblePrompt, generateStructured, parseJson, type Generate, type Prom
 import type { TextPage } from './page';
 import { type TextFact, type TextJob, textFacts } from './write-text';
 
-export const FORM_PROMPT_VERSION = '0.6.1';
+export const FORM_PROMPT_VERSION = '0.6.2';
 
 /** The instruction for forms when the user has written none (PROJECT.md §9.1, ADR 0010). */
 export const DEFAULT_FORM_INSTRUCTION = `Answer briefly and plainly, as the job seeker would type it into the form.
@@ -84,7 +84,7 @@ A question that asks for a person, such as who referred the job seeker or the na
 const INSTRUCTIONS = `The facts about the job seeker have IDs such as "f3". For each answer, list in factIds the facts it uses; an empty list when it uses none.
 For a choice question, the answer is the exact text of one of its options. For a choices question (select all that apply), the answer is the exact text of each option that applies, one per line. A text answer fits within maxLength characters when one is given.
 Answer every question, in the first person of the job seeker, in the language of the form.
-savedFields, when given, are details the job seeker keeps for forms, by ID and name; you never see their values. When a question asks for what one of them holds, even in other words or another language, set savedFieldId to its ID and answer to null: the app types the value in. When the question asks for only a part of what the field holds, such as the first name or the last name of a full name, or the city or the country of a place, set savedFieldPart to first or last; else whole. Otherwise savedFieldId is null and savedFieldPart is whole.`;
+savedFields, when given, are details the job seeker keeps for forms, by ID and name; you never see their values. When a question asks for what one of them holds, even in other words or another language, set savedFieldId to its ID and answer to null: the app types the value in. A saved field comes before any answer of your own: point to it even when the facts would let you answer or guess, such as a field named "Kündigungsfrist" for a question about when you can start. When the question asks for only a part of what the field holds, such as the first name or the last name of a full name, or the city or the country of a place, set savedFieldPart to first or last; else whole. Otherwise savedFieldId is null and savedFieldPart is whole.`;
 
 const CONTRACT_REMINDER = `Reply with JSON only, matching this JSON Schema:
 ${JSON.stringify(responseJsonSchema)}
