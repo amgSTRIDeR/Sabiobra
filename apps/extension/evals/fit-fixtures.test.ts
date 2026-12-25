@@ -14,6 +14,13 @@ const labels = import.meta.glob<string>('../../../tests/fixtures/job-postings/*.
   eager: true,
 });
 
+const pages = import.meta.glob<string>('../../../tests/fixtures/job-postings/*.html', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const LANGUAGES: Record<string, string> = { en: 'English', es: 'Spanish' };
+
 const cases = Object.entries(scenarios).map(([path, json]) => ({
   name: path.split('/').pop() ?? path,
   fixture: parseFitFixture(JSON.parse(json)),
@@ -36,8 +43,10 @@ describe('fit eval fixtures', () => {
     expect(fixture.extraction.eligibility.map(({ kind }) => kind)).toEqual(expected.eligibility.map(({ kind }) => kind));
   });
 
-  // The criteria check reads the posting's language when no language is named; every posting here is in English.
+  // The criteria check reads the posting's language when no language is named: the one its page declares.
   it.each(cases)('$name gives the criteria check the language of its posting', ({ fixture }) => {
-    expect(postingLanguage(fixture.extraction)).toBe('English');
+    const page = pages[`../../../tests/fixtures/job-postings/${fixture.posting}.html`] ?? '';
+    const declared = /<html lang="(\w+)"/.exec(page)?.[1] ?? '';
+    expect(postingLanguage(fixture.extraction)).toBe(LANGUAGES[declared]);
   });
 });

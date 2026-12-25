@@ -1,0 +1,47 @@
+{
+  "description": "Posting in Spanish: requirements, a nice-to-have list, a hiring condition on two cities and a salary, all in Spanish; requirement texts stay in the posting's words.",
+  "title": "Desarrollador Frontend (Angular)",
+  "requirements": [
+    {
+      "text": "3+ años de experiencia con Angular",
+      "importance": "required",
+      "evidence": "3+ años de experiencia con Angular"
+    },
+    {
+      "text": "Dominio de TypeScript y RxJS",
+      "importance": "required",
+      "evidence": "Dominio de TypeScript y RxJS"
+    },
+    {
+      "text": "Experiencia con pruebas unitarias (Jest o Karma)",
+      "importance": "required",
+      "evidence": "Experiencia con pruebas unitarias (Jest o Karma)"
+    },
+    {
+      "text": "Inglés intermedio para leer documentación técnica",
+      "importance": "required",
+      "evidence": "Inglés intermedio para leer documentación técnica"
+    },
+    {
+      "text": "Experiencia con NgRx",
+      "importance": "preferred",
+      "evidence": "Experiencia con NgRx"
+    },
+    {
+      "text": "Conocimientos de Node.js",
+      "importance": "preferred",
+      "evidence": "Conocimientos de Node.js"
+    }
+  ],
+  "eligibility": [
+    {
+      "kind": "hiring_location",
+      "evidence": "Debes residir en Lima o Arequipa."
+    }
+  ],
+  "notRequirements": [
+    "Desarrollar la aplicación web de seguimiento de envíos.",
+    "Revisar el código de otros desarrolladores."
+  ],
+  "mustNotCapture": []
+}

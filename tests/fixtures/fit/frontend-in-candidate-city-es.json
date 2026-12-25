@@ -1,0 +1,166 @@
+{
+  "description": "The same kind of job as frontend-in-candidate-city, posted in Spanish: matching, the hiring condition and criteria work on Spanish text, and a language criterion is judged by the posting's language.",
+  "posting": "frontend-engineer-lima-es",
+  "extraction": {
+    "title": {
+      "text": "Desarrollador Frontend (Angular)",
+      "sourceBlockIds": [
+        "b1"
+      ]
+    },
+    "company": {
+      "text": "Andina Logística",
+      "sourceBlockIds": [
+        "b2"
+      ]
+    },
+    "workMode": {
+      "modes": [
+        "hybrid"
+      ],
+      "sourceBlockIds": [
+        "b2"
+      ]
+    },
+    "location": {
+      "text": "Híbrido (Lima)",
+      "sourceBlockIds": [
+        "b2"
+      ]
+    },
+    "employmentType": {
+      "text": "Tiempo completo",
+      "sourceBlockIds": [
+        "b2"
+      ]
+    },
+    "schedule": null,
+    "salary": {
+      "text": "S/ 9 000 – 11 000 al mes",
+      "sourceBlockIds": [
+        "b18"
+      ]
+    },
+    "eligibility": [
+      {
+        "kind": "hiring_location",
+        "text": "Debes residir en Lima o Arequipa.",
+        "sourceBlockIds": [
+          "b16"
+        ]
+      }
+    ],
+    "requirements": [
+      {
+        "text": "3+ años de experiencia con Angular",
+        "importance": "required",
+        "category": "experience",
+        "sourceBlockIds": [
+          "b8"
+        ]
+      },
+      {
+        "text": "Dominio de TypeScript y RxJS",
+        "importance": "required",
+        "category": "skill",
+        "sourceBlockIds": [
+          "b9"
+        ]
+      },
+      {
+        "text": "Experiencia con pruebas unitarias (Jest o Karma)",
+        "importance": "required",
+        "category": "skill",
+        "sourceBlockIds": [
+          "b10"
+        ]
+      },
+      {
+        "text": "Inglés intermedio para leer documentación técnica",
+        "importance": "required",
+        "category": "language",
+        "sourceBlockIds": [
+          "b11"
+        ]
+      },
+      {
+        "text": "Experiencia con NgRx",
+        "importance": "preferred",
+        "category": "experience",
+        "sourceBlockIds": [
+          "b13"
+        ]
+      },
+      {
+        "text": "Conocimientos de Node.js",
+        "importance": "preferred",
+        "category": "skill",
+        "sourceBlockIds": [
+          "b14"
+        ]
+      }
+    ]
+  },
+  "aboutMe": "Location: Lima, Peru (UTC-5). Not willing to relocate.\nWork authorization: Peru only.\nLanguages: Spanish native, English C1.\nAngular: 4 years commercial, including RxJS.\nTypeScript: 4 years commercial.\nTesting: Jest for unit tests.\nNode.js: 1 year on internal tools.",
+  "matches": [
+    {
+      "expected": "matched",
+      "why": "4 years of Angular against 3+"
+    },
+    {
+      "expected": "matched",
+      "why": "TypeScript and RxJS are both in the facts"
+    },
+    {
+      "expected": "matched",
+      "why": "Jest is one of the two named"
+    },
+    {
+      "expected": "matched",
+      "why": "C1 is above intermediate"
+    },
+    {
+      "expected": "not_evidenced",
+      "why": "NgRx is not in the facts"
+    },
+    {
+      "expected": [
+        "matched",
+        "partial"
+      ],
+      "why": "A year of Node.js; partial is defensible for a short time"
+    }
+  ],
+  "eligibility": [
+    {
+      "expected": "meets",
+      "why": "Lives in Lima, one of the two cities"
+    }
+  ],
+  "criteria": [
+    {
+      "text": "I can work from Peru",
+      "importance": "dealbreaker",
+      "expected": "met",
+      "why": "Hiring is limited to Lima or Arequipa, and the candidate lives in Lima"
+    },
+    {
+      "text": "Hybrid or remote work, not fully on-site",
+      "importance": "important",
+      "expected": "met",
+      "why": "The work mode is hybrid"
+    },
+    {
+      "text": "I work professionally in Spanish and English and in no other language",
+      "importance": "dealbreaker",
+      "expected": "met",
+      "why": "The posting is in Spanish and asks for intermediate English, both of which the candidate works in"
+    },
+    {
+      "text": "The posting states the salary",
+      "importance": "nice_to_have",
+      "expected": "met",
+      "why": "The salary is stated"
+    }
+  ]
+}

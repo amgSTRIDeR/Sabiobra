@@ -50,11 +50,11 @@ Built: job analysis (extraction, eligibility, criteria, matching, verdict, usage
 
 ### 2.2. Language
 
-English only: UI, job postings, CV and cover letter. Non-English postings are detected and reported as unsupported. Short explanations the model writes for the user, such as the reason for a criterion result, are in English unless the user's instruction asks for another language. Instructions may be written in any language. A tailored CV keeps the language of its base CV unless the skill instruction asks for another (only English is covered by evals).
+The UI is in English. Job postings may be in any language: the analysis reads them as they are, and a language criterion with no language named is judged by the posting's language (fit eval on a Spanish posting, 2026-12-25). Short explanations the model writes for the user, such as the reason for a criterion result, are in English unless the user's instruction asks for another language. Instructions may be written in any language. A tailored CV keeps the language of its base CV unless the skill instruction asks for another (only English is covered by evals).
 
 ### 2.3. Out of scope
 
-Local models and runtimes (ADR 0004), automatic form submission, bulk or autonomous applications, model-driven tool calling, CAPTCHA or anti-bot bypass, CV import from DOCX or from PDFs with several columns, images or no text layer, DOCX output, editing the user's PDF in place (a new file is rendered), OCR, languages other than English, page translation, autonomous browsing or crawling beyond the 10 pages of a site the user gives (ADR 0011), fetching pages behind a login outside an open tab, cloud sync, multiple users, third-party plugins, arbitrary JavaScript from the LLM, MCP, RAG, browsers other than Chrome desktop.
+Local models and runtimes (ADR 0004), automatic form submission, bulk or autonomous applications, model-driven tool calling, CAPTCHA or anti-bot bypass, CV import from DOCX or from PDFs with several columns, images or no text layer, DOCX output, editing the user's PDF in place (a new file is rendered), OCR, a UI in languages other than English, page translation, autonomous browsing or crawling beyond the 10 pages of a site the user gives (ADR 0011), fetching pages behind a login outside an open tab, cloud sync, multiple users, third-party plugins, arbitrary JavaScript from the LLM, MCP, RAG, browsers other than Chrome desktop.
 
 ## 3. Key decisions
 
@@ -275,13 +275,12 @@ A skill is a button with a name, one or more capabilities run in a fixed order (
 **Goal:** extract the job's requirements and check them against the profile. Extraction works without a profile.
 
 1. Capture the visible DOM, or a user-selected fragment. Page metadata is untrusted.
-2. Detect the language; non-English postings stop with `UNSUPPORTED_LANGUAGE`.
-3. Normalise title, company, location, work mode, employment type, salary (if stated), eligibility conditions and requirements. Missing data is `null`, never a guess.
-4. Classify each requirement as `required`, `preferred` or `unclear`, keeping the source block IDs.
-5. Check each eligibility condition of the job against About me: `meets`, `fails` or `unknown`.
-6. Check each criterion against the job: `met`, `not_met` or `unclear`, with the job block IDs and quote that support it.
-7. Match each requirement against About me: `matched`, `partial`, `not_evidenced`, `unknown`, with evidence fact IDs. Absence of information is not absence of a skill.
-8. Show the verdict, the score, coverage, gaps and the skills that apply.
+2. Normalise title, company, location, work mode, employment type, salary (if stated), eligibility conditions and requirements. Missing data is `null`, never a guess.
+3. Classify each requirement as `required`, `preferred` or `unclear`, keeping the source block IDs.
+4. Check each eligibility condition of the job against About me: `meets`, `fails` or `unknown`.
+5. Check each criterion against the job: `met`, `not_met` or `unclear`, with the job block IDs and quote that support it.
+6. Match each requirement against About me: `matched`, `partial`, `not_evidenced`, `unknown`, with evidence fact IDs. Absence of information is not absence of a skill.
+7. Show the verdict, the score, coverage, gaps and the skills that apply.
 
 **Scoring** is deterministic: required = weight 3, preferred = 1, unclear excluded; matched = 1, partial = 0.5, not_evidenced = 0; unknown is excluded from numerator and denominator and shown as coverage. `score = 100 × Σ(weight × match) / Σ(weight)` over assessed requirements. With an empty denominator or coverage below 60% the UI shows "not enough data" instead of a score. The score is an index of evidenced fit, not a hiring probability.
 
@@ -411,7 +410,7 @@ On any ambiguity the action is refused and the user fills manually.
 
 **First run:** enter the Claude API key → choose a model → write About me and criteria → upload a CV → pick a skill template.
 
-**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `OUTPUT_TRUNCATED`, `CONTEXT_TOO_LARGE`, `UNSUPPORTED_LANGUAGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`, `PROVIDER_REFUSED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
+**Error codes:** `RUNTIME_UNAVAILABLE`, `MODEL_NOT_FOUND`, `MODEL_TIMEOUT`, `SCHEMA_INVALID`, `OUTPUT_TRUNCATED`, `CONTEXT_TOO_LARGE`, `PROFILE_REQUIRED`, `PROFILE_INVALID`, `PAGE_PERMISSION_REQUIRED`, `FRAME_PERMISSION_REQUIRED`, `PAGE_CHANGED`, `UNSUPPORTED_FIELD`, `APPROVAL_REQUIRED`, `STORAGE_ERROR`, `CANCELLED`, `PROVIDER_AUTH_FAILED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_PERMISSION_REQUIRED`, `PROVIDER_REFUSED`. Each shows a short reason and an actionable next step and never contains personal data or prompts.
 
 ## 14. Development
 
