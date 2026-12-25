@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { probePageAccess, selectionFromMessage, watchSelection, type ExecuteScript } from '@/utils/page-access';
-import { sitePattern } from '@/utils/site-access';
+import { ALL_SITES, sitePattern } from '@/utils/site-access';
 
 export type PageAccess =
   /** `navigating`: the tab is loading another page, so what it had before says nothing. */
@@ -10,7 +10,14 @@ export type PageAccess =
    * `site` is the origin pattern that can be allowed for good, or null when it cannot (http, protected
    * pages); `allowed` says whether it already is, so reading needs no click on the icon (ADR 0005).
    */
-  | { status: 'granted'; tabId: number; site: string | null; allowed: boolean };
+  | {
+      status: 'granted';
+      tabId: number;
+      site: string | null;
+      allowed: boolean;
+      /** Allowed through the grant of all sites, which cannot drop one site. */
+      everywhere: boolean;
+    };
 
 const executeScript: ExecuteScript = (injection) => browser.scripting.executeScript(injection);
 
@@ -32,7 +39,8 @@ export function usePageAccess(): PageAccess {
       // With access, through activeTab or a site grant, Chrome shows the tab's URL.
       const site = sitePattern(tab.url);
       const allowed = site !== null && (await browser.permissions.contains({ origins: [site] }));
-      if (!disposed) setAccess({ status: 'granted', tabId: tab.id, site, allowed });
+      const everywhere = allowed && (await browser.permissions.contains({ origins: [ALL_SITES] }));
+      if (!disposed) setAccess({ status: 'granted', tabId: tab.id, site, allowed, everywhere });
     };
 
     // A previous answer must not outlive its page: the Side Panel reads the page as soon as

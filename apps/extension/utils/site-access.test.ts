@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grantedSites, sitePattern } from './site-access';
+import { ALL_SITES, allSitesAllowed, grantedSites, sitePattern } from './site-access';
 
 describe('sitePattern', () => {
   it.each([
@@ -34,6 +34,19 @@ describe('grantedSites', () => {
     expect(grantedSites(origins, ['https://api.anthropic.com/*'])).toEqual([
       { pattern: 'https://boards.greenhouse.io/*', host: 'boards.greenhouse.io' },
       { pattern: 'https://www.linkedin.com/*', host: 'www.linkedin.com' },
+    ]);
+  });
+});
+
+describe('allSitesAllowed', () => {
+  it('tells when every https site is allowed at once, not by a list of sites', () => {
+    expect(allSitesAllowed([ALL_SITES, 'https://jobs.example.com/*'])).toBe(true);
+    expect(allSitesAllowed(['https://jobs.example.com/*', 'https://api.anthropic.com/*'])).toBe(false);
+  });
+
+  it('keeps the grant of all sites out of the list of allowed sites', () => {
+    expect(grantedSites([ALL_SITES, 'https://jobs.example.com/*'], [])).toEqual([
+      { pattern: 'https://jobs.example.com/*', host: 'jobs.example.com' },
     ]);
   });
 });

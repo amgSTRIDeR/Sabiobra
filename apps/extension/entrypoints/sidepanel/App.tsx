@@ -241,6 +241,16 @@ function SiteLine(props: { access: Extract<PageAccess, { status: 'granted' }> })
 
   const site = access.site;
   const host = new URL(site.slice(0, -1)).host;
+  if (access.everywhere) {
+    return (
+      <p className="site-line">
+        <span className="site-dot site-dot-on" aria-hidden="true" />
+        <span>
+          <span className="site-host">{host}</span> · all sites allowed
+        </span>
+      </p>
+    );
+  }
   if (access.allowed) {
     // The panel follows the removal through permissions.onRemoved; this visit keeps its one-time access.
     const remove = () => void browser.permissions.remove({ origins: [site] });

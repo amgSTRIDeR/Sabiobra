@@ -22,3 +22,11 @@ export function grantedSites(origins: readonly string[], exclude: readonly strin
     .map((pattern) => ({ pattern, host: new URL(pattern.slice(0, -1)).host }))
     .sort((a, b) => a.host.localeCompare(b.host));
 }
+
+/**
+ * Every https site at once, as `optional_host_permissions` declares it: the user may allow it instead
+ * of site by site (asked 2026-12-25). Chrome cannot take one site out of it.
+ */
+export const ALL_SITES = 'https://*/*';
+
+export const allSitesAllowed = (origins: readonly string[]): boolean => origins.includes(ALL_SITES);
