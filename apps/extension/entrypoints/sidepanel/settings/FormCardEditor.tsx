@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { PencilIcon, TrashIcon } from '@/components/RowIcons';
 import { type CardField, cardFieldsSchema, MAX_CARD_FIELDS } from '@sabiobra/contracts';
+import { useAutosave } from '@/hooks/use-autosave';
 import { httpsAddress } from '@/utils/card-value';
 import { CardSuggest } from './CardSuggest';
+import { SaveStatus } from './SaveStatus';
 import type { SetupStep } from './setup-step';
 import { useFormCard } from './use-form-card';
 
@@ -21,28 +23,47 @@ export function FormCardEditor(
   const { state, save } = useFormCard();
   const saved = state.status === 'loaded' ? state.fields : [];
   const [draft, setDraft] = useState<CardField[]>(saved);
-  const [errors, setErrors] = useState<Map<string, string>>(new Map());
-  const [message, setMessage] = useState<string | null>(null);
+  /** The fields last sent to storage: reading them back must not overwrite what was typed since. */
+  const sent = useRef<string | null>(null);
   // The field whose name is being typed, by its index.
   const [renaming, setRenaming] = useState<number | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
 
-  // Show the stored values once they have loaded.
+  // Show the stored values once they have loaded, or when another place changed them.
   useEffect(() => {
-    if (state.status === 'loaded') setDraft(state.fields);
+    if (state.status === 'loaded' && JSON.stringify(state.fields) !== sent.current) setDraft(state.fields);
   }, [state]);
   useEffect(() => {
     if (renaming !== null) nameInput.current?.focus();
   }, [renaming]);
 
+  // A field still waiting for its name is not saved yet; one left without a name is removed.
+  const named = draft.filter((field) => field.label.trim() !== '');
+  const parsed = cardFieldsSchema.safeParse(named);
+  // The first problem of each field, keyed by its path ("2.value"); "" for the list. Added fields
+  // come last, so the paths of the named ones match the shown rows.
+  const errors = new Map<string, string>();
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const path = issue.path.join('.');
+      if (!errors.has(path)) errors.set(path, issue.message);
+    }
+  }
+  // Saved as the user types (plan N3); unreadable stored data is replaced only by an edit.
+  const autosave = useAutosave({
+    value: named,
+    ready: state.status !== 'loading',
+    save: async (fields) => {
+      const valid = cardFieldsSchema.parse(fields);
+      sent.current = JSON.stringify(valid);
+      await save(valid);
+    },
+    check: (fields) => (cardFieldsSchema.safeParse(fields).success ? null : 'Not saved: fix the marked fields.'),
+  });
+
   if (state.status === 'loading') return <p role="status">Loading the autofill data…</p>;
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || state.status === 'unreadable';
-  const set = (fields: CardField[]) => {
-    setDraft(fields);
-    setErrors(new Map());
-    setMessage(null);
-  };
+  const set = (fields: CardField[]) => setDraft(fields);
   const change = (index: number, field: Partial<CardField>) =>
     set(draft.map((kept, i) => (i === index ? { ...kept, ...field } : kept)));
   const remove = (index: number) => {
@@ -53,30 +74,6 @@ export function FormCardEditor(
   const doneRenaming = (index: number) => {
     setRenaming(null);
     if (draft[index]?.label.trim() === '') remove(index);
-  };
-
-  const submit = async () => {
-    if (setup && !dirty) {
-      setup.onSaved();
-      return;
-    }
-    const parsed = cardFieldsSchema.safeParse(draft);
-    if (!parsed.success) {
-      // The first problem of each field, keyed by its path ("2.value"); "" for the list.
-      const found = new Map<string, string>();
-      for (const issue of parsed.error.issues) {
-        const path = issue.path.join('.');
-        if (!found.has(path)) found.set(path, issue.message);
-      }
-      setErrors(found);
-      setMessage('Fix the marked fields, then save again.');
-      return;
-    }
-    setErrors(new Map());
-    await save(parsed.data);
-    setDraft(parsed.data);
-    setMessage('Saved on this computer.');
-    setup?.onSaved();
   };
 
   const error = (path: string) =>
@@ -112,17 +109,10 @@ export function FormCardEditor(
   const body = (
     <>
       {state.status === 'unreadable' && (
-        <p role="alert">
-          Your saved autofill data could not be read and was left unchanged. Saving replaces it with what you enter here.
-        </p>
+        <p role="alert">Your saved autofill data could not be read and was left unchanged. Your first edit here replaces it.</p>
       )}
       <CardSuggest draft={draft} onAdd={set} />
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
+      <div ref={autosave.area}>
         {draft.length === 0 ? (
           <p>
             <small>No fields yet: suggest them from your Background and documents, or add your own.</small>
@@ -197,14 +187,16 @@ export function FormCardEditor(
           </button>
         </div>
 
-        <p>
-          <button type="submit" className="primary" disabled={!dirty && !setup}>
-            {setup?.saveLabel ?? 'Save'}
-          </button>{' '}
-          {setup?.actions}
-          {message && <span role="status">{message}</span>}
-        </p>
-      </form>
+        <SaveStatus state={autosave.state} onUndo={() => void autosave.undo().then(setDraft)} />
+        {setup && (
+          <p>
+            <button type="button" className="primary" onClick={() => void autosave.flush().then(setup.onSaved)}>
+              {setup.saveLabel}
+            </button>{' '}
+            {setup.actions}
+          </p>
+        )}
+      </div>
     </>
   );
   // In the wizard, the step gives the heading and why.
