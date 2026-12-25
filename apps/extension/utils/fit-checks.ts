@@ -129,7 +129,7 @@ const softOf = (mark: Mark): SoftMark | undefined => (mark === 'gap' || mark ===
 export const MARK_ORDER: [Mark, string][] = [
   ['not_met', 'not met'],
   ['gap', 'gap'],
-  ['no_bonus', 'no bonus'],
+  ['no_bonus', 'nice to have'],
   ['met', 'met'],
   ['unclear', 'unclear'],
   ['not_checked', 'not checked'],

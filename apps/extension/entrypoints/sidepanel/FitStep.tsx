@@ -30,7 +30,7 @@ const STATUS_TEXT: Record<CheckStatus | SoftMark, string> = {
   unclear: 'unclear',
   not_checked: 'not checked',
   gap: 'gap',
-  no_bonus: 'no bonus',
+  no_bonus: 'nice to have',
 };
 
 /** What each level means for the verdict and the score, under its name. */

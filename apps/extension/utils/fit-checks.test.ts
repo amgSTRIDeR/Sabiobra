@@ -74,7 +74,7 @@ describe('fitChecks', () => {
     // A nice-to-have not met does not change the verdict: it is no bonus, not a cross on the line.
     expect(checks.criteria).toMatchObject({
       status: 'unclear',
-      summary: '1 no bonus · 1 met · 1 unclear',
+      summary: '1 nice to have · 1 met · 1 unclear',
       items: [
         { id: 'c3', status: 'not_met', soft: 'no_bonus', title: 'Salary stated', quote: 'Remote, LATAM', tag: 'Nice to have' },
         { id: 'c2', status: 'met', title: 'No relocation', detail: 'No such condition.', tag: 'Dealbreaker' },
@@ -117,7 +117,7 @@ describe('fitChecks', () => {
     expect(gap.criteria).toMatchObject({
       status: 'met',
       soft: 'gap',
-      summary: '1 gap · 1 no bonus · 1 met',
+      summary: '1 gap · 1 nice to have · 1 met',
       items: [
         { id: 'c2', soft: 'gap' },
         { id: 'c3', soft: 'no_bonus' },
