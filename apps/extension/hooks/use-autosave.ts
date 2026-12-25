@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Autosave, type AutosaveState } from '@/utils/autosave';
 
 const IDLE: AutosaveState = { status: 'idle', message: null, canUndo: false };
@@ -7,7 +7,7 @@ const IDLE: AutosaveState = { status: 'idle', message: null, canUndo: false };
  * Saves an editor's value as the user types (plan N3). `ready` turns true once the stored value is
  * read; `item` names what is edited (a skill's ID): a new one starts over, after the old one's
  * waiting change is saved. A waiting change is saved at once when the panel hides or the editor
- * goes away; call `flush` when a field loses focus.
+ * goes away, and when a field inside `area` loses focus.
  */
 export function useAutosave<T>(props: {
   value: T;
@@ -58,9 +58,23 @@ export function useAutosave<T>(props: {
     };
   }, [controller]);
 
+  // Leaving any field of the editor saves at once.
+  const area = useCallback(
+    (element: HTMLElement | null) => {
+      if (element === null) return;
+      const leave = () => void controller.flush();
+      element.addEventListener('focusout', leave);
+      return () => element.removeEventListener('focusout', leave);
+    },
+    [controller],
+  );
+
   return {
     state,
-    flush: () => void controller.flush(),
+    /** A ref for the editor's element: a field in it losing focus saves at once. */
+    area,
+    /** Saves a waiting change now, as when a field loses focus; resolves once it is stored. */
+    flush: () => controller.flush(),
     /** Stores the starting value again and returns it, for the editor to show. */
     undo: () => controller.undo(),
   };

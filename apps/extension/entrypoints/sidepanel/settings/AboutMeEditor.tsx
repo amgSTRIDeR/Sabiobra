@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EMPTY_USER_CONTEXT, userContextSchema, type UserContext } from '@sabiobra/contracts';
+import { useAutosave } from '@/hooks/use-autosave';
 import type { UserContextState } from '@/hooks/use-user-context';
 import { repeats, factsFromText } from '@/utils/fact-list';
 import { BackgroundTools } from './BackgroundTools';
 import type { DocumentLibraryState } from './use-document-library';
 import { FactList } from './FactList';
+import { SaveStatus } from './SaveStatus';
 import type { SetupStep } from './setup-step';
 
 const MAX_ABOUT_ME = 4_000;
@@ -24,44 +26,39 @@ export function AboutMeEditor(props: {
   const saved = state.status === 'loaded' ? state.context : EMPTY_USER_CONTEXT;
 
   const [aboutMe, setAboutMe] = useState(saved.aboutMe);
-  const [message, setMessage] = useState<string | null>(null);
+  /** The text last sent to storage: reading it back must not overwrite what was typed since. */
+  const sent = useRef<string | null>(null);
 
-  // Show the stored values once they have loaded.
+  // Show the stored values once they have loaded, or when another place changed them.
   useEffect(() => {
-    if (state.status !== 'loaded') return;
+    if (state.status !== 'loaded' || state.context.aboutMe === sent.current) return;
     setAboutMe(state.context.aboutMe);
   }, [state]);
-
-  if (state.status === 'loading') return <p role="status">Loading your background…</p>;
 
   const draft: UserContext = {
     version: 2,
     aboutMe,
     criteria: saved.criteria,
   };
+  // Saved as the user types (plan N3); unreadable stored details are replaced only by an edit.
+  const autosave = useAutosave({
+    value: draft,
+    ready: state.status !== 'loading',
+    save: async (value) => {
+      sent.current = value.aboutMe;
+      await onSave(userContextSchema.parse(value));
+    },
+    check: (value) => (userContextSchema.safeParse(value).success ? null : 'Too long to save: shorten it.'),
+  });
+
+  if (state.status === 'loading') return <p role="status">Loading your background…</p>;
+
   const repeatCount = repeats(factsFromText(aboutMe)).filter((earlier) => earlier !== null).length;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || state.status === 'unreadable';
-  const save = async () => {
-    if (setup && !dirty) {
-      setup.onSaved();
-      return;
-    }
-    const parsed = userContextSchema.safeParse(draft);
-    if (!parsed.success) {
-      setMessage('Some fields are too long. Shorten them, then save again.');
-      return;
-    }
-    await onSave(parsed.data);
-    setMessage('Saved on this computer.');
-    setup?.onSaved();
-  };
 
   const body = (
     <>
       {state.status === 'unreadable' && (
-        <p role="alert">
-          Your saved details could not be read and were left unchanged. Saving replaces them with what you enter here.
-        </p>
+        <p role="alert">Your saved details could not be read and were left unchanged. Your first edit here replaces them.</p>
       )}
 
       <BackgroundTools value={aboutMe} maxLength={MAX_ABOUT_ME} onChange={setAboutMe} library={library} />
@@ -79,19 +76,21 @@ export function AboutMeEditor(props: {
         </small>
       </div>
 
-      <p>
-        <button type="button" className="primary" onClick={() => void save()} disabled={!dirty && !setup}>
-          {setup?.saveLabel ?? 'Save'}
-        </button>{' '}
-        {setup?.actions}
-        {message && <span role="status">{message}</span>}
-      </p>
+      <SaveStatus state={autosave.state} onUndo={() => void autosave.undo().then((value) => setAboutMe(value.aboutMe))} />
+      {setup && (
+        <p>
+          <button type="button" className="primary" onClick={() => void autosave.flush().then(setup.onSaved)}>
+            {setup.saveLabel}
+          </button>{' '}
+          {setup.actions}
+        </p>
+      )}
     </>
   );
   // In the wizard, the step gives the heading and why.
-  if (setup) return <div>{body}</div>;
+  if (setup) return <div ref={autosave.area}>{body}</div>;
   return (
-    <section aria-labelledby="background-heading">
+    <section aria-labelledby="background-heading" ref={autosave.area}>
       <h2 id="background-heading">Background</h2>
       <p className="lead">
         What your skills should know, a fact per row: for jobs, your skills, experience, where you live and can work. Sent to the

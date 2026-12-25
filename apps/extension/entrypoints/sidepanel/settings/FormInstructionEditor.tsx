@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { MAX_SKILL_INSTRUCTION_LENGTH } from '@sabiobra/contracts';
 import { DEFAULT_FORM_INSTRUCTION } from '@sabiobra/text-writer';
+import { useAutosave } from '@/hooks/use-autosave';
 import { loadFormInstruction, saveFormInstruction } from '@/utils/form-instruction';
+import { SaveStatus } from './SaveStatus';
 
 /**
  * Settings → Profile → Instruction for forms (PROJECT.md §9.1, ADR 0010): how the model answers the
@@ -10,7 +12,6 @@ import { loadFormInstruction, saveFormInstruction } from '@/utils/form-instructi
 export function FormInstructionEditor() {
   const [saved, setSaved] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -24,15 +25,14 @@ export function FormInstructionEditor() {
     };
   }, []);
 
-  if (saved === null) return <p role="status">Loading the instruction for forms…</p>;
+  // Saved as the user types (plan N3).
+  const autosave = useAutosave({
+    value: draft,
+    ready: saved !== null,
+    save: (value) => saveFormInstruction(browser.storage.local, value),
+  });
 
-  const save = async () => {
-    await saveFormInstruction(browser.storage.local, draft);
-    const stored = await loadFormInstruction(browser.storage.local);
-    setSaved(stored);
-    setDraft(stored);
-    setMessage('Saved on this computer.');
-  };
+  if (saved === null) return <p role="status">Loading the instruction for forms…</p>;
 
   return (
     <section aria-labelledby="form-instruction-heading">
@@ -41,39 +41,21 @@ export function FormInstructionEditor() {
         How the model answers the questions of an application form, from your background. Say here how to answer questions such as
         gender or military status; without that, it declines to answer them.
       </p>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
+      <div ref={autosave.area}>
         <textarea
           className="auto-grow"
           value={draft}
           maxLength={MAX_SKILL_INSTRUCTION_LENGTH}
           aria-label="Instruction for forms"
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setMessage(null);
-          }}
+          onChange={(event) => setDraft(event.target.value)}
         />
         <p>
-          <button type="submit" className="primary" disabled={draft === saved}>
-            Save
-          </button>{' '}
-          <button
-            type="button"
-            disabled={draft === DEFAULT_FORM_INSTRUCTION}
-            onClick={() => {
-              setDraft(DEFAULT_FORM_INSTRUCTION);
-              setMessage(null);
-            }}
-          >
+          <button type="button" disabled={draft === DEFAULT_FORM_INSTRUCTION} onClick={() => setDraft(DEFAULT_FORM_INSTRUCTION)}>
             Use the default
-          </button>{' '}
-          {message && <span role="status">{message}</span>}
+          </button>
         </p>
-      </form>
+        <SaveStatus state={autosave.state} onUndo={() => void autosave.undo().then(setDraft)} />
+      </div>
     </section>
   );
 }
