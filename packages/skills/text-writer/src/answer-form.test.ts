@@ -254,6 +254,25 @@ describe('parseFormAnswers', () => {
     ]);
   });
 
+  // Found 2026-12-25 on a real form: the model typed into the field why it had no answer.
+  it.each([
+    "My notes don't record exact version numbers. I have 2.5 years of Angular work.",
+    'My background does not mention the exact versions.',
+    'The facts do not say which versions I used.',
+    'This is not stated in my profile, but I worked with Angular.',
+  ])('leaves to the user an answer that talks about the notes instead of answering: %s', (text) => {
+    const parsed = parseFormAnswers(result({ answers: [answer('f3', text, true, ['f1'])] }), questions, facts);
+
+    expect(parsed[0]?.answer).toBeNull();
+  });
+
+  it('keeps an answer that only mentions a background of its own, such as one in finance', () => {
+    const text = 'My background in finance and six years of React fit your trading tools.';
+    const parsed = parseFormAnswers(result({ answers: [answer('f3', text, false, ['f1'])] }), questions, facts);
+
+    expect(parsed[0]?.answer).toBe(text);
+  });
+
   it('never keeps a guess about the person, only the option to decline', () => {
     const guessed = parseFormAnswers(result({ answers: [answer('f5', 'Man', true)] }), questions, facts);
     const declined = parseFormAnswers(result({ answers: [answer('f5', 'Decline to answer', true)] }), questions, facts);

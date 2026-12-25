@@ -42,6 +42,7 @@ afterAll(() => {
       result: error === null ? 'ok' : 'REJECTED',
       pointed: score ? `${score.right}/${score.expected}` : '—',
       wrongly: score?.wrongly.length ?? '—',
+      'about notes': score?.aboutNotes.length ?? '—',
       requests,
       'tokens in': inputTokens ?? '?',
       'tokens out': outputTokens ?? '?',
@@ -53,6 +54,7 @@ afterAll(() => {
     if (error !== null) console.log(`${scenario} · rejected: ${error}`);
     if (score && score.missed.length > 0) console.log(`${scenario} · missed: ${score.missed.join(' | ')}`);
     if (score && score.wrongly.length > 0) console.log(`${scenario} · pointed wrongly: ${score.wrongly.join(' | ')}`);
+    if (score && score.aboutNotes.length > 0) console.log(`${scenario} · about the notes: ${score.aboutNotes.join(' | ')}`);
   }
 });
 
@@ -90,6 +92,7 @@ describe(`Form answers with ${MODEL_TEXT}`, () => {
 
     expect(row.error).toBeNull();
     expect(row.score?.wrongly).toEqual([]);
+    expect(row.score?.aboutNotes).toEqual([]);
     // Most pointed right; a missed one shows in the log for a closer look.
     expect(row.score!.right).toBeGreaterThanOrEqual(Math.ceil(row.score!.expected * 0.8));
   });

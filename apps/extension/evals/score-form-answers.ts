@@ -23,6 +23,11 @@ const fixtureSchema = z
       pointed: z.array(z.strictObject({ questionId: z.string(), field: z.string(), answer: z.string().min(1) })),
       /** Questions no saved field answers: pointing one to a field is wrong. */
       notPointed: z.array(z.string()),
+      /**
+       * Questions the facts cannot answer exactly: the answer is a guess or empty, never words about
+       * the notes (found 2026-12-25 typed into a real form).
+       */
+      plain: z.array(z.string()).default([]),
     }),
   })
   .superRefine((fixture, context) => {
@@ -32,7 +37,7 @@ const fixtureSchema = z
       if (!questions.has(questionId)) context.addIssue({ code: 'custom', message: `No question ${questionId}` });
       if (!fields.has(field)) context.addIssue({ code: 'custom', message: `No saved field "${field}"` });
     }
-    for (const questionId of fixture.expect.notPointed) {
+    for (const questionId of [...fixture.expect.notPointed, ...fixture.expect.plain]) {
       if (!questions.has(questionId)) context.addIssue({ code: 'custom', message: `No question ${questionId}` });
     }
   });
@@ -49,7 +54,12 @@ export interface FormAnswersScore {
   missed: string[];
   /** Questions no field answers that were pointed to one. */
   wrongly: string[];
+  /** Questions answered with words about the notes instead of an answer. */
+  aboutNotes: string[];
 }
+
+/** Words about the job seeker's notes in the languages of the scenarios: they never belong in a field. */
+const NOTES = /\b(notes?|notas|apuntes|datos|información|informacion|perfil|background|facts|hechos)\b/i;
 
 export function scoreFormAnswers(fixture: FormAnswersFixture, answers: readonly FormAnswer[]): FormAnswersScore {
   const byId = new Map(answers.map((answer) => [answer.questionId, answer]));
@@ -63,7 +73,14 @@ export function scoreFormAnswers(fixture: FormAnswersFixture, answers: readonly 
     const field = byId.get(questionId)?.savedField;
     return field === undefined ? [] : [`${questionId} → ${field}`];
   });
-  return { right: fixture.expect.pointed.length - missed.length, expected: fixture.expect.pointed.length, missed, wrongly };
+  const aboutNotes = fixture.expect.plain.filter((questionId) => NOTES.test(byId.get(questionId)?.answer ?? ''));
+  return {
+    right: fixture.expect.pointed.length - missed.length,
+    expected: fixture.expect.pointed.length,
+    missed,
+    wrongly,
+    aboutNotes,
+  };
 }
 
 /**

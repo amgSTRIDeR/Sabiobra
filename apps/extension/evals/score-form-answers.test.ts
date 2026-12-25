@@ -37,7 +37,15 @@ describe('scoreFormAnswers', () => {
   it('counts a question pointed to the right field with the right answer, and names the others', () => {
     expect(
       scoreFormAnswers(fixture, [given('f1', 'Jordan Rivera', 'ФИО'), given('f2', 'they/them', 'Pronouns'), given('f3', null)]),
-    ).toEqual({ right: 1, expected: 2, missed: ['f1: Jordan Rivera from ФИО, not Jordan'], wrongly: [] });
+    ).toEqual({ right: 1, expected: 2, missed: ['f1: Jordan Rivera from ФИО, not Jordan'], wrongly: [], aboutNotes: [] });
+  });
+
+  it('names a question answered with words about the notes, in any language of the scenarios', () => {
+    const plain = parseFormAnswersFixture({ ...fixture, expect: { ...fixture.expect, plain: ['f3'] } });
+
+    expect(scoreFormAnswers(plain, [given('f3', 'Mis notas no indican los años.')]).aboutNotes).toEqual(['f3']);
+    expect(scoreFormAnswers(plain, [given('f3', '2014 y 2019, aproximadamente')]).aboutNotes).toEqual([]);
+    expect(scoreFormAnswers(plain, [given('f3', null)]).aboutNotes).toEqual([]);
   });
 
   it('names a question pointed to a field when none answers it', () => {
