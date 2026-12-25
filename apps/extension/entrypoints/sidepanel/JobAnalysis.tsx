@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { factsWithMaterials, skillMaterials } from '@/utils/materials';
 import type { PanelView } from '@/utils/panel-view';
 import {
@@ -121,8 +121,13 @@ export function JobAnalysis(props: {
   const [state, setState] = useState<AnalysisState>({ status: 'idle' });
   /** The skill whose row asks whether to delete it. */
   const [deleting, setDeleting] = useState<string | null>(null);
+  /** The dock under a result shows every skill in full. */
+  const [dockOpen, setDockOpen] = useState(false);
   // Autofill shows in place of the result while open; each read of the form has its own number.
   const [formRun, setFormRun] = useState<number | null>(null);
+  // A run or a form started from the full list closes it, so the result shows.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new run or form closes it.
+  useEffect(() => setDockOpen(false), [state.status, formRun]);
   const currentJob = useCurrentJob();
   /** The user's edits reach the current job when the shown result is it. */
   const keepInJob = (change: (result: TabResult) => TabResult) => {
@@ -502,6 +507,160 @@ export function JobAnalysis(props: {
     return problems.length > 0 ? problems.join(' ') : null;
   };
 
+  // Layout A of the Run tab (asked 2026-12-25): once a run, a result or a form shows, it comes first
+  // and the skills move to a dock at the bottom, one tap away; before that, the skills fill the tab.
+  const resultFirst = state.status !== 'idle' || formRun !== null;
+  const runFromDock = (skill: Skill) => {
+    setDockOpen(false);
+    if (blocked(skill) === null) start(skill);
+    else onOpen('skill', skill.id);
+  };
+  const skillsZone = (
+    <section className="skills" aria-label="Run a skill">
+      {/* The action first: the label sits close to its buttons. */}
+      <div className="skills-main">
+        <div className="zone-head">
+          <h2 className="zone-label">Run a skill</h2>
+          {skills !== null && skills.length > 0 && (
+            <Tooltip text={skills.length >= MAX_SKILLS ? `${MAX_SKILLS} skills at most: delete one first.` : null}>
+              <button
+                type="button"
+                className="link zone-link"
+                onClick={() => onOpen('skill', null)}
+                disabled={skills.length >= MAX_SKILLS}
+              >
+                + New skill
+              </button>
+            </Tooltip>
+          )}
+        </div>
+        {skills?.length === 0 && (
+          <p>
+            No skills yet.{' '}
+            <button type="button" className="link" onClick={() => onOpen('skill', null)}>
+              Add a skill
+            </button>
+          </p>
+        )}
+        {skills !== null && skills.length > 0 && (
+          <ol className="skill-list" aria-label="Skills">
+            {skills.map((skill, index) => {
+              const problem = blocked(skill);
+              return (
+                <li
+                  key={skill.id}
+                  className={['skill-item', problem !== null && 'skill-blocked', ...order.classes(skill.id, index)]
+                    .filter(Boolean)
+                    .join(' ')}
+                  {...order.item(skill.id, index, skill.name)}
+                >
+                  {deleting === skill.id ? (
+                    // Asked in the row: the panel has no window.confirm.
+                    <div className="skill-question" role="alertdialog" aria-label={`Delete skill "${skill.name}"`}>
+                      <span>Delete "{skill.name}"? The library files stay.</span>
+                      <button
+                        type="button"
+                        className="site-button site-allow skill-question-delete"
+                        onClick={() => {
+                          setDeleting(null);
+                          void removeStoredSkill(browser.storage.local, skill.id);
+                        }}
+                      >
+                        Delete
+                      </button>
+                      <button type="button" className="link" onClick={() => setDeleting(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {/* A skill that cannot run opens its screen instead, to fix it there. */}
+                      <button
+                        type="button"
+                        className="skill"
+                        onClick={() => (problem === null ? start(skill) : onOpen('skill', skill.id))}
+                        disabled={problem === null && cannotStart}
+                      >
+                        <span className="skill-tile">
+                          <SkillIcon icon={skillIcon(skill)} />
+                        </span>
+                        <span className="skill-text">
+                          <span className="skill-name">{skill.name}</span>
+                          <small className="skill-steps">
+                            {problem === null ? skillLine(skill.capabilities) : `${problem} Click to fix it.`}
+                          </small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="skill-edit"
+                        aria-label={`Edit skill "${skill.name}"`}
+                        onClick={() => onOpen('skill', skill.id)}
+                      >
+                        <PencilIcon />
+                      </button>
+                      <button
+                        type="button"
+                        className="skill-edit skill-delete"
+                        aria-label={`Delete skill "${skill.name}"`}
+                        onClick={() => setDeleting(skill.id)}
+                      >
+                        <TrashIcon />
+                      </button>
+                      {skills.length > 1 && (
+                        // The row drags only by its dots, since a click on the row runs the skill.
+                        <button
+                          type="button"
+                          className="skill-handle"
+                          aria-label={`Move skill "${skill.name}": drag the dots, or press the up or down arrow`}
+                          {...order.handle(skill.id, index)}
+                        >
+                          <GripIcon size={1.4} />
+                        </button>
+                      )}
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+      {/*
+       * Autofill is not a skill: no model, only Autofill data (PROJECT.md §10.6). It sits last, like
+       * a skill to the user (asked 2026-12-25), but fixed: no drag, no delete; the pencil opens Profile.
+       */}
+      <div className="skill-item skill-fixed">
+        <button type="button" className="skill" disabled={tabId === null || working || busyElsewhere} onClick={() => readForm()}>
+          <span className="skill-tile">
+            <FormIcon size={18} />
+          </span>
+          <span className="skill-text">
+            <span className="skill-name">Fill form</span>
+            <small className="skill-steps">From Autofill data · no model</small>
+          </span>
+        </button>
+        <button type="button" className="skill-edit" aria-label="Edit Autofill data" onClick={() => onOpen('profile')}>
+          <PencilIcon />
+        </button>
+      </div>
+      {!hasProfile && userContext !== null && (
+        <p className="note">
+          Without a background or criteria a skill only reads the job's requirements. Add a background in Profile, or criteria to
+          a skill, to check fit.
+        </p>
+      )}
+      {busyElsewhere && (
+        <p role="status" className="note">
+          Another skill is running in this panel.{' '}
+          <button type="button" className="link" onClick={() => analysisRunner.cancel()}>
+            Cancel it
+          </button>
+        </p>
+      )}
+    </section>
+  );
+
   return (
     <>
       {currentJob && (
@@ -513,154 +672,7 @@ export function JobAnalysis(props: {
           onClear={() => void saveCurrentJob(browser.storage.local, null)}
         />
       )}
-      <section className="skills" aria-label="Run a skill">
-        {/* The action first: the label sits close to its buttons. */}
-        <div className="skills-main">
-          <div className="zone-head">
-            <h2 className="zone-label">Run a skill</h2>
-            {skills !== null && skills.length > 0 && (
-              <Tooltip text={skills.length >= MAX_SKILLS ? `${MAX_SKILLS} skills at most: delete one first.` : null}>
-                <button
-                  type="button"
-                  className="link zone-link"
-                  onClick={() => onOpen('skill', null)}
-                  disabled={skills.length >= MAX_SKILLS}
-                >
-                  + New skill
-                </button>
-              </Tooltip>
-            )}
-          </div>
-          {skills?.length === 0 && (
-            <p>
-              No skills yet.{' '}
-              <button type="button" className="link" onClick={() => onOpen('skill', null)}>
-                Add a skill
-              </button>
-            </p>
-          )}
-          {skills !== null && skills.length > 0 && (
-            <ol className="skill-list" aria-label="Skills">
-              {skills.map((skill, index) => {
-                const problem = blocked(skill);
-                return (
-                  <li
-                    key={skill.id}
-                    className={['skill-item', problem !== null && 'skill-blocked', ...order.classes(skill.id, index)]
-                      .filter(Boolean)
-                      .join(' ')}
-                    {...order.item(skill.id, index, skill.name)}
-                  >
-                    {deleting === skill.id ? (
-                      // Asked in the row: the panel has no window.confirm.
-                      <div className="skill-question" role="alertdialog" aria-label={`Delete skill "${skill.name}"`}>
-                        <span>Delete "{skill.name}"? The library files stay.</span>
-                        <button
-                          type="button"
-                          className="site-button site-allow skill-question-delete"
-                          onClick={() => {
-                            setDeleting(null);
-                            void removeStoredSkill(browser.storage.local, skill.id);
-                          }}
-                        >
-                          Delete
-                        </button>
-                        <button type="button" className="link" onClick={() => setDeleting(null)}>
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        {/* A skill that cannot run opens its screen instead, to fix it there. */}
-                        <button
-                          type="button"
-                          className="skill"
-                          onClick={() => (problem === null ? start(skill) : onOpen('skill', skill.id))}
-                          disabled={problem === null && cannotStart}
-                        >
-                          <span className="skill-tile">
-                            <SkillIcon icon={skillIcon(skill)} />
-                          </span>
-                          <span className="skill-text">
-                            <span className="skill-name">{skill.name}</span>
-                            <small className="skill-steps">
-                              {problem === null ? skillLine(skill.capabilities) : `${problem} Click to fix it.`}
-                            </small>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="skill-edit"
-                          aria-label={`Edit skill "${skill.name}"`}
-                          onClick={() => onOpen('skill', skill.id)}
-                        >
-                          <PencilIcon />
-                        </button>
-                        <button
-                          type="button"
-                          className="skill-edit skill-delete"
-                          aria-label={`Delete skill "${skill.name}"`}
-                          onClick={() => setDeleting(skill.id)}
-                        >
-                          <TrashIcon />
-                        </button>
-                        {skills.length > 1 && (
-                          // The row drags only by its dots, since a click on the row runs the skill.
-                          <button
-                            type="button"
-                            className="skill-handle"
-                            aria-label={`Move skill "${skill.name}": drag the dots, or press the up or down arrow`}
-                            {...order.handle(skill.id, index)}
-                          >
-                            <GripIcon size={1.4} />
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </div>
-        {/*
-         * Autofill is not a skill: no model, only Autofill data (PROJECT.md §10.6). It sits last, like
-         * a skill to the user (asked 2026-12-25), but fixed: no drag, no delete; the pencil opens Profile.
-         */}
-        <div className="skill-item skill-fixed">
-          <button
-            type="button"
-            className="skill"
-            disabled={tabId === null || working || busyElsewhere}
-            onClick={() => readForm()}
-          >
-            <span className="skill-tile">
-              <FormIcon size={18} />
-            </span>
-            <span className="skill-text">
-              <span className="skill-name">Fill form</span>
-              <small className="skill-steps">From Autofill data · no model</small>
-            </span>
-          </button>
-          <button type="button" className="skill-edit" aria-label="Edit Autofill data" onClick={() => onOpen('profile')}>
-            <PencilIcon />
-          </button>
-        </div>
-        {!hasProfile && userContext !== null && (
-          <p className="note">
-            Without a background or criteria a skill only reads the job's requirements. Add a background in Profile, or criteria
-            to a skill, to check fit.
-          </p>
-        )}
-        {busyElsewhere && (
-          <p role="status" className="note">
-            Another skill is running in this panel.{' '}
-            <button type="button" className="link" onClick={() => analysisRunner.cancel()}>
-              Cancel it
-            </button>
-          </p>
-        )}
-      </section>
+      {!resultFirst && skillsZone}
 
       {formRun !== null && tabId !== null && (
         <section className="result" aria-label="Form" hidden={reviewing}>
@@ -807,6 +819,23 @@ export function JobAnalysis(props: {
           </>
         )}
       </section>
+      {resultFirst && (
+        <SkillDock
+          skills={skills ?? []}
+          open={dockOpen}
+          onToggle={() => setDockOpen(!dockOpen)}
+          blocked={blocked}
+          disabled={cannotStart}
+          formDisabled={tabId === null || working || busyElsewhere}
+          onRun={runFromDock}
+          onForm={() => {
+            setDockOpen(false);
+            readForm();
+          }}
+        >
+          {skillsZone}
+        </SkillDock>
+      )}
     </>
   );
 }
@@ -995,5 +1024,54 @@ function FormIcon(props: { size?: number }) {
       <rect x="4" y="3" width="16" height="18" rx="3" />
       <path d="M8 8h8M8 12h8M8 16h5" />
     </svg>
+  );
+}
+
+/**
+ * Under a result (layout A, 2026-12-25): the skills as a row of tiles at the bottom, a tap runs one,
+ * Fill form last; "All skills" opens the full list above the row, with editing and order.
+ */
+function SkillDock(props: {
+  skills: Skill[];
+  open: boolean;
+  onToggle: () => void;
+  blocked: (skill: Skill) => string | null;
+  disabled: boolean;
+  formDisabled: boolean;
+  onRun: (skill: Skill) => void;
+  onForm: () => void;
+  children: ReactNode;
+}) {
+  const { skills, open, onToggle, blocked, disabled, formDisabled, onRun, onForm, children } = props;
+  return (
+    <section className={open ? 'dock dock-open' : 'dock'} aria-label="Skills">
+      {open && <div className="dock-full">{children}</div>}
+      <div className="dock-row">
+        {skills.map((skill) => {
+          const problem = blocked(skill);
+          return (
+            <Tooltip key={skill.id} text={problem === null ? skill.name : `${skill.name}: ${problem}`}>
+              <button
+                type="button"
+                className={problem === null ? 'dock-tile' : 'dock-tile dock-blocked'}
+                aria-label={problem === null ? `Run "${skill.name}"` : `Fix "${skill.name}"`}
+                onClick={() => onRun(skill)}
+                disabled={problem === null && disabled}
+              >
+                <SkillIcon icon={skillIcon(skill)} />
+              </button>
+            </Tooltip>
+          );
+        })}
+        <Tooltip text="Fill form">
+          <button type="button" className="dock-tile" aria-label="Fill form" onClick={onForm} disabled={formDisabled}>
+            <FormIcon size={18} />
+          </button>
+        </Tooltip>
+        <button type="button" className="link dock-all" aria-expanded={open} onClick={onToggle}>
+          {open ? 'Hide skills' : 'All skills'}
+        </button>
+      </div>
+    </section>
   );
 }

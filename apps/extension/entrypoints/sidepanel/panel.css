@@ -1959,3 +1959,62 @@ textarea.form-value {
   border-radius: 7px;
   max-width: 60%;
 }
+/*
+ * Layout A of the Run tab (asked 2026-12-25): under a result, the skills sit in a dock stuck to the
+ * bottom, a row of tiles; "All skills" opens the full list above the row, scrolling on its own.
+ */
+.dock {
+  position: sticky;
+  bottom: -24px;
+  z-index: 3;
+  margin: 18px -20px -24px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 -6px 14px color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.dock-full {
+  max-height: 60vh;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+}
+.dock-full > .skills {
+  margin: 0;
+}
+.dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px 12px;
+}
+.dock-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--line);
+  background: var(--surface2);
+  color: var(--cue);
+  cursor: pointer;
+}
+.dock-tile:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.dock-tile:hover:not(:disabled) {
+  border-color: var(--cue);
+}
+.dock-tile:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(2px);
+}
+.dock-tile.dock-blocked {
+  color: var(--faint);
+}
+.dock-all {
+  margin-left: auto;
+}
