@@ -1029,3 +1029,21 @@ html:root[data-view="settings"][data-theme="day"] {
     transition: none;
   }
 }
+/* Saving as the user types (plan N3): a quiet line, the reason in the warning colour, Undo beside it. */
+.settings .save-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.settings .save-status.save-problem {
+  color: var(--check);
+}
+.settings .save-status > button.save-undo {
+  min-height: 0;
+  padding: 2px 8px;
+  font-size: 12.5px;
+}
