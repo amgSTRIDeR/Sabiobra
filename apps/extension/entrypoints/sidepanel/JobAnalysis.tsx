@@ -623,17 +623,27 @@ export function JobAnalysis(props: {
             </ol>
           )}
         </div>
-        {/* Autofill is not a skill: no model, only the form card (PROJECT.md §10.6). */}
-        <div className="form-line">
-          <span className="note">A form on this page?</span>
+        {/*
+         * Autofill is not a skill: no model, only Autofill data (PROJECT.md §10.6). It sits last, like
+         * a skill to the user (asked 2026-12-25), but fixed: no drag, no delete; the pencil opens Profile.
+         */}
+        <div className="skill-item skill-fixed">
           <button
             type="button"
-            className="site-button site-allow"
+            className="skill"
             disabled={tabId === null || working || busyElsewhere}
             onClick={() => readForm()}
           >
-            <FormIcon />
-            Fill form
+            <span className="skill-tile">
+              <FormIcon size={18} />
+            </span>
+            <span className="skill-text">
+              <span className="skill-name">Fill form</span>
+              <small className="skill-steps">From Autofill data · no model</small>
+            </span>
+          </button>
+          <button type="button" className="skill-edit" aria-label="Edit Autofill data" onClick={() => onOpen('profile')}>
+            <PencilIcon />
           </button>
         </div>
         {!hasProfile && userContext !== null && (
@@ -968,11 +978,12 @@ function JobStep(props: { extraction: JobExtraction; last: boolean }) {
   );
 }
 
-function FormIcon() {
+function FormIcon(props: { size?: number }) {
+  const size = props.size ?? 14;
   return (
     <svg
-      width="14"
-      height="14"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

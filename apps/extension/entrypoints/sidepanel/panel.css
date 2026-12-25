@@ -90,6 +90,10 @@
   background: var(--surface2);
   color: var(--text);
 }
+/* Fill form, last and fixed: set apart from the skills by the gap of the list. */
+.skill-fixed {
+  margin-top: 8px;
+}
 .skill-item:hover {
   border-color: var(--cue);
 }
@@ -1580,24 +1584,6 @@
  * Autofill (variant A of the canvas page "Autofill", ADR 0010): "Fill form" under the skills, then in
  * the result the fields in groups, each a row of a tick, the field's name and its value in place.
  */
-.form-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-.form-line .site-button {
-  gap: 7px;
-}
-.form-line svg {
-  color: var(--cue);
-}
-.form-line .site-button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
 .form-group {
   display: flex;
   flex-direction: column;
