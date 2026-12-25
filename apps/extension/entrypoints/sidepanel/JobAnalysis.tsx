@@ -62,7 +62,7 @@ import { type AnswerQuestions, FormFill, type RewriteAnswer } from './FormFill';
 import { FitStep } from './FitStep';
 import { LetterStep } from './LetterStep';
 import { TextStep } from './TextStep';
-import { RunStatus, Subject, TimelineStep } from './Timeline';
+import { RunStatus, TimelineStep } from './Timeline';
 import { UsageView } from './UsageView';
 import { PageReadError, readForSkill } from './read-page';
 import { GripIcon } from '@/components/GripIcon';
@@ -729,12 +729,7 @@ export function JobAnalysis(props: {
         )}
         {state.status === 'done' && (
           <>
-            <TimelineStep mark="fits" title={state.scope === 'selection' ? 'Read the selection' : 'Read the whole page'}>
-              <Subject
-                extraction={state.result.kind === 'fit' ? state.result.report.extraction : state.result.extraction}
-                capture={state.capture}
-              />
-            </TimelineStep>
+            {/* No "Read the page" step: it only repeated the job the header already names. */}
             {state.result.kind === 'fit' ? (
               <FitStep report={state.result.report} notWritten={notWritten(state.result)} last={onlyAnalysis(state.result)} />
             ) : (

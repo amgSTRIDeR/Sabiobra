@@ -1,7 +1,4 @@
 import type { ReactNode } from 'react';
-import type { JobExtraction } from '@sabiobra/job-analyzer';
-import type { PageCapture } from '@sabiobra/contracts';
-import { jobSubject, subjectLine } from '@/utils/result-subject';
 import type { RunProgress } from '@/utils/run-progress';
 
 /** The colour of a step's dot: what it says, never an alarm (docs/design/side-panel.md). */
@@ -68,20 +65,5 @@ function ProgressRing(props: { done: number; total: number }) {
         {done}/{total}
       </text>
     </svg>
-  );
-}
-
-/** "what · who" from the job, the what in bold; the page title when the job names neither. */
-export function Subject(props: { extraction: JobExtraction; capture: PageCapture }) {
-  const { what, who } = jobSubject(props.extraction);
-  const lead = what ?? who;
-  if (lead === null) {
-    return <p className="subject">{subjectLine({ what: null, who: null }, props.capture.title) ?? 'Untitled page'}</p>;
-  }
-  return (
-    <p className="subject">
-      <strong>{lead}</strong>
-      {what !== null && who !== null && ` · ${who}`}
-    </p>
   );
 }
